@@ -51,6 +51,14 @@ EOF
 "$JH/jar" cfm "$DIST/$MAIN_JAR" build/manifest.mf -C build/classes .
 cp "$DIST/$MAIN_JAR" "$DIST/$VERSION_DIR/$MAIN_JAR"
 
+echo "[5b/8] 复核主 jar 不含 Fabric / NeoForge / Forge 上游包名"
+LEAK_HITS=$("$JH/jar" tf "$DIST/$MAIN_JAR" | grep -E '^(net/fabricmc|net/neoforged|net/minecraftforge)/' || true)
+if [ -n "$LEAK_HITS" ]; then
+  echo "FAIL: 主 jar 出现上游包名：" >&2
+  echo "$LEAK_HITS" >&2
+  exit 1
+fi
+
 echo "[6/8] 生成版本清单 JSON"
 cat > "$DIST/$VERSION_DIR/WE-Loader-1.0.0.json" <<EOF
 {
@@ -80,10 +88,21 @@ if [ "$TEST_CODE" -ne 0 ]; then
 fi
 
 echo "[8/8] 组装分发包、维基压缩包与源码压缩包"
+( cd "$ROOT" && zip -r -q "$DIST/WE-Loader-1.0.0-dist.zip" \
+    LICENSE LICENSES THIRD_PARTY_NOTICES.md vendor/weave/LICENSE \
+    -x 'build/*' -x 'dist/*' )
 ( cd "$DIST" && zip -r -q "WE-Loader-1.0.0-dist.zip" versions )
 ( cd wiki && zip -r -q "$ROOT/$DIST/we-loader-wiki-1.0.0.zip" . )
 ( cd "$ROOT" && zip -r -q "$DIST/we-loader-1.0.0-source.zip" \
-    src examples vendor wiki build.sh README.md LICENSE SECURITY-ASSESSMENT.md THIRD_PARTY_NOTICES.md \
+    src examples vendor wiki LICENSES build.sh README.md LICENSE SECURITY-ASSESSMENT.md THIRD_PARTY_NOTICES.md \
     -x 'build/*' -x 'dist/*' )
+
+echo "[8b/8] 复核源码包不含 Fabric / NeoForge / Forge 上游仓库源码"
+SRC_LEAK=$(unzip -l "$DIST/we-loader-1.0.0-source.zip" | grep -E '(net/fabricmc|net/neoforged|net/minecraftforge)/' || true)
+if [ -n "$SRC_LEAK" ]; then
+  echo "FAIL: 源码包出现上游仓库源码：" >&2
+  echo "$SRC_LEAK" >&2
+  exit 1
+fi
 
 echo "BUILD OK / TESTS PASSED"

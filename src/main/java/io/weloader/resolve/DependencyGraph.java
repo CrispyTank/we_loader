@@ -49,9 +49,11 @@ public final class DependencyGraph {
                     throw new DependencyException("模组 [" + mod.getId() + "] 依赖缺失: [" + depId + "]，"
                             + "该模组未出现在 mods 目录中");
                 }
-                if (!satisfies(dep.getValue(), target.getVersion())) {
-                    throw new DependencyException("模组 [" + mod.getId() + "] 要求依赖 [" + depId
-                            + "] 版本范围 " + dep.getValue() + "，实际版本为 " + target.getVersion());
+                String reason = VersionRange.explain(dep.getValue(), target.getVersion());
+                if (reason != null) {
+                    throw new DependencyException("模组 [" + mod.getId() + "] 依赖 [" + depId
+                            + "] 版本不满足要求: 要求范围 " + dep.getValue() + "，实际版本 "
+                            + target.getVersion() + "（" + reason + "）");
                 }
             }
         }
@@ -132,24 +134,13 @@ public final class DependencyGraph {
     }
 
     /**
-     * 极简版本范围判定：支持 {@code "*"}（任意）、精确版本、{@code ^主版本} 前缀。
+     * 版本范围判定，委托 {@link VersionRange}。
      *
      * @param range   范围串
      * @param version 实际版本
      * @return 满足返回 true
      */
     static boolean satisfies(String range, String version) {
-        if (range == null || "*".equals(range) || range.isBlank()) {
-            return true;
-        }
-        if (range.equals(version)) {
-            return true;
-        }
-        if (range.startsWith("^")) {
-            String rangeMajor = range.substring(1).split("\\.")[0];
-            String actualMajor = version.split("\\.")[0];
-            return rangeMajor.equals(actualMajor);
-        }
-        return false;
+        return VersionRange.matches(range, version);
     }
 }

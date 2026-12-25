@@ -13,13 +13,16 @@ import io.weloader.compat.we.WeNativeMetadataParser;
 import io.weloader.core.resource.DirResourceAccessor;
 import io.weloader.core.resource.JarResourceAccessor;
 import io.weloader.core.resource.ResourceAccessor;
+import io.weloader.exception.DependencyException;
 import io.weloader.exception.ModEntrypointException;
 import io.weloader.exception.ModLoadException;
 import io.weloader.exception.ModParseException;
+import io.weloader.exception.WeLoaderException;
 import io.weloader.inject.InjectorRegistry;
 import io.weloader.mod.LoadStage;
 import io.weloader.mod.ModContainer;
 import io.weloader.mod.ModMetadata;
+import io.weloader.mod.ModSide;
 import io.weloader.mod.ModState;
 import io.weloader.resolve.DependencyGraph;
 import io.weloader.util.Log;
@@ -74,16 +77,29 @@ public final class ModLoader {
     private final List<Runtime> runtimes = new ArrayList<>();
     private final List<LoadStage> stageOrder = new ArrayList<>();
     private final List<JarFile> openJars = new ArrayList<>();
+    private final LoadReport report;
+
+    /**
+     * 构造加载器（默认非严格模式：坏模组跳过并继续加载其余模组）。
+     *
+     * @param modsDir     模组目录
+     * @param gameVersion 目标游戏版本（如 1.20.1）
+     */
+    public ModLoader(Path modsDir, String gameVersion) {
+        this(modsDir, gameVersion, false);
+    }
 
     /**
      * 构造加载器。
      *
      * @param modsDir     模组目录
      * @param gameVersion 目标游戏版本（如 1.20.1）
+     * @param strictMode  严格模式：首个失败即中断加载流程
      */
-    public ModLoader(Path modsDir, String gameVersion) {
+    public ModLoader(Path modsDir, String gameVersion, boolean strictMode) {
         this.modsDir = modsDir;
         this.gameVersion = gameVersion == null || gameVersion.isBlank() ? "1.20.1" : gameVersion;
+        this.report = new LoadReport(strictMode);
     }
 
     /**
@@ -112,6 +128,13 @@ public final class ModLoader {
      */
     public List<ModContainer> getContainers() {
         return containers;
+    }
+
+    /**
+     * @return 结构化加载报告（已加载 / 跳过记录 / 错误计数）
+     */
+    public LoadReport getReport() {
+        return report;
     }
 
     /**
@@ -151,13 +174,14 @@ public final class ModLoader {
         for (Path candidate : candidates) {
             try {
                 discoverCandidate(candidate);
-            } catch (ModParseException e) {
-                Log.error("模组解析失败，已跳过: " + candidate.getFileName() + "，原因: " + e.getMessage());
-            } catch (IOException e) {
-                Log.error("模组读取失败，已跳过: " + candidate.getFileName() + "，原因: " + e.getMessage());
+            } catch (Throwable t) {
+                String reason = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
+                report.addSkip(candidate.getFileName().toString(), null, "DISCOVER", reason, t);
+                Log.error("模组解析失败，已跳过: " + candidate.getFileName() + "，原因: " + reason);
+                rethrowIfStrict(t);
             }
         }
-        Log.info("发现完成，共 " + containers.size() + " 个模组");
+        Log.info("发现完成，共 " + containers.size() + " 个模组，跳过 " + report.getSkippedCount() + " 个");
     }
 
     private List<Path> listCandidates() throws IOException {
@@ -262,8 +286,15 @@ public final class ModLoader {
      */
     public void resolve() {
         Log.setStage("DISCOVER");
-        List<ModMetadata> ordered = DependencyGraph.resolve(
-                new ArrayList<>(extractMetadata(containers)));
+        List<ModMetadata> ordered;
+        try {
+            ordered = DependencyGraph.resolve(new ArrayList<>(extractMetadata(containers)));
+        } catch (DependencyException e) {
+            report.addSkip("-", null, "RESOLVE", e.getMessage(), e);
+            Log.error("依赖解析失败: " + e.getMessage());
+            rethrowIfStrict(e);
+            return;
+        }
         Map<String, ModContainer> byId = new LinkedHashMap<>();
         for (ModContainer container : containers) {
             byId.put(container.getMetadata().getId(), container);
@@ -302,16 +333,27 @@ public final class ModLoader {
         for (Runtime runtime : runtimes) {
             ModContainer container = runtime.container;
             ModMetadata metadata = container.getMetadata();
-            List<String> entrypointClasses = resolveEntrypointClasses(metadata);
-            if (entrypointClasses.isEmpty()) {
-                throw new ModLoadException("模组 [" + metadata.getId() + "] 未声明任何入口类");
+            try {
+                List<String> entrypointClasses = resolveEntrypointClasses(metadata);
+                if (entrypointClasses.isEmpty()) {
+                    throw new ModLoadException("模组 [" + metadata.getId() + "] 未声明任何入口类");
+                }
+                for (String className : entrypointClasses) {
+                    loadEntrypoint(container, runtime, className);
+                }
+                container.setState(ModState.LOADED);
+                report.addLoaded(container);
+            } catch (Throwable t) {
+                container.setState(ModState.FAILED);
+                String reason = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
+                report.addSkip(String.valueOf(container.getSource().getFileName()),
+                        metadata.getId(), "LOAD", reason, t);
+                Log.error("模组加载失败，已跳过: " + metadata.getId() + "，原因: " + reason);
+                rethrowIfStrict(t);
             }
-            for (String className : entrypointClasses) {
-                loadEntrypoint(container, runtime, className);
-            }
-            container.setState(ModState.LOADED);
         }
-        Log.info("类加载与实例化完成，共 " + containers.size() + " 个模组");
+        Log.info("类加载与实例化完成，成功 " + report.getLoadedCount()
+                + " 个模组，跳过 " + report.getSkippedCount() + " 个");
     }
 
     private List<String> resolveEntrypointClasses(ModMetadata metadata) {
@@ -372,12 +414,24 @@ public final class ModLoader {
                 .id(metadata.getId() == null || metadata.getId().isBlank() ? mod.id() : metadata.getId())
                 .name(metadata.getName().isBlank() ? mod.name() : metadata.getName())
                 .version(metadata.getVersion().isBlank() ? mod.version() : metadata.getVersion())
-                .authors(metadata.getAuthors().isBlank() ? mod.authors() : metadata.getAuthors());
+                .authors(metadata.getAuthors().isBlank() ? mod.authors() : metadata.getAuthors())
+                .description(metadata.getDescription())
+                .contributors(metadata.getContributors())
+                .modLoader(metadata.getModLoader())
+                .loaderVersion(metadata.getLoaderVersion());
         for (Map.Entry<String, String> dep : metadata.getDepends().entrySet()) {
             b.depend(dep.getKey(), dep.getValue());
         }
+        for (Map.Entry<String, String> dep : metadata.getOptionalDepends().entrySet()) {
+            b.optionalDepend(dep.getKey(), dep.getValue());
+        }
         for (String ep : metadata.getEntrypointClasses()) {
             b.entrypoint(ep);
+        }
+        for (Map.Entry<ModSide, List<String>> sideEntry : metadata.getEntrypointsBySide().entrySet()) {
+            for (String ep : sideEntry.getValue()) {
+                b.entrypoint(sideEntry.getKey(), ep);
+            }
         }
         return b.build();
     }
@@ -447,7 +501,21 @@ public final class ModLoader {
             bus.post(new LifecycleEvent(stage));
             injectorRegistry.dispatchStage(stage);
             for (Runtime runtime : runtimes) {
-                invokeStageEntrypoints(runtime, stage);
+                ModContainer container = runtime.container;
+                if (container.getState() == ModState.FAILED) {
+                    continue;
+                }
+                try {
+                    invokeStageEntrypoints(runtime, stage);
+                } catch (Throwable t) {
+                    container.setState(ModState.FAILED);
+                    String reason = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
+                    report.addSkip(String.valueOf(container.getSource().getFileName()),
+                            container.getMetadata().getId(), "LIFECYCLE", reason, t);
+                    Log.error("模组生命周期失败，已隔离: " + container.getMetadata().getId()
+                            + "，原因: " + reason);
+                    rethrowIfStrict(t);
+                }
             }
         }
         Log.setStage("BOOT");
@@ -488,6 +556,21 @@ public final class ModLoader {
             default:
                 return "INIT";
         }
+    }
+
+    /**
+     * 严格模式下把异常重新抛出以中断流程；非严格模式仅记录在报告中。
+     *
+     * @param t 捕获到的异常
+     */
+    private void rethrowIfStrict(Throwable t) {
+        if (!report.isStrictMode()) {
+            return;
+        }
+        if (t instanceof WeLoaderException we) {
+            throw we;
+        }
+        throw new ModLoadException("严格模式下首个失败中断: " + t.getMessage(), t);
     }
 
     /**

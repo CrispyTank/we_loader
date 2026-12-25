@@ -15,8 +15,12 @@ import java.util.Map;
  * NeoForge 格式元数据解析器：读取 {@code META-INF/neoforge.mods.toml}
  * （兼容旧名 {@code META-INF/mods.toml}）并翻译为 {@link ModMetadata}。
  *
- * <p>支持 {@code [[mods]]} 数组表，取第一条模组记录；入口类由 {@code entrypoint}
- * 键给出，或由主类上的 {@code @Mod} 注解补充识别。</p>
+ * <p>支持顶层 {@code modLoader} / {@code loaderVersion}；{@code [[mods]]} 数组表取第一条模组记录，
+ * 解析 {@code modId}、{@code version}、{@code displayName}、{@code authors}、{@code description}；
+ * {@code [[dependencies]]} 块按 {@code type} / {@code mandatory} 区分必需与可选依赖，
+ * 并读取 {@code versionRange} 与 {@code ordering}（排序提示，缺省 NONE）：
+ * 必需依赖进入依赖图，可选依赖仅记录。主类由 toml {@code entrypoint} 给出，
+ * 类上的 {@code @Mod} 注解由加载器在类加载后补充识别。</p>
  */
 public final class NeoForgeMetadataParser {
 
@@ -57,7 +61,10 @@ public final class NeoForgeMetadataParser {
         String version = asStringOrDefault(modsTable.get("version"), "1.0.0");
         String displayName = asStringOrDefault(modsTable.get("displayName"), modId);
         String authors = asStringOrDefault(modsTable.get("authors"), "");
+        String description = asStringOrDefault(modsTable.get("description"), "");
         String entrypoint = asString(modsTable.get("entrypoint"));
+        String modLoader = asStringOrDefault(root.get("modLoader"), "");
+        String loaderVersion = asStringOrDefault(root.get("loaderVersion"), "");
 
         ModMetadata.Builder b = new ModMetadata.Builder()
                 .source(ModSource.NEOFORGE)
@@ -65,11 +72,46 @@ public final class NeoForgeMetadataParser {
                 .name(displayName)
                 .version(version)
                 .authors(authors)
+                .description(description)
+                .modLoader(modLoader)
+                .loaderVersion(loaderVersion)
                 .side(ModSide.MAIN);
         if (entrypoint != null && !entrypoint.isBlank()) {
             b.entrypoint(entrypoint);
         }
+
+        parseDependencies(b, root, modId);
         return b.build();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void parseDependencies(ModMetadata.Builder b, Map<String, Object> root, String modId) {
+        Object deps = root.get("dependencies");
+        if (!(deps instanceof List)) {
+            return;
+        }
+        for (Object entry : (List<Object>) deps) {
+            if (!(entry instanceof Map)) {
+                continue;
+            }
+            Map<String, Object> dep = (Map<String, Object>) entry;
+            String depId = asString(dep.get("modId"));
+            if (depId == null || depId.isBlank()) {
+                throw new ModParseException("模组 [" + modId + "] 的 [[dependencies]] 缺少必填字段: modId");
+            }
+            String type = asStringOrDefault(dep.get("type"), "optional");
+            boolean mandatory = Boolean.TRUE.equals(dep.get("mandatory"));
+            String range = asStringOrDefault(dep.get("versionRange"), "*");
+            String ordering = asStringOrDefault(dep.get("ordering"), "NONE");
+            boolean required = mandatory || "required".equalsIgnoreCase(type);
+            if (required) {
+                b.depend(depId, range);
+                b.dependOrdering(depId, ordering);
+            } else {
+                b.optionalDepend(depId, range);
+                b.optionalDependOrdering(depId, ordering);
+            }
+        }
     }
 
     @SuppressWarnings("unchecked")

@@ -16,7 +16,9 @@ import java.util.Map;
  * Fabric 格式元数据解析器：读取 {@code fabric.mod.json} 并翻译为 {@link ModMetadata}。
  *
  * <p>入口点映射：{@code entrypoints.main} → MAIN 侧，{@code client} → CLIENT，
- * {@code server} → SERVER；{@code depends} 支持对象映射或字符串列表。</p>
+ * {@code server} → SERVER；入口类型与类名的对应关系保留在元数据的按侧别映射中。
+ * {@code depends} 为必需依赖（对象映射或字符串列表），{@code recommends} 为推荐依赖，
+ * 仅记录不阻断。缺失的可选字段给安全默认值，不抛错。</p>
  */
 public final class FabricMetadataParser {
 
@@ -48,14 +50,18 @@ public final class FabricMetadataParser {
             throw new ModParseException("Fabric 模组 [" + id + "] 缺少必填字段: version");
         }
         String name = asStringOrDefault(m.get("name"), id);
-        String authors = parseAuthors(m.get("authors"));
+        String authors = parseJoined(m.get("authors"));
+        String description = asStringOrDefault(m.get("description"), "");
+        String contributors = parseJoined(m.get("contributors"));
 
         ModMetadata.Builder b = new ModMetadata.Builder()
                 .source(ModSource.FABRIC)
                 .id(id)
                 .name(name)
                 .version(version)
-                .authors(authors);
+                .authors(authors)
+                .description(description)
+                .contributors(contributors);
 
         Object entrypoints = m.get("entrypoints");
         if (entrypoints instanceof Map) {
@@ -75,6 +81,17 @@ public final class FabricMetadataParser {
                 b.depend(asString(dep), "*");
             }
         }
+
+        Object recommends = m.get("recommends");
+        if (recommends instanceof Map) {
+            for (Map.Entry<String, Object> e : ((Map<String, Object>) recommends).entrySet()) {
+                b.optionalDepend(e.getKey(), asStringOrDefault(e.getValue(), "*"));
+            }
+        } else if (recommends instanceof List) {
+            for (Object dep : (List<Object>) recommends) {
+                b.optionalDepend(asString(dep), "*");
+            }
+        }
         return b.build();
     }
 
@@ -91,12 +108,8 @@ public final class FabricMetadataParser {
         }
     }
 
-    private static String parseAuthors(Object authors) {
-        if (authors == null) {
-            return "";
-        }
-        List<String> list = asStringList(authors);
-        return String.join(", ", list);
+    private static String parseJoined(Object authors) {
+        return String.join(", ", asStringList(authors));
     }
 
     @SuppressWarnings("unchecked")

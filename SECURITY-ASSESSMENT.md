@@ -25,28 +25,54 @@
 - 类加载器隔离仅防止「同名类互相串类」，不阻止模组主动加载他人类或反射突破。
 - 有效性门禁只校验转换后字节码可解析/可加载，不校验转换语义是否符合预期；复杂类结构（帧计算、常量动态、嵌套属性）下的转换完整性未在真实 MC 类上实测。
 - 转换后加载的模组代码仍具备 JVM 同等权限，转换链路本身不提供额外沙箱。
+- 坏模组隔离（跳过失败模组、单模组生命周期异常隔离、结构化报告）只作用于加载流程的错误处理，不扩大也不缩小信任边界；被跳过的模组若已被其他途径载入 JVM，其代码权限不受该隔离策略影响。
 
 ## 3. 依赖姿态（vendored ASM，零运行时下载）
 
 - 运行时**不下载任何 Maven 构件**；JSON 解析、TOML 子集解析均为手写极简实现，随源码一同编译。
 - 唯一第三方二进制依赖为 vendored **ASM 9.7**（BSD-3-Clause，SHA-1 `073d7b3086e14beb604ced229c302feff6449723`），本地副本 `vendor/weave/libs/asm-9.7.jar`，编译期入类路径、打包期 shade 进主 jar；归属、条目构成与许可文本见 `THIRD_PARTY_NOTICES.md`。
+- Fabric Loader（Apache-2.0）、NeoForge（LGPL-2.1-only）仅作为元数据格式与入口惯例的只读参考，**无代码随产物分发**；其许可证全文留存于 `LICENSES/` 备查。
 - 测试套件为 main 驱动内置断言，不依赖 JUnit 或任何测试框架。
 - 构建仅依赖 JDK 17 自带的 `javac` / `jar` / `java` 与系统 `zip`，无其他第三方库引入面。
 
-## 4. 日志与秘密处理
+## 4. 许可证合规与法律边界
+
+### 4.1 许可矩阵
+
+| 组件 | SPDX 标识 | 随产物分发 | 随分发内容 |
+| --- | --- | --- | --- |
+| WE Loader 原始代码 | MIT | 是 | 全部 `io.weloader.**` 源码与编译产物 |
+| vendored weave w1.0 | MIT | 是 | `vendor/weave/src/main/java/**` 源码及编译后 `weave.**` 类 |
+| ASM 9.7 | BSD-3-Clause | 是 | shade 进主 jar 的 38 个 ASM 类 + vendored jar |
+| Fabric Loader（FabricMC） | Apache-2.0 | 否 | 无；仅格式/惯例参考 |
+| NeoForge（neoforged） | LGPL-2.1-only | 否 | 无；仅格式/惯例参考 |
+
+### 4.2 多许可证结构
+
+- **随产物分发**：自有 MIT 代码 + vendored weave（MIT）+ ASM（BSD-3-Clause）；再分发须保留对应版权声明、许可声明与免责条款。
+- **仅参考、不分发**：Fabric Loader 与 NeoForge 代码均未进入主 jar 或源码包；构建后扫描复核不存在 `net/fabricmc`、`net/neoforged`、`net/minecraftforge` 条目。
+- **兼容层独立编写**：元数据格式解析与入口映射为本项目独立实现，不复制、不派生上游源码。
+- **LGPL 传染性边界**：未包含任何 NeoForge 代码，LGPL copyleft 义务不延伸到本项目；将来若引入 NeoForge 派生代码，须单独隔离并按 LGPL-2.1-only 履行源码提供、再许可与声明义务。
+- **Apache 边界**：Apache-2.0 专利授权与署名义务仅在实际包含 Apache 组件代码时适用；当前产物不含其代码，该义务不触发。
+
+### 4.3 Minecraft EULA 边界
+
+本加载器不附带、不重分发 Minecraft 客户端、服务端或其资源；使用者所用 Minecraft 副本须自行获取，并遵守 Mojang EULA 与相关商业条款。
+
+## 5. 日志与秘密处理
 
 - 日志统一走内部 `Log` 工具，级别 INFO / WARN / ERROR，带阶段前缀（`[BOOT] [DISCOVER] [LOAD] [INIT] [EVENT]`）与模组 id 前缀。
 - 日志记录模组 id、类名、依赖关系与异常原因；**不记录**文件内容、凭据、网络令牌或系统环境变量。
 - 1.0 不提供联网功能，不存在上传模组代码或日志的通道；内存探针日志仅用于测试断言，不持久化到用户目录。
 
-## 5. 评审模式
+## 6. 评审模式
 
 - **异常分层清晰**：`WeLoaderException` 为根，下分 `ModParseException`（元数据解析）、`DependencyException`（依赖缺失/环/版本）、`ModLoadException`（类加载/状态/注册表）、`ModEntrypointException`（入口反射调用）。
 - **失败可观测**：解析失败、依赖失败、入口失败均携带模组 id 与原因，日志可回溯到具体模组。
 - **公开 API 收敛**：模组面向 `io.weloader.api.context.ModContext`、`io.weloader.api.event.*`、`io.weloader.api.registry.Registry` 与注解编程；core/compat 不暴露给模组。
 - **测试覆盖负例**：坏 JSON、缺 id、缺 modId、入口类不存在、循环依赖、缺失依赖、订阅者抛错均有对应用例。
 
-## 6. 残余风险
+## 7. 残余风险
 
 | 风险项 | 等级 | 说明 | 后续动作 |
 | --- | --- | --- | --- |
@@ -57,7 +83,7 @@
 | 字节码转换产物完整性 | 中 | 门禁仅校验可解析性，未在复杂/真实 MC 类上实测织入 | 接入真实客户端后补充转换前后类结构对比与回归用例 |
 | 元数据恶意字段 | 低 | 解析器对类型非法字段抛 typed 异常 | 持续补充畸形用例 |
 
-## 7. 范围外事项（1.0 不做）
+## 8. 范围外事项（1.0 不做）
 
 - 真实 Minecraft 客户端 jar / mappings 挂接、模组 jar 内 weave 描述符自动解析；
 - 真实游戏类上的 Mixin 织入实测、类重载重定义、跨加载器 Mixin 冲突处理；

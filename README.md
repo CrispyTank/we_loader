@@ -6,7 +6,8 @@
 
 - **1.0 骨架已完成**：模组发现、元数据解析、依赖图拓扑排序、五阶段生命周期调度、事件总线、极简注册表、模组隔离类加载、Fabric/NeoForge 兼容层均已落地。
 - **weave w1.0 适配层已接入**：vendored weave w1.0 核心框架经适配器 `io.weloader.integrate.weave.WeaveAdapter` 桥接到 WE Loader 的注入器 SPI；类加载转换接缝、管线挂载、有效性门禁、阶段映射与关闭释放均已落地并由测试覆盖。
-- **离屏测试全绿**：内置测试套件共 **61 项检查全部通过**（原 44 项不回归 + 17 项 weave 适配用例，结果见 `dist/test-results.txt`）。
+- **Fabric/NeoForge 惯例对齐**：补齐 description/contributors/recommends、loaderVersion/description、`[[dependencies]]` 必需/可选区分；版本范围支持 `^`、`~`、比较符、开/闭区间与逗号 AND；坏模组默认跳过隔离并产出结构化加载报告，可切换严格模式首败中断。
+- **离屏测试全绿**：内置测试套件共 **101 项检查全部通过**（基线 61 项不回归 + 本轮新增用例，结果见 `dist/test-results.txt`）。
 - **不挂载真实游戏**：本环境无 Minecraft 客户端 jar 与 mappings，1.0 不做真实游戏挂接；weave 侧转换链路已打通，但尚未对真实 MC 类做织入实测。
 
 ## 目录布局
@@ -14,9 +15,10 @@
 ```
 we-loader/
 ├── README.md                     # 本文件
-├── LICENSE                       # MIT 许可证
-├── THIRD_PARTY_NOTICES.md        # 第三方构件归属（ASM 9.7，BSD-3-Clause）
-├── SECURITY-ASSESSMENT.md        # 安全评估（信任边界 / 隔离局限 / 残余风险）
+├── LICENSE                       # MIT 许可证（WE Loader 自有代码）
+├── LICENSES/                     # 多许可证全文：MIT / Apache-2.0 / LGPL-2.1 / BSD-3-Clause
+├── THIRD_PARTY_NOTICES.md        # 五组件多许可证归属表（来源 / SPDX / 分发 / 义务 / 法律边界）
+├── SECURITY-ASSESSMENT.md        # 安全评估（信任边界 / 隔离局限 / 残余风险 / 许可合规）
 ├── build.sh                      # 一键构建：编译 → 测试 → 打 jar / dist zip / wiki zip / 源码 zip
 ├── src/main/java/io/weloader/
 │   ├── bootstrap/                # LoaderLauncher（main 形态）、AgentEntry（-javaagent 形态）、ArgsParser
@@ -115,9 +117,40 @@ dist/WE-Loader-1.0.0-dist.zip
   - interceptor 回调被实际调用，观测记录到绑定身份；`onStage` 按五阶段顺序记录；
   - `close()` 后挂载引用与缓存引用释放；重复 `close()` 不抛异常；
   - 人为注入失败路径：适配器/注入器异常被注册表隔离记录，主线不中断，其余注入器仍被调用；
-- **畸形拒绝**：坏 JSON、缺 id、缺 modId、入口类不存在均产生 typed 异常；
+- **Fabric 字段对齐**：description、contributors、name 默认值、main/client/server 侧别归类、recommends 记为可选依赖不阻断；
+- **NeoForge 字段对齐**：modLoader、loaderVersion、description 解析；`[[dependencies]]` required/mandatory 进依赖图、optional 仅记录；
+- **版本范围**：`^`、`~`、`>=`、闭/开区间、逗号 AND 的满足/不满足判定；非法版本串给出可读原因；
+- **坏模组隔离**：坏 JSON 与缺入口类被跳过并记入报告，正常模组继续加载；严格模式首个失败即中断；加载报告的已加载/跳过/错误计数可观测；
+- **畸形拒绝**：坏 JSON、缺 id、缺 modId 仍产生 typed 异常；
 - **兼容层冒烟**：Fabric main 入口、NeoForge 主类初始化方法被兼容层反射调用；
 - **分发包清单**：版本清单 JSON 字段完整（id、inheritsFrom、mainClass、libraries、arguments、mods）。
+
+## 元数据惯例、版本范围与错误隔离
+
+### Fabric / NeoForge 字段对齐
+
+- Fabric：`description`、`contributors`、`name`（缺省取 id）为安全默认值；`entrypoints.main/client/server` 映射 MAIN/CLIENT/SERVER 侧别；`depends` 为必需依赖，`recommends` 为推荐依赖（仅记录不阻断）。
+- NeoForge：顶层 `modLoader`、`loaderVersion`；`[[mods]]` 的 `description`；`[[dependencies]]` 中 `type=required` 或 `mandatory=true` 进依赖图，`type=optional` 仅记录。
+
+### 版本范围语法
+
+| 写法 | 含义 |
+| --- | --- |
+| `*` / 空 | 任意版本 |
+| `1.0.0` | 精确版本相等 |
+| `^1.2.3` | 主版本兼容（同主版本，不低于基线） |
+| `~1.2.3` | 次版本兼容（同主、次版本，不低于基线） |
+| `>=` `<=` `>` `<` | 比较符约束 |
+| `[a,b]` / `(a,b)` | 闭/开区间（括号可混合） |
+| `>=1.0.0, <2.0.0` | 逗号多条件 AND |
+
+版本按主/次/补丁分段数值比较，预发布后缀在分段相等时词法比较；无法解析的版本记为不满足并给出可读原因。
+
+### 坏模组隔离与严格模式
+
+- 默认策略：坏 JSON/TOML、缺 id、入口类缺失等坏模组收集为跳过记录，继续加载其余模组；生命周期/入口异常按单模组隔离，不拖垮事件总线与其余模组。
+- 严格模式：构造加载器时开启，任一阶段首个失败即中断。
+- 结构化报告：`ModLoader.getReport()`（`io.weloader.core.LoadReport`）暴露已加载列表、跳过记录（来源名/模组 id/阶段/原因/原始异常）、已加载数、跳过数与错误计数。
 
 ## 注入层（weave）适配
 
@@ -180,9 +213,35 @@ defineClass 定义到模组加载器
 - `AccessorDescriptor` / `InvokerDescriptor` 等部分描述符与回调为 model/contract 形态（声明式元数据，不做反射直取/直调）；HEAD 钩子的回调分发为真实链路，测试断言只针对真实暴露的接缝：注册数、pipeline apply 次数、加载器身份、门禁结果、观测记录；
 - 上游 `src/demo` 与 `src/test`（harness）骨架不编译、不打入生产 jar，其断言不在本轮执行；上游 `vendor/weave/docs`、`LICENSE`、`SECURITY-ASSESSMENT.md`、`README` 保留为上游参考，不并入 WE 维基正文。
 
-## 第三方依赖
+## 许可证与合规
 
-- **ASM 9.7**：vendored 于 `vendor/weave/libs/asm-9.7.jar`，BSD-3-Clause，SHA-1 `073d7b3086e14beb604ced229c302feff6449723`，共 39 个 `.class`（35 个 `org/objectweb/asm` + 3 个 `org/objectweb/asm/signature` + `module-info.class`）；shade 进主 jar 时排除 `module-info.class`，实际并入 38 个 ASM 类。归属与许可详见 `THIRD_PARTY_NOTICES.md`。
+### 许可矩阵
+
+| 组件 | SPDX 标识 | 分发方式 | 说明 |
+| --- | --- | --- | --- |
+| WE Loader 原始代码 | MIT | 随产物分发 | 自有实现，根目录 `LICENSE` 与 `LICENSES/LICENSE-MIT.txt` 正文一致 |
+| vendored weave w1.0 | MIT | 随产物分发 | 上游源码在 `vendor/weave/`，上游版权声明保留于 `vendor/weave/LICENSE` |
+| ASM 9.7 | BSD-3-Clause | 随产物分发 | vendored jar `vendor/weave/libs/asm-9.7.jar`，shade 进主 jar（38 个 `.class`），保留署名与免责声明 |
+| Fabric Loader（FabricMC） | Apache-2.0 | 仅参考，不分发 | 仅作 `fabric.mod.json` 字段与入口惯例参考；产物不含其源码或类 |
+| NeoForge（neoforged） | LGPL-2.1-only | 仅参考，不分发 | 仅作 `neoforge.mods.toml` 字段与依赖块惯例参考；产物不含其源码或类 |
+
+完整归属、义务与法律边界见 `THIRD_PARTY_NOTICES.md`；四份许可证全文位于 `LICENSES/`。
+
+### 多许可证结构
+
+- **随产物分发**：自有 MIT 代码 + vendored weave（MIT）+ ASM（BSD-3-Clause）。
+- **仅参考、不分发**：Fabric Loader（Apache-2.0）与 NeoForge（LGPL-2.1-only）的许可证文本留存于 `LICENSES/` 备查，产物中无其代码。
+- **兼容层独立编写**：Fabric / NeoForge 元数据解析与入口映射为本项目独立实现，不复制、不派生上游源码；主 jar 与源码包经构建后扫描复核，不含 `net/fabricmc`、`net/neoforged`、`net/minecraftforge` 包名。
+- **LGPL 边界**：当前未包含 NeoForge 代码，其 LGPL copyleft 不延伸到本项目；将来若引入任何 NeoForge 派生代码，须单独隔离并履行 LGPL 源码提供义务。
+- **Apache 边界**：Apache-2.0 专利授权与署名义务仅在实际包含 Apache 组件代码时适用；当前仅参考，该义务不触发。
+
+### Minecraft EULA 边界
+
+本加载器**不附带、不重分发** Minecraft 客户端、服务端或其资源；使用者运行模组所用的 Minecraft 副本须自行获取，并遵守 Mojang EULA 与相关商业条款。
+
+### 第三方二进制依赖
+
+- **ASM 9.7**：vendored 于 `vendor/weave/libs/asm-9.7.jar`，BSD-3-Clause，SHA-1 `073d7b3086e14beb604ced229c302feff6449723`，共 39 个 `.class`（35 个 `org/objectweb/asm` + 3 个 `org/objectweb/asm/signature` + `module-info.class`）；shade 进主 jar 时排除 `module-info.class`，实际并入 38 个 ASM 类。
 - 运行时不下载任何 Maven 构件；JSON / TOML 解析为手写极简实现；测试套件为 main 驱动内置断言，不依赖 JUnit。
 
 ## 残余风险

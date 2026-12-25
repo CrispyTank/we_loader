@@ -7,20 +7,23 @@ import io.weloader.classloader.ModClassLoader;
 import io.weloader.compat.fabric.FabricMetadataParser;
 import io.weloader.compat.neoforge.NeoForgeMetadataParser;
 import io.weloader.compat.we.WeNativeMetadataParser;
+import io.weloader.core.LoadReport;
 import io.weloader.core.ModLoader;
 import io.weloader.core.resource.DirResourceAccessor;
 import io.weloader.exception.DependencyException;
-import io.weloader.exception.ModEntrypointException;
 import io.weloader.exception.ModParseException;
 import io.weloader.inject.InjectContext;
 import io.weloader.inject.InjectorRegistry;
 import io.weloader.inject.WeaveInjector;
 import io.weloader.integrate.weave.WeaveAdapter;
+import io.weloader.exception.WeLoaderException;
 import io.weloader.mod.LoadStage;
 import io.weloader.mod.ModContainer;
 import io.weloader.mod.ModMetadata;
+import io.weloader.mod.ModSide;
 import io.weloader.mod.ModSource;
 import io.weloader.resolve.DependencyGraph;
+import io.weloader.resolve.VersionRange;
 import io.weloader.util.Json;
 import io.weloader.util.Log;
 import weave.intercept.HookKind;
@@ -81,6 +84,10 @@ public final class TestSuite {
             testEventBus();
             testClassIsolation();
             testWeaveAdapter();
+            testFabricMetadata();
+            testNeoForgeMetadata();
+            testVersionRanges();
+            testBadModIsolation();
             testMalformedRejection();
             testManifest();
         } catch (Exception e) {
@@ -352,6 +359,141 @@ public final class TestSuite {
      *
      * @throws Exception 临时目录读写失败
      */
+    /**
+     * 测试 11：Fabric 可选字段、入口侧别归类、recommends 不阻断。
+     *
+     * @throws Exception 写临时文件失败
+     */
+    private static void testFabricMetadata() throws Exception {
+        Log.info("--- 测试组 11：Fabric 元数据字段对齐 ---");
+        Path tmp = Files.createTempDirectory("weloader-fabric");
+        Path mod = tmp.resolve("fab");
+        Files.createDirectories(mod);
+        String json = "{\n"
+                + "\"id\":\"fab-demo\",\"version\":\"2.1.0\",\"description\":\"示例描述\",\n"
+                + "\"authors\":[\"Alice\",\"Bob\"],\"contributors\":[\"Carol\"],\n"
+                + "\"entrypoints\":{\"main\":[\"com.example.Main\"],\"client\":[\"com.example.Client\"]},\n"
+                + "\"depends\":{\"fabric-api\":\"*\"},\"recommends\":[\"opt-lib\"]\n}";
+        Files.writeString(mod.resolve("fabric.mod.json"), json, StandardCharsets.UTF_8);
+
+        ModMetadata m = FabricMetadataParser.parse(new DirResourceAccessor(mod));
+        check("示例描述".equals(m.getDescription()), "Fabric description 解析正确: " + m.getDescription());
+        check("Carol".equals(m.getContributors()), "Fabric contributors 解析正确: " + m.getContributors());
+        check("Alice, Bob".equals(m.getAuthors()), "Fabric authors 数组拼接正确: " + m.getAuthors());
+        check("fab-demo".equals(m.getName()), "缺 name 时回退为模组 id");
+        check(m.getEntrypointsBySide().get(ModSide.MAIN).contains("com.example.Main"),
+                "main 入口归类到 MAIN 侧");
+        check(m.getEntrypointsBySide().get(ModSide.CLIENT).contains("com.example.Client"),
+                "client 入口归类到 CLIENT 侧");
+        check("*".equals(m.getDepends().get("fabric-api")), "必需依赖 depends 已登记");
+        check("*".equals(m.getOptionalDepends().get("opt-lib")), "recommends 记为可选依赖");
+        check(!m.getDepends().containsKey("opt-lib"), "recommends 不进必需依赖、不阻断");
+    }
+
+    /**
+     * 测试 12：NeoForge loaderVersion/description 与 [[dependencies]] 必需/可选区分。
+     *
+     * @throws Exception 写临时文件失败
+     */
+    private static void testNeoForgeMetadata() throws Exception {
+        Log.info("--- 测试组 12：NeoForge 元数据字段对齐 ---");
+        Path tmp = Files.createTempDirectory("weloader-neoforge");
+        Path mod = tmp.resolve("nf");
+        Files.createDirectories(mod.resolve("META-INF"));
+        String toml = "modLoader=\"javafml\"\nloaderVersion=\"[1,2)\"\n\n"
+                + "[[mods]]\nmodId=\"nf-demo\"\nversion=\"3.0.0\"\ndisplayName=\"NF 示例\"\n"
+                + "authors=\"Team\"\ndescription=\"NF 描述\"\nentrypoint=\"com.example.NfMain\"\n\n"
+                + "[[dependencies]]\nmodId=\"neoforge-api\"\ntype=\"required\"\nversionRange=\"[1.0,2.0)\"\nordering=\"BEFORE\"\n\n"
+                + "[[dependencies]]\nmodId=\"optional-lib\"\ntype=\"optional\"\n";
+        Files.writeString(mod.resolve("META-INF/neoforge.mods.toml"), toml, StandardCharsets.UTF_8);
+
+        ModMetadata m = NeoForgeMetadataParser.parse(new DirResourceAccessor(mod));
+        check("javafml".equals(m.getModLoader()), "modLoader 解析正确: " + m.getModLoader());
+        check("[1,2)".equals(m.getLoaderVersion()), "loaderVersion 解析正确: " + m.getLoaderVersion());
+        check("NF 描述".equals(m.getDescription()), "mods.description 解析正确: " + m.getDescription());
+        check("[1.0,2.0)".equals(m.getDepends().get("neoforge-api")), "必需依赖进入依赖图");
+        check("*".equals(m.getOptionalDepends().get("optional-lib")), "可选依赖仅记录");
+        check(!m.getDepends().containsKey("optional-lib"), "可选依赖不进必需依赖图");
+        check("BEFORE".equals(m.getDependencyOrdering().get("neoforge-api")),
+                "必需依赖 ordering 解析正确: " + m.getDependencyOrdering().get("neoforge-api"));
+        check("NONE".equals(m.getDependencyOrdering().get("optional-lib")),
+                "可选依赖缺省 ordering 记为 NONE: " + m.getDependencyOrdering().get("optional-lib"));
+    }
+
+    /**
+     * 测试 13：版本范围语法：^、~、比较符、区间、逗号 AND、非法版本。
+     */
+    private static void testVersionRanges() {
+        Log.info("--- 测试组 13：版本范围判定 ---");
+        check(VersionRange.matches("^1.2.3", "1.2.3"), "^ 基线版本满足");
+        check(VersionRange.matches("^1.2.3", "1.9.9"), "^ 同主版本更高次补丁满足");
+        check(!VersionRange.matches("^1.2.3", "2.0.0"), "^ 主版本跃升不满足");
+        check(!VersionRange.matches("^1.2.3", "1.1.9"), "^ 低于基线不满足");
+        check(VersionRange.matches("~1.2.3", "1.2.9"), "~ 同次版本更高补丁满足");
+        check(!VersionRange.matches("~1.2.3", "1.3.0"), "~ 次版本跃升不满足");
+        check(VersionRange.matches(">=1.2.0", "1.2.0"), ">= 边界版本满足");
+        check(!VersionRange.matches(">=1.2.0", "1.1.9"), ">= 更低版本不满足");
+        check(VersionRange.matches("[1.0.0,2.0.0]", "1.5.0"), "闭区间内版本满足");
+        check(!VersionRange.matches("(1.0.0,2.0.0)", "1.0.0"), "开区间不含下界");
+        check(VersionRange.matches(">=1.0.0, <2.0.0", "1.5.0"), "逗号 AND 两条件均满足");
+        check(!VersionRange.matches(">=1.0.0, <2.0.0", "2.0.0"), "逗号 AND 上界不满足");
+        check(VersionRange.matches("*", "any-version"), "* 任意版本满足");
+        check(VersionRange.matches("1.2.3", "1.2.3"), "精确版本相等满足");
+        check(VersionRange.explain("^1.0.0", "abc") != null, "非法版本串给出可读原因");
+    }
+
+    /**
+     * 测试 14：坏模组隔离——坏 JSON 与缺入口类被跳过并记录，正常模组继续加载；严格模式首败中断。
+     *
+     * @throws Exception 编译探针或写临时文件失败
+     */
+    private static void testBadModIsolation() throws Exception {
+        Log.info("--- 测试组 14：坏模组隔离与加载报告 ---");
+        Path tmp = Files.createTempDirectory("weloader-isolate-mods");
+
+        Path bad = tmp.resolve("bad-json");
+        Files.createDirectories(bad);
+        Files.writeString(bad.resolve("we.mod.json"), "{oops", StandardCharsets.UTF_8);
+
+        Path miss = tmp.resolve("missing-class");
+        Files.createDirectories(miss);
+        Files.writeString(miss.resolve("we.mod.json"),
+                "{\"id\":\"miss\",\"entrypoint\":\"ghost.Missing\"}", StandardCharsets.UTF_8);
+
+        Path good = tmp.resolve("good-mod");
+        Files.createDirectories(good);
+        Files.writeString(good.resolve("we.mod.json"),
+                "{\"id\":\"good\",\"entrypoint\":\"probe.GoodMod\"}", StandardCharsets.UTF_8);
+        Path goodSrc = writeProbeSource(tmp.resolve("good-src"), "probe.GoodMod", "OK");
+        compileProbe(goodSrc, good);
+
+        ModLoader loader = new ModLoader(tmp, "1.20.1");
+        loader.discover();
+        loader.resolve();
+        loader.load();
+        loader.lifecycle();
+
+        LoadReport report = loader.getReport();
+        check(report.getLoadedCount() == 1, "成功加载 1 个正常模组，实际 " + report.getLoadedCount());
+        check(report.getSkippedCount() == 2, "坏模组跳过 2 个，实际 " + report.getSkippedCount());
+        check(report.getLoaded().stream().anyMatch(c -> "good".equals(c.getMetadata().getId())),
+                "正常模组出现在已加载列表");
+        check(report.getSkipped().stream().anyMatch(r -> r.getReason().contains("ghost.Missing")),
+                "缺入口类跳过原因记录类名");
+        check(report.getSkipped().stream().anyMatch(r -> "DISCOVER".equals(r.getStage())),
+                "坏 JSON 记录在 DISCOVER 阶段");
+        check(report.getErrorCount() == 2, "错误计数等于跳过记录数: " + report.getErrorCount());
+        loader.shutdown();
+
+        ModLoader strict = new ModLoader(tmp, "1.20.1", true);
+        try {
+            strict.discover();
+            check(false, "严格模式下首个失败应中断");
+        } catch (WeLoaderException e) {
+            check(true, "严格模式首个失败即中断: " + e.getMessage());
+        }
+    }
+
     private static void testMalformedRejection() throws Exception {
         Log.info("--- 测试组 7：畸形拒绝 ---");
         Path tmp = Files.createTempDirectory("weloader-malformed");
@@ -396,12 +538,12 @@ public final class TestSuite {
         ModLoader loader = new ModLoader(missingClass, "1.20.1");
         loader.discover();
         loader.resolve();
-        try {
-            loader.load();
-            check(false, "入口类不存在应抛出 ModEntrypointException");
-        } catch (ModEntrypointException e) {
-            check(e.getMessage().contains("ghost.Missing"), "入口类缺失报错包含类名: " + e.getMessage());
-        }
+        loader.load();
+        check(loader.getReport().getSkippedCount() == 1, "缺入口类模组被跳过并记录，实际 "
+                + loader.getReport().getSkippedCount());
+        check(loader.getReport().getSkipped().stream()
+                        .anyMatch(r -> r.getReason().contains("ghost.Missing")),
+                "跳过原因包含缺失类名: ghost.Missing");
     }
 
     /**

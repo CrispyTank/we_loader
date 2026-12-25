@@ -1,40 +1,64 @@
-# 第三方构件归属声明（THIRD_PARTY_NOTICES）
+# 第三方构件与许可证归属声明（THIRD_PARTY_NOTICES）
 
-本文件列出 WE Loader 1.0 产物中随源码或二进制分发的第三方构件、其来源、许可与校验信息。除下列构件外，运行时不下载、不引用任何其他 Maven 构件、测试框架或运行时依赖。
+本文件列出 WE Loader 产物中涉及的全部组件、其许可证、是否随产物分发、随分发的内容、相应义务与法律边界。许可证全文见根目录 `LICENSES/` 目录。本项目不从 Maven 或其他构件仓库下载任何依赖；许可证文本为合规文档，不构成第三方构件引入。
 
-## 1. ASM 9.7（字节码操作框架）
+## 1. 许可矩阵
+
+| # | 组件 | 来源仓库 / 上游 | SPDX 标识 | 随产物分发 | 随分发的内容 | 对应许可证全文 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | WE Loader 原始代码 | 本仓库自有实现 | MIT | 是 | 全部 `io.weloader.**` 源码与编译产物 | `LICENSES/LICENSE-MIT.txt`（与根目录 `LICENSE` 正文一致） |
+| 2 | vendored weave w1.0 | `vendor/weave/`（上游 weave 源码，本地 vendored） | MIT | 是 | `vendor/weave/src/main/java/**` 源码；编译后 `weave.**` 类进入主 jar | `LICENSES/LICENSE-MIT.txt`；上游版权声明保留于 `vendor/weave/LICENSE` |
+| 3 | ASM 9.7 | OW2 ASM，http://asm.ow2.org ；本地副本 `vendor/weave/libs/asm-9.7.jar` | BSD-3-Clause | 是 | 字节码类经 shade 合并进主 jar（38 个 `.class`）；vendored jar 保留在源码树供编译与追溯 | `LICENSES/LICENSE-BSD-3-Clause.txt` |
+| 4 | Fabric Loader（FabricMC） | https://github.com/FabricMC/fabric-loader | Apache-2.0 | **否** | 无。仅作为 `fabric.mod.json` 字段与入口惯例的只读参考，不包含、不重分发其源码或类 | `LICENSES/LICENSE-APACHE-2.0.txt`（备查；当前产物未包含其代码） |
+| 5 | NeoForge（neoforged） | https://github.com/neoforged/NeoForge | LGPL-2.1-only | **否** | 无。仅作为 `neoforge.mods.toml` 字段与依赖块惯例的只读参考，不包含、不复制、不修改其源码或类 | `LICENSES/LICENSE-LGPL-2.1.txt`（备查；当前产物未包含其代码） |
+
+## 2. 各组件义务与法律边界
+
+### 2.1 WE Loader 原始代码（MIT）
+
+- 自有实现，根目录 `LICENSE` 与 `LICENSES/LICENSE-MIT.txt` 为 MIT 正文。
+- 义务：再分发时保留版权声明与 MIT 许可声明；按 MIT 条款不提供担保。
+
+### 2.2 vendored weave w1.0（MIT）
+
+- 上游源码位于 `vendor/weave/`，包名 `weave.**`；上游 MIT 许可证与版权声明保留于 `vendor/weave/LICENSE`（Copyright (c) 2026 Weave contributors）。
+- 编译后 `weave.**` 类随主 jar 分发；义务：保留 MIT 许可声明与版权归属。
+- 上游 `src/demo/java`、`src/test/java`（harness）骨架不编译、不打入生产 jar；上游 `vendor/weave/docs`、`README`、`SECURITY-ASSESSMENT.md` 保留为上游参考，不并入 WE 维基正文。
+
+### 2.3 ASM 9.7（BSD-3-Clause）
 
 | 项 | 值 |
 | --- | --- |
 | 构件 | `org.objectweb.asm:asm:9.7` |
-| 本地副本 | `vendor/weave/libs/asm-9.7.jar`（源码树内 vendored，供编译追溯与构建使用） |
+| 本地副本 | `vendor/weave/libs/asm-9.7.jar` |
 | SHA-1 | `073d7b3086e14beb604ced229c302feff6449723` |
-| 许可 | BSD 3-Clause（`BSD-3-Clause`） |
-| 项目主页 | http://asm.ow2.org |
-| 许可文本 | https://asm.ow2.io/LICENSE.txt |
+| 条目构成 | 原始 jar 共 39 个 `.class`（35 个 `org/objectweb/asm/**` + 3 个 `org/objectweb/asm/signature/**` + `module-info.class`）；shade 进主 jar 时排除 `module-info.class` 与上游 `META-INF/MANIFEST.MF`，实际并入 38 个 ASM 类 |
+| 项目主页 | http://asm.ow2.org  |
 | Maven Central | https://repo1.maven.org/maven2/org/objectweb/asm/asm/9.7/ |
-| 条目构成 | 共 39 个 `.class`：35 个 `org/objectweb/asm/**` + 3 个 `org/objectweb/asm/signature/**` + `module-info.class` |
 
-### 在产物中的去向
+- 义务：再分发保留 BSD 版权声明、三段条件清单与免责声明；不得使用版权持有人或贡献者名义为衍生产品背书。
+- 随产物分发的 BSD-3 全文即 ASM 上游许可证原文（`LICENSES/LICENSE-BSD-3-Clause.txt`），版权行 `Copyright (c) 2000-2011 INRIA, France Telecom` 已原样保留，未改写条款、未使用占位符。
+- ASM 仅用于类读取、类生成与方法访问者层面的字节码转换，未修改其类内署名信息。
 
-- 编译期：ASM jar 作为 `javac` 类路径输入；
-- 打包期：ASM 字节码解压合并（shade）进主 jar `we-loader-1.0.0.jar`；合并时排除 `module-info.class` 与上游 `META-INF/MANIFEST.MF`，因此实际并入主 jar 的 ASM 类为 **38 个**（35 + 3）；
-- 用途：仅用于 weave 核心管线中的类读取、类生成与基于方法访问者（method visitor）的字节码转换。
+### 2.4 Fabric Loader（Apache-2.0，仅参考，不分发）
 
-### BSD 3-Clause 许可（摘要）
+- 兼容层的 Fabric 元数据解析与入口映射为**独立编写**，不复制、不派生 Fabric Loader 源码；主 jar 与源码包中不出现 `net/fabricmc/**`、`net/fabricmc/fabric-loader/**` 等上游类或包名。
+- Apache-2.0 的专利授权与署名义务**仅在实际包含 Apache 组件代码时适用**；当前产物不含其代码，该义务不触发。保留 `LICENSES/LICENSE-APACHE-2.0.txt` 仅作合规备查。
 
-在 BSD 3-Clause 条件下允许以源码或二进制形式再分发，无论是否修改：须保留原始版权声明、条件清单与免责声明；未经事先书面许可，不得使用版权持有人或贡献者名义为衍生产品背书或推广；软件按「现状」提供，不提供任何担保。完整约束以上述 URL 发布的 ASL/BSD 许可文本为准，本摘要不构成许可。
+### 2.5 NeoForge（LGPL-2.1-only，仅参考，不分发）
 
-## 2. vendored weave w1.0 上游框架
+- 兼容层的 NeoForge 元数据解析与依赖块映射为**独立编写**，不包含、不复制、不修改 NeoForge 源码；主 jar 与源码包中不出现 `net/neoforged/**`、`net/minecraftforge/**` 等上游类或包名。
+- **LGPL 传染性边界**：因未包含任何 NeoForge 代码，LGPL copyleft 义务不延伸到本项目，本项目其余代码仍按各自 MIT/BSD 条款发布。将来若引入任何 NeoForge 派生代码，必须将该部分单独隔离，并按 LGPL-2.1-only 履行对应源码提供、再许可与声明义务。
+- 保留 `LICENSES/LICENSE-LGPL-2.1.txt` 仅作合规备查。
 
-| 项 | 值 |
-| --- | --- |
-| 位置 | `vendor/weave/src/main/java/**`（包名 `weave.*`） |
-| 上游许可 | MIT（见 `vendor/weave/LICENSE`，Copyright (c) 2026 Weave contributors） |
-| 上游文档 | `vendor/weave/docs/**`、`vendor/weave/README*`、`vendor/weave/SECURITY-ASSESSMENT.md` 保留为上游参考，不并入 WE 维基正文 |
+## 3. 多许可证结构说明
 
-说明：上游 `src/demo/java`（demo 骨架）与 `src/test/java`（harness 骨架）不编译、不打入生产 jar，其断言不在 WE Loader 本轮测试范围内。
+- **随产物分发**：WE 自有代码（MIT）+ vendored weave（MIT）+ ASM（BSD-3-Clause）。
+- **仅参考、不分发**：Fabric Loader（Apache-2.0）、NeoForge（LGPL-2.1-only）；其许可证文本留存于 `LICENSES/` 备查，产物中无其代码。
+- **Minecraft EULA 边界**：本加载器不附带、不重分发 Minecraft 客户端、服务端或其资源；使用者运行模组时使用的 Minecraft 副本须自行获取，并遵守 Mojang EULA 与相关商业条款。
 
-## 3. WE Loader 自身许可
+## 4. 完整性校验
 
-WE Loader 源码与产物以 MIT 许可证发布，见根目录 `LICENSE`。
+- 主 jar 上游包名扫描：不存在 `net/fabricmc`、`net/neoforged`、`net/minecraftforge` 条目；
+- 源码包仅含本仓库自有源码、`vendor/weave` 自有 vendored 源码与 ASM vendored jar，不含 Fabric/NeoForge 上游仓库源码；
+- 仓库内不存放任何 token、凭据或机密信息。

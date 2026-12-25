@@ -18,8 +18,14 @@ public final class ModMetadata {
     private final String name;
     private final String version;
     private final String authors;
+    private final String description;
+    private final String contributors;
     private final ModSide side;
     private final Map<String, String> depends;
+    private final Map<String, String> optionalDepends;
+    private final Map<String, String> dependencyOrdering;
+    private final String modLoader;
+    private final String loaderVersion;
     private final List<String> entrypointClasses;
     private final Map<ModSide, List<String>> entrypointsBySide;
 
@@ -29,8 +35,14 @@ public final class ModMetadata {
         this.name = b.name;
         this.version = b.version;
         this.authors = b.authors;
+        this.description = b.description;
+        this.contributors = b.contributors;
         this.side = b.side;
         this.depends = Collections.unmodifiableMap(new LinkedHashMap<>(b.depends));
+        this.optionalDepends = Collections.unmodifiableMap(new LinkedHashMap<>(b.optionalDepends));
+        this.dependencyOrdering = Collections.unmodifiableMap(new LinkedHashMap<>(b.dependencyOrdering));
+        this.modLoader = b.modLoader;
+        this.loaderVersion = b.loaderVersion;
         this.entrypointClasses = Collections.unmodifiableList(new ArrayList<>(b.entrypointClasses));
         this.entrypointsBySide = Collections.unmodifiableMap(new LinkedHashMap<>(b.entrypointsBySide));
     }
@@ -71,6 +83,20 @@ public final class ModMetadata {
     }
 
     /**
+     * @return 模组描述（可选字段，缺省为空串）
+     */
+    public String getDescription() {
+        return description;
+    }
+
+    /**
+     * @return 贡献者列表（字符串形式，可选字段，缺省为空串）
+     */
+    public String getContributors() {
+        return contributors;
+    }
+
+    /**
      * @return 运行侧别
      */
     public ModSide getSide() {
@@ -78,10 +104,38 @@ public final class ModMetadata {
     }
 
     /**
-     * @return 依赖表：模组 id → 版本范围串（"*" 表示任意版本）
+     * @return 必需依赖表：模组 id → 版本范围串（"*" 表示任意版本）
      */
     public Map<String, String> getDepends() {
         return depends;
+    }
+
+    /**
+     * @return 可选依赖表：模组 id → 版本范围串；仅记录，不参与依赖阻断与排序
+     */
+    public Map<String, String> getOptionalDepends() {
+        return optionalDepends;
+    }
+
+    /**
+     * @return 依赖排序提示表：依赖模组 id → 排序提示（BEFORE / AFTER / NONE），缺省为 NONE；不可变视图
+     */
+    public Map<String, String> getDependencyOrdering() {
+        return dependencyOrdering;
+    }
+
+    /**
+     * @return 目标加载器名（NeoForge {@code modLoader}，缺省为空串）
+     */
+    public String getModLoader() {
+        return modLoader;
+    }
+
+    /**
+     * @return 加载器版本范围（NeoForge {@code loaderVersion}，缺省为空串）
+     */
+    public String getLoaderVersion() {
+        return loaderVersion;
     }
 
     /**
@@ -92,7 +146,7 @@ public final class ModMetadata {
     }
 
     /**
-     * @return 按侧别分组的入口类列表
+     * @return 按侧别分组的入口类列表（保留入口类型与类名的对应关系）
      */
     public Map<ModSide, List<String>> getEntrypointsBySide() {
         return entrypointsBySide;
@@ -113,8 +167,14 @@ public final class ModMetadata {
         private String name;
         private String version;
         private String authors;
+        private String description = "";
+        private String contributors = "";
         private ModSide side = ModSide.MAIN;
         private final Map<String, String> depends = new LinkedHashMap<>();
+        private final Map<String, String> optionalDepends = new LinkedHashMap<>();
+        private final Map<String, String> dependencyOrdering = new LinkedHashMap<>();
+        private String modLoader = "";
+        private String loaderVersion = "";
         private final List<String> entrypointClasses = new ArrayList<>();
         private final Map<ModSide, List<String>> entrypointsBySide = new LinkedHashMap<>();
 
@@ -164,6 +224,24 @@ public final class ModMetadata {
         }
 
         /**
+         * @param description 模组描述
+         * @return 构建器自身
+         */
+        public Builder description(String description) {
+            this.description = description == null ? "" : description;
+            return this;
+        }
+
+        /**
+         * @param contributors 贡献者（逗号拼接字符串）
+         * @return 构建器自身
+         */
+        public Builder contributors(String contributors) {
+            this.contributors = contributors == null ? "" : contributors;
+            return this;
+        }
+
+        /**
          * @param side 侧别
          * @return 构建器自身
          */
@@ -173,14 +251,72 @@ public final class ModMetadata {
         }
 
         /**
-         * 添加依赖。
+         * 添加必需依赖。
          *
-         * @param depId  依赖模组 id
-         * @param range  版本范围串
+         * @param depId 依赖模组 id
+         * @param range 版本范围串
          * @return 构建器自身
          */
         public Builder depend(String depId, String range) {
             this.depends.put(depId, range == null ? "*" : range);
+            return this;
+        }
+
+        /**
+         * 添加可选依赖（仅记录，不阻断加载、不参与排序）。
+         *
+         * @param depId 依赖模组 id
+         * @param range 版本范围串
+         * @return 构建器自身
+         */
+        public Builder optionalDepend(String depId, String range) {
+            this.optionalDepends.put(depId, range == null ? "*" : range);
+            return this;
+        }
+
+        /**
+         * 添加必需依赖的排序提示。
+         *
+         * @param depId    依赖模组 id
+         * @param ordering 排序提示（BEFORE / AFTER / NONE）；空值或缺省记为 NONE
+         * @return 构建器自身
+         */
+        public Builder dependOrdering(String depId, String ordering) {
+            this.dependencyOrdering.put(depId, normalizeOrdering(ordering));
+            return this;
+        }
+
+        /**
+         * 添加可选依赖的排序提示。
+         *
+         * @param depId    依赖模组 id
+         * @param ordering 排序提示（BEFORE / AFTER / NONE）；空值或缺省记为 NONE
+         * @return 构建器自身
+         */
+        public Builder optionalDependOrdering(String depId, String ordering) {
+            this.dependencyOrdering.put(depId, normalizeOrdering(ordering));
+            return this;
+        }
+
+        private static String normalizeOrdering(String ordering) {
+            return (ordering == null || ordering.isBlank()) ? "NONE" : ordering;
+        }
+
+        /**
+         * @param modLoader 目标加载器名
+         * @return 构建器自身
+         */
+        public Builder modLoader(String modLoader) {
+            this.modLoader = modLoader == null ? "" : modLoader;
+            return this;
+        }
+
+        /**
+         * @param loaderVersion 加载器版本范围
+         * @return 构建器自身
+         */
+        public Builder loaderVersion(String loaderVersion) {
+            this.loaderVersion = loaderVersion == null ? "" : loaderVersion;
             return this;
         }
 

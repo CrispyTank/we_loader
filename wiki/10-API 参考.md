@@ -10,7 +10,8 @@
 | `io.weloader.api.context` | 模组可见 | `ModContext`、`ModLogger` |
 | `io.weloader.core` | 内部 | 加载器引擎，不对模组暴露 |
 | `io.weloader.compat` | 内部 | 格式兼容层 |
-| `io.weloader.resolve` | 内部 | 依赖图与排序 |
+| `io.weloader.resolve` | 内部 | 依赖图、拓扑排序与版本范围判定（`VersionRange`） |
+| `io.weloader.core` | 内部 | 加载器引擎与结构化加载报告（`LoadReport`） |
 | `io.weloader.inject` | SPI | weave 注入层扩展点（`WeaveInjector` / `InjectorRegistry` / `InjectContext`） |
 | `io.weloader.integrate.weave` | 内部 | weave w1.0 适配器 `WeaveAdapter`，实现注入器 SPI |
 | `io.weloader.classloader` | 内部 | 隔离类加载器 `ModClassLoader` 与转换接缝 `ClassByteTransformer` |
@@ -81,6 +82,39 @@
 | `contains(String id)` | 是否已注册 |
 | `ids()` | id 不可变集合 |
 | `values()` | 值不可变列表 |
+
+## 元数据 `ModMetadata`
+
+| 方法 | 说明 |
+| --- | --- |
+| `getId()` / `getName()` / `getVersion()` / `getAuthors()` | 基础元数据 |
+| `getDescription()` / `getContributors()` | 描述与贡献者（可选，缺省空串） |
+| `getSide()` | 侧别：`MAIN` / `CLIENT` / `SERVER` |
+| `getDepends()` | 必需依赖表：id → 版本范围 |
+| `getOptionalDepends()` | 可选/推荐依赖表（仅记录，不阻断） |
+| `getModLoader()` / `getLoaderVersion()` | NeoForge 加载器标识与版本范围（可选） |
+| `getEntrypointClasses()` | 主入口类列表 |
+| `getEntrypointsBySide()` | 按侧别分组的入口类（保留入口类型与类名对应关系） |
+
+## 加载报告 `LoadReport`
+
+| 方法 | 说明 |
+| --- | --- |
+| `getLoaded()` / `getLoadedCount()` | 成功加载的模组容器及数量 |
+| `getSkipped()` / `getSkippedCount()` | 跳过/失败记录及数量 |
+| `getErrorCount()` | 错误计数（等于跳过记录数） |
+| `isStrictMode()` | 是否严格模式 |
+
+`SkipRecord` 字段：`getSourceName()`、`getModId()`（可空）、`getStage()`（DISCOVER/RESOLVE/LOAD/LIFECYCLE）、`getReason()`、`getCause()`（原始异常，可空）。
+
+## 版本范围 `VersionRange`
+
+| 方法 | 说明 |
+| --- | --- |
+| `VersionRange.matches(range, version)` | 版本是否满足范围 |
+| `VersionRange.explain(range, version)` | 不满足时返回可读原因；满足返回 null |
+
+支持语法：`*`、精确版本、`^`、`~`、`>=`/`<=`/`>`/`<`、闭/开区间 `[a,b]`/`(a,b)`、逗号多条件 AND。
 
 ## 异常分层
 
