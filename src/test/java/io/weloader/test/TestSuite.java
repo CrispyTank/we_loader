@@ -49,6 +49,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.jar.JarFile;
 
 /**
  * WE Loader 1.0 内置断言测试套件（main 驱动，不依赖 JUnit）。
@@ -90,6 +91,7 @@ public final class TestSuite {
             testBadModIsolation();
             testMalformedRejection();
             testManifest();
+            testUpstreamProvenance();
         } catch (Exception e) {
             check(false, "测试套件未预期异常: " + e.getMessage());
             Log.error(e.toString());
@@ -569,6 +571,64 @@ public final class TestSuite {
         Object mods = m.get("mods");
         check(mods instanceof List && ((List<Object>) mods).size() == 3,
                 "清单 mods 引用三个示例模组: " + mods);
+    }
+
+    /**
+     * 测试 15：上游溯源与构建来源探针（UPSTREAM.txt 字段 / weave-source.txt / 主 jar 含 weave 框架类）。
+     *
+     * @throws Exception 读取文件或主 jar 失败
+     */
+    private static void testUpstreamProvenance() throws Exception {
+        Log.info("--- 测试组 15：上游溯源与构建来源探针 ---");
+        Path upstream = Paths.get("vendor/weave/UPSTREAM.txt");
+        check(Files.exists(upstream), "UPSTREAM.txt 存在");
+        Map<String, String> kv = new HashMap<>();
+        if (Files.exists(upstream)) {
+            for (String line : Files.readString(upstream, StandardCharsets.UTF_8).split("\n")) {
+                int eq = line.indexOf('=');
+                if (eq > 0) {
+                    kv.put(line.substring(0, eq).trim(), line.substring(eq + 1).trim());
+                }
+            }
+        }
+        check(!kv.getOrDefault("REPO", "").isEmpty(), "REPO 非空: " + kv.get("REPO"));
+        check(!kv.getOrDefault("BRANCH", "").isEmpty(), "BRANCH 非空: " + kv.get("BRANCH"));
+        check(!kv.getOrDefault("FETCHED_DATE", "").isEmpty(), "FETCHED_DATE 非空: " + kv.get("FETCHED_DATE"));
+        String commit = kv.getOrDefault("COMMIT", "");
+        String asmSha1 = kv.getOrDefault("ASM_SHA1", "");
+        check(commit.matches("[0-9a-f]{40}"), "COMMIT 为 40 位十六进制: " + commit);
+        check(asmSha1.matches("[0-9a-f]{40}"), "ASM_SHA1 为 40 位十六进制: " + asmSha1);
+        check("9fd209ab6d579b433ca907108d97165cc2a83c53".equals(commit), "COMMIT 等于契约固定提交");
+        check("073d7b3086e14beb604ced229c302feff6449723".equals(asmSha1), "ASM_SHA1 等于契约值");
+
+        Path sourceFile = Paths.get("build/weave-source.txt");
+        check(Files.exists(sourceFile), "weave-source.txt 存在");
+        String source = "";
+        String sourceCommit = "";
+        if (Files.exists(sourceFile)) {
+            for (String line : Files.readString(sourceFile, StandardCharsets.UTF_8).split("\n")) {
+                int eq = line.indexOf('=');
+                if (eq > 0) {
+                    String k = line.substring(0, eq).trim();
+                    String v = line.substring(eq + 1).trim();
+                    if ("SOURCE".equals(k)) source = v;
+                    if ("COMMIT".equals(k)) sourceCommit = v;
+                }
+            }
+        }
+        check("upstream".equals(source) || "fallback".equals(source),
+                "SOURCE 为 upstream 或 fallback: " + source);
+        check(!sourceCommit.isEmpty(), "来源 COMMIT 非空: " + sourceCommit);
+
+        Path jar = Paths.get("dist/we-loader-1.0.0.jar");
+        check(Files.exists(jar), "主 jar 存在");
+        boolean hasWeaveFramework = false;
+        if (Files.exists(jar)) {
+            try (JarFile jf = new JarFile(jar.toFile())) {
+                hasWeaveFramework = jf.getJarEntry("weave/core/WeaveFramework.class") != null;
+            }
+        }
+        check(hasWeaveFramework, "主 jar 含 weave/core/WeaveFramework.class（weave 源码参与编译并入主 jar）");
     }
 
     private static List<String> orderedIds(List<ModMetadata> mods) {

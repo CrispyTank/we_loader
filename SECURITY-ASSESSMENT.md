@@ -31,6 +31,7 @@
 
 - 运行时**不下载任何 Maven 构件**；JSON 解析、TOML 子集解析均为手写极简实现，随源码一同编译。
 - 唯一第三方二进制依赖为 vendored **ASM 9.7**（BSD-3-Clause，SHA-1 `073d7b3086e14beb604ced229c302feff6449723`），本地副本 `vendor/weave/libs/asm-9.7.jar`，编译期入类路径、打包期 shade 进主 jar；归属、条目构成与许可文本见 `THIRD_PARTY_NOTICES.md`。
+- **供应链来源**：weave 框架源码构建基准为上游仓库 https://github.com/CrispyTank/weave 固定提交（记录于 `vendor/weave/UPSTREAM.txt`），本地 `vendor/weave/src` 为离线镜像与审计兜底；构建默认克隆上游固定提交，镜像仅兜底；构建过程不联网拉取 ASM 或任何其他构件。
 - Fabric Loader（Apache-2.0）、NeoForge（LGPL-2.1-only）仅作为元数据格式与入口惯例的只读参考，**无代码随产物分发**；其许可证全文留存于 `LICENSES/` 备查。
 - 测试套件为 main 驱动内置断言，不依赖 JUnit 或任何测试框架。
 - 构建仅依赖 JDK 17 自带的 `javac` / `jar` / `java` 与系统 `zip`，无其他第三方库引入面。

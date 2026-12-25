@@ -17,8 +17,69 @@ ASM_JAR="vendor/weave/libs/asm-9.7.jar"
 rm -rf build dist
 mkdir -p build/classes build/test-classes build/examples "$DIST/$VERSION_DIR/mods"
 
+# ---- [0/8] 获取 weave 源码：上游固定提交优先，vendor 镜像离线兜底 ----
+UPSTREAM_FILE="vendor/weave/UPSTREAM.txt"
+UP_REPO=$(grep '^REPO=' "$UPSTREAM_FILE" | cut -d= -f2-)
+UP_BRANCH=$(grep '^BRANCH=' "$UPSTREAM_FILE" | cut -d= -f2-)
+UP_COMMIT=$(grep '^COMMIT=' "$UPSTREAM_FILE" | cut -d= -f2-)
+UP_ASM_SHA1=$(grep '^ASM_SHA1=' "$UPSTREAM_FILE" | cut -d= -f2-)
+UP_DATE=$(grep '^FETCHED_DATE=' "$UPSTREAM_FILE" | cut -d= -f2-)
+
+WEAVE_SRC=build/weave-src
+rm -rf "$WEAVE_SRC"
+mkdir -p "$WEAVE_SRC"
+SOURCE="fallback"
+ACTUAL_COMMIT="fallback-vendor-mirror"
+
+if [ "${WE_LOADER_OFFLINE:-0}" != "1" ]; then
+  TMP_CLONE=build/weave-clone
+  rm -rf "$TMP_CLONE"
+  if git clone --depth 1 --branch "$UP_BRANCH" "$UP_REPO" "$TMP_CLONE" 2>/dev/null; then
+    HEAD_SHA=$(git -C "$TMP_CLONE" rev-parse HEAD 2>/dev/null || true)
+    if [ -n "$HEAD_SHA" ]; then
+      ACTUAL_COMMIT="$HEAD_SHA"
+      if [ "$HEAD_SHA" != "$UP_COMMIT" ]; then
+        echo "WARN: 上游 HEAD $HEAD_SHA 与固定提交 $UP_COMMIT 不一致（非严格模式，继续采用上游副本）" >&2
+        if [ "${WE_LOADER_STRICT:-0}" = "1" ]; then
+          echo "FAIL: 严格模式下上游提交与基准不一致" >&2
+          exit 1
+        fi
+      fi
+      # 编译输入仅取上游 src/，不带入 .git / .gitignore / 文档
+      cp -r "$TMP_CLONE/src/." "$WEAVE_SRC/src/"
+      rm -rf "$TMP_CLONE"
+      SOURCE="upstream"
+    else
+      echo "WARN: 上游克隆后无法读取 HEAD SHA，回退 vendored 镜像" >&2
+    fi
+  else
+    echo "WARN: 使用 vendored 镜像（上游不可达）" >&2
+  fi
+else
+  echo "WARN: 使用 vendored 镜像（WE_LOADER_OFFLINE=1 强制离线）" >&2
+fi
+
+if [ "$SOURCE" != "upstream" ]; then
+  cp -r vendor/weave/src/. "$WEAVE_SRC/src/"
+  ACTUAL_COMMIT="fallback-vendor-mirror"
+fi
+
+# 本地 vendored ASM 二进制离线校验（不联网拉取 ASM 或其他构件）
+LOCAL_ASM_SHA1=$(sha1sum "$ASM_JAR" | cut -d' ' -f1)
+if [ "$LOCAL_ASM_SHA1" != "$UP_ASM_SHA1" ]; then
+  echo "FAIL: 本地 ASM jar SHA-1 与 UPSTREAM.txt 不符: $LOCAL_ASM_SHA1" >&2
+  exit 1
+fi
+
+cat > build/weave-source.txt <<EOF
+SOURCE=$SOURCE
+COMMIT=$ACTUAL_COMMIT
+FETCHED_DATE=$UP_DATE
+EOF
+echo "本次 weave 源码来源: $SOURCE（commit=${ACTUAL_COMMIT}）"
+
 echo "[1/8] 编译 WE 与 weave 核心源码（JDK17，类路径含 vendored ASM 9.7）"
-find src/main/java "$ROOT/vendor/weave/src/main/java" -name '*.java' > build/main-sources.txt
+find src/main/java "$WEAVE_SRC/src/main/java" -name '*.java' > build/main-sources.txt
 "$JH/javac" --release 17 -Xlint:all -encoding UTF-8 -cp "$ASM_JAR" \
   -d build/classes @build/main-sources.txt
 
@@ -89,7 +150,7 @@ fi
 
 echo "[8/8] 组装分发包、维基压缩包与源码压缩包"
 ( cd "$ROOT" && zip -r -q "$DIST/WE-Loader-1.0.0-dist.zip" \
-    LICENSE LICENSES THIRD_PARTY_NOTICES.md vendor/weave/LICENSE \
+    LICENSE LICENSES THIRD_PARTY_NOTICES.md vendor/weave/LICENSE vendor/weave/UPSTREAM.txt \
     -x 'build/*' -x 'dist/*' )
 ( cd "$DIST" && zip -r -q "WE-Loader-1.0.0-dist.zip" versions )
 ( cd wiki && zip -r -q "$ROOT/$DIST/we-loader-wiki-1.0.0.zip" . )

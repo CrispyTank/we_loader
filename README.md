@@ -60,7 +60,8 @@ we-loader/
 
 `build.sh` 执行流程：
 
-1. 用 JDK 17 同时编译 WE 源码与 weave `src/main/java` 核心源码（`--release 17 -Xlint:all`，类路径含 vendored ASM jar，零警告）；
+0. **获取 weave 源码（上游固定提交优先，镜像离线兜底）**：默认从上游仓库 https://github.com/CrispyTank/weave （`main` 分支，固定提交 `9fd209ab6d579b433ca907108d97165cc2a83c53`）匿名浅克隆并校验 HEAD SHA；不一致打 WARN（非严格模式不阻断，`WE_LOADER_STRICT=1` 时阻断）。克隆/网络失败，或设置 `WE_LOADER_OFFLINE=1` 强制离线时，回退复制本地 `vendor/weave/src` 离线镜像，日志打 `WARN: 使用 vendored 镜像（上游不可达）`。获取结果写入 `build/weave-source.txt`（`SOURCE=upstream|fallback`、`COMMIT`、`FETCHED_DATE`）。上游出处记录见 `vendor/weave/UPSTREAM.txt`；克隆下来的 `.git`、`.gitignore` 不进入编译输入与产物，编译输入仅取 weave `src/main/java`。
+1. 用 JDK 17 同时编译 WE 源码与获取到的 weave `src/main/java` 核心源码（`--release 17 -Xlint:all`，类路径含本地 vendored ASM jar，零警告）；
 2. 把 ASM 9.7 字节码解压合并（shade）进产物类路径，排除 `module-info.class` 与上游 `META-INF/MANIFEST.MF`；
 3. 编译测试套件；
 4. 编译三个示例模组并打入 `dist/versions/WE-Loader-1.0.0/mods/`；
@@ -68,6 +69,8 @@ we-loader/
 6. 生成版本清单 `WE-Loader-1.0.0.json`；
 7. 运行测试套件，输出落盘 `dist/test-results.txt`；
 8. 组装 `WE-Loader-1.0.0-dist.zip`、`we-loader-wiki-1.0.0.zip` 与 `we-loader-1.0.0-source.zip`。
+
+ASM 与其他构件均不从网络拉取：ASM 仅使用本地 vendored `vendor/weave/libs/asm-9.7.jar`（SHA-1 与 `UPSTREAM.txt` 校验一致）。源码分发包保留 `vendor/weave/src` 离线镜像用于离线可构建与审计；**构建默认拉取上游固定提交，vendor 镜像仅兜底**。
 
 构建结束打印 `BUILD OK / TESTS PASSED`；任一步失败非零退出。上游独立门禁 `bash vendor/weave/scripts/check.sh` 在本轮结束后仍须编译 clean、退出码 0。
 
