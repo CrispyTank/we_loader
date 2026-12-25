@@ -1,0 +1,118 @@
+# 10 · API 参考
+
+## 包结构
+
+| 包 | 可见性 | 说明 |
+| --- | --- | --- |
+| `io.weloader.api.annotation` | 模组可见 | 注解：`@Mod`、`@Entrypoint`、`@EventHandler` |
+| `io.weloader.api.event` | 模组可见 | 事件总线与事件：`EventBus`、`Event`、`LifecycleEvent`、`RegistryEvent` |
+| `io.weloader.api.registry` | 模组可见 | `Registry<T>` |
+| `io.weloader.api.context` | 模组可见 | `ModContext`、`ModLogger` |
+| `io.weloader.core` | 内部 | 加载器引擎，不对模组暴露 |
+| `io.weloader.compat` | 内部 | 格式兼容层 |
+| `io.weloader.resolve` | 内部 | 依赖图与排序 |
+| `io.weloader.inject` | SPI | weave 注入层扩展点（`WeaveInjector` / `InjectorRegistry` / `InjectContext`） |
+| `io.weloader.integrate.weave` | 内部 | weave w1.0 适配器 `WeaveAdapter`，实现注入器 SPI |
+| `io.weloader.classloader` | 内部 | 隔离类加载器 `ModClassLoader` 与转换接缝 `ClassByteTransformer` |
+| `io.weloader.exception` | 内部 | 异常分层 |
+| `io.weloader.util` | 内部 | 日志、解析工具 |
+| `weave.*` | 内部 | vendored weave w1.0 框架核心（适配器委托调用，不对模组直接暴露） |
+
+## 注解
+
+### `@Mod`
+
+| 元素 | 类型 | 默认 | 说明 |
+| --- | --- | --- | --- |
+| `id` | `String` | — | 模组唯一 id |
+| `name` | `String` | `""` | 显示名 |
+| `version` | `String` | `"1.0.0"` | 版本号 |
+| `authors` | `String` | `""` | 作者 |
+
+### `@Entrypoint`
+
+| 元素 | 类型 | 默认 | 说明 |
+| --- | --- | --- | --- |
+| `stage` | `LoadStage` | `INIT` | 绑定的生命周期阶段 |
+
+### `@EventHandler`
+
+标注事件订阅方法，参数为 `Event` 子类。
+
+## 上下文 `ModContext`
+
+| 方法 | 返回类型 | 说明 |
+| --- | --- | --- |
+| `getModId()` | `String` | 模组 id |
+| `getName()` | `String` | 显示名 |
+| `getVersion()` | `String` | 版本号 |
+| `getLogger()` | `ModLogger` | 日志门面 |
+| `getBus()` | `EventBus` | 全局事件总线 |
+| `getRegistry()` | `Registry<Object>` | 模组私有注册表 |
+
+## 事件
+
+### `Event`
+
+事件基类，`getSource()` 返回发布者（可为 null）。
+
+### `LifecycleEvent`
+
+- `getStage()` → `LoadStage`（CONSTRUCT / PRE_INIT / INIT / POST_INIT / READY）。
+
+### `RegistryEvent`
+
+- `getRegistryName()` → 注册表名称（可为 null）。
+
+### `EventBus`
+
+| 方法 | 说明 |
+| --- | --- |
+| `subscribe(Object instance)` | 扫描实例上的 `@EventHandler` 方法并订阅 |
+| `post(Event event)` | 按注册顺序派发，订阅者异常隔离 |
+| `subscriberCount()` | 当前订阅者数量（探针用） |
+
+## 注册表 `Registry<T>`
+
+| 方法 | 说明 |
+| --- | --- |
+| `register(String id, T value)` | 注册；重复 id 抛 `DuplicateRegistrationException` |
+| `get(String id)` | 查询，不存在返回 null |
+| `contains(String id)` | 是否已注册 |
+| `ids()` | id 不可变集合 |
+| `values()` | 值不可变列表 |
+
+## 异常分层
+
+```
+WeLoaderException
+├── ModParseException          元数据解析失败
+├── DependencyException        依赖缺失 / 成环 / 版本不匹配
+├── ModLoadException           类加载 / 状态 / 注册表失败
+│   └── DuplicateRegistrationException  重复注册
+└── ModEntrypointException     入口类/方法反射调用失败
+```
+
+## weave 注入层 SPI 与适配器
+
+### SPI 接口
+
+| 类型 | 全限定名 | 说明 |
+| --- | --- | --- |
+| 注入器接口 | `io.weloader.inject.WeaveInjector` | `getId()` / `onModConstruct(InjectContext)` / `onStage(LoadStage)` / `close()`（默认空实现） |
+| 注册表 | `io.weloader.inject.InjectorRegistry` | `register` / `dispatchConstruct` / `dispatchStage` / `closeAll`，单注入器异常隔离 |
+| 上下文 | `io.weloader.inject.InjectContext` | 只读：类加载器、元数据、当前阶段 |
+| 转换接缝 | `io.weloader.classloader.ClassByteTransformer` | 函数式接口 `transform(internalName, original, loader)`；`IDENTITY` 直通实现 |
+| 适配器 | `io.weloader.integrate.weave.WeaveAdapter` | 实现 `WeaveInjector`，内部持有 `weave.core.WeaveFramework` |
+
+### 适配器绑定注册入口
+
+| 方法 | 说明 |
+| --- | --- |
+| `registerAccessor(id, matcher, phase, order, descriptor, generatedMethodName)` | accessor 绑定 |
+| `registerInvoker(id, matcher, phase, order, descriptor, generatedMethodName)` | invoker 绑定 |
+| `registerInterceptor(id, matcher, phase, order, methodName, methodDescriptor, hookKind, callback)` | interceptor 绑定（HEAD / RETURN_MODIFY / CANCEL；WRAP 拒绝降级） |
+| `registrationCount()` | 三类绑定总数 |
+| `createLoader(modId, parent, ownedPrefixes...)` | 创建框架侧转换加载器 |
+
+挂载时机：CONSTRUCT 阶段类加载器创建后、入口类加载前 `onModConstruct` 挂载转换器；五阶段广播后 `onStage`；关闭钩子 `close` 释放引用。链路、示例与边界见 [11-weave 注入层适配](11-weave%20注入层适配.md)。

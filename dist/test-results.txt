@@ -1,0 +1,105 @@
+[BOOT] [INFO] ===== WE Loader 1.0 测试套件开始 =====
+[BOOT] [INFO] --- 测试组 1/2：发现与元数据解析 ---
+[DISCOVER] [INFO] 开始扫描模组目录: /home/user/Doubao/chats/38461925659041282/we-loader/dist/versions/WE-Loader-1.0.0/mods（游戏版本 1.20.1）
+[DISCOVER] [INFO] 识别模组: fabric-format-example（FABRIC，1.0.0）
+[DISCOVER] [INFO] 识别模组: neoforge-format-example（NEOFORGE，1.0.0）
+[DISCOVER] [INFO] 识别模组: we-native-example（WE，1.0.0）
+[DISCOVER] [INFO] 发现完成，共 3 个模组
+[DISCOVER] [INFO] CHECK OK: 发现 WE/Fabric/NeoForge 各 1 个模组，实际 3
+[DISCOVER] [INFO] CHECK OK: 识别到 WE 原生模组 we-native-example
+[DISCOVER] [INFO] CHECK OK: WE 模组来源标记正确
+[DISCOVER] [INFO] CHECK OK: WE 模组名解析正确
+[DISCOVER] [INFO] CHECK OK: WE 模组版本解析正确
+[DISCOVER] [INFO] CHECK OK: WE 模组作者解析正确
+[DISCOVER] [INFO] CHECK OK: 识别到 Fabric 模组 fabric-format-example
+[DISCOVER] [INFO] CHECK OK: Fabric 模组来源标记正确
+[DISCOVER] [INFO] CHECK OK: Fabric 模组名解析正确
+[DISCOVER] [INFO] CHECK OK: Fabric 模组版本解析正确
+[DISCOVER] [INFO] CHECK OK: Fabric 模组作者解析正确
+[DISCOVER] [INFO] CHECK OK: 识别到 NeoForge 模组 neoforge-format-example
+[DISCOVER] [INFO] CHECK OK: NeoForge 模组来源标记正确
+[DISCOVER] [INFO] CHECK OK: NeoForge 模组名解析正确
+[DISCOVER] [INFO] CHECK OK: NeoForge 模组版本解析正确
+[DISCOVER] [INFO] CHECK OK: NeoForge 模组作者解析正确
+[DISCOVER] [INFO] --- 测试组 3：依赖解析 ---
+[DISCOVER] [INFO] CHECK OK: 满足依赖时被依赖者在前: [mod-b, mod-a]
+[DISCOVER] [INFO] CHECK OK: 缺失依赖报错包含缺失 id: 模组 [mod-ghost] 依赖缺失: [missing-dependency]，该模组未出现在 mods 目录中
+[DISCOVER] [INFO] CHECK OK: 循环依赖报错包含环路径: 检测到循环依赖: cyc-x -> cyc-y -> cyc-x
+[DISCOVER] [INFO] --- 测试组 4/8：生命周期与兼容层冒烟 ---
+[DISCOVER] [INFO] 开始扫描模组目录: /home/user/Doubao/chats/38461925659041282/we-loader/dist/versions/WE-Loader-1.0.0/mods（游戏版本 1.20.1）
+[DISCOVER] [INFO] 识别模组: fabric-format-example（FABRIC，1.0.0）
+[DISCOVER] [INFO] 识别模组: neoforge-format-example（NEOFORGE，1.0.0）
+[DISCOVER] [INFO] 识别模组: we-native-example（WE，1.0.0）
+[DISCOVER] [INFO] 发现完成，共 3 个模组
+[DISCOVER] [INFO] 依赖解析完成，加载顺序: [fabric-format-example, neoforge-format-example, we-native-example]
+[LOAD] [INFO] 类加载与实例化完成，共 3 个模组
+[LOAD] [INFO] 进入生命周期阶段: CONSTRUCT
+[INIT] [INFO] 进入生命周期阶段: PRE_INIT
+[INIT] [INFO] 进入生命周期阶段: INIT
+[INIT] [INFO] [fabric-format-example] Fabric 示例模组 main 入口被调用: fabric-format-example
+[INIT] [INFO] [neoforge-format-example] NeoForge 示例模组主类初始化方法被调用: neoforge-format-example
+[INIT] [INFO] [we-native-example] 原生示例模组入口被调用: we-native-example
+[INIT] [INFO] 进入生命周期阶段: POST_INIT
+[BOOT] [INFO] 进入生命周期阶段: READY
+[BOOT] [INFO] 全部生命周期阶段完成，加载器就绪
+[BOOT] [INFO] CHECK OK: 五阶段按固定顺序触发: [CONSTRUCT, PRE_INIT, INIT, POST_INIT, READY]
+[BOOT] [INFO] CHECK OK: WE 原生示例模组初始化回调被实际调用
+[BOOT] [INFO] CHECK OK: Fabric 示例 main 入口被兼容层调用
+[BOOT] [INFO] CHECK OK: NeoForge 示例主类初始化方法被兼容层调用
+[BOOT] [INFO] 执行关闭钩子，释放模组资源
+[BOOT] [INFO] --- 测试组 5：事件总线 ---
+[BOOT] [ERROR] 事件订阅者执行失败，已隔离: io.weloader.test.TestSuite$BadSubscriber#onEvent，原因: null
+[BOOT] [INFO] CHECK OK: 订阅者抛异常后其余订阅者仍被调用: [first, second]
+[BOOT] [INFO] CHECK OK: 事件按注册顺序派发
+[BOOT] [INFO] --- 测试组 6：类隔离 ---
+[BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate307653722218811816/one/src/probe/Shared.java
+[BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate307653722218811816/two/src/probe/Shared.java
+[BOOT] [INFO] CHECK OK: 同名类分属不同模组加载器，不串类
+[BOOT] [INFO] CHECK OK: 第一个模组探针类标记正确: ONE
+[BOOT] [INFO] CHECK OK: 核心 API 类通过父加载器委派对模组可见
+[BOOT] [INFO] --- 测试组 10：weave 适配器接入 ---
+[BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-weave7764405457296178306/src/probe/weave/TargetPojo.java
+[BOOT] [INFO] 注册注入器: weave-adapter
+[BOOT] [INFO] CHECK OK: 适配器注册一条 interceptor 绑定
+[BOOT] [INFO] weave 适配器已挂载模组加载器: weave-fixture
+[BOOT] [INFO] CHECK OK: onModConstruct 后模组加载器已挂载转换器
+[BOOT] [INFO] CHECK OK: 模组加载器转换器非空
+[BOOT] [INFO] CHECK OK: 目标类由模组加载器定义
+[BOOT] [INFO] CHECK OK: 管线对该目标只执行一次转换，实际 1
+[BOOT] [INFO] CHECK OK: 重复加载不重复转换
+[BOOT] [INFO] CHECK OK: 门禁校验通过: 1 条结果
+[BOOT] [INFO] CHECK OK: 夹具方法原始返回值未被破坏: pojo-hello
+[BOOT] [INFO] CHECK OK: interceptor 回调观测被记录: 1 条
+[BOOT] [INFO] CHECK OK: 回调被实际调用一次: [fixture-head]
+[BOOT] [INFO] CHECK OK: onStage 按五阶段顺序记录: [CONSTRUCT, PRE_INIT, INIT, POST_INIT, READY]
+[BOOT] [INFO] weave 适配器已释放挂载引用
+[BOOT] [INFO] CHECK OK: close() 后挂载引用已释放
+[BOOT] [INFO] CHECK OK: close() 后已挂载模组列表为空
+[BOOT] [INFO] weave 适配器已释放挂载引用
+[BOOT] [INFO] CHECK OK: 重复 close() 不抛异常
+[BOOT] [INFO] 注册注入器: failing-injector
+[BOOT] [INFO] 注册注入器: recording-injector
+[BOOT] [ERROR] 注入器 [failing-injector] CONSTRUCT 钩子失败，已隔离: boom
+[BOOT] [INFO] CHECK OK: 失败注入器被隔离，其余注入器仍被调用
+[BOOT] [INFO] --- 测试组 7：畸形拒绝 ---
+[BOOT] [INFO] CHECK OK: 坏 JSON 抛出 ModParseException: JSON 期望字符 '"'，位置 1
+[BOOT] [INFO] CHECK OK: 缺 id 报错指向 id 字段: Fabric 模组缺少必填字段: id
+[BOOT] [INFO] CHECK OK: 缺 modId 报错指向 modId 字段: NeoForge 模组缺少必填字段: modId
+[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-malformed12666389244477591280/missingclass（游戏版本 1.20.1）
+[DISCOVER] [INFO] 识别模组: missing-class-mod（WE，1.0.0）
+[DISCOVER] [INFO] 发现完成，共 1 个模组
+[DISCOVER] [INFO] 依赖解析完成，加载顺序: [missing-class-mod]
+[LOAD] [INFO] CHECK OK: 入口类缺失报错包含类名: 模组 [missing-class-mod] 入口类不存在: ghost.Missing
+[LOAD] [INFO] --- 测试组 9：分发包清单 ---
+[LOAD] [INFO] CHECK OK: 版本清单文件存在: /home/user/Doubao/chats/38461925659041282/we-loader/dist/versions/WE-Loader-1.0.0/WE-Loader-1.0.0.json
+[LOAD] [INFO] CHECK OK: 清单根节点为对象
+[LOAD] [INFO] CHECK OK: 清单 id 字段完整
+[LOAD] [INFO] CHECK OK: 清单 inheritsFrom 指向 1.20.1
+[LOAD] [INFO] CHECK OK: 清单 mainClass 字段完整
+[LOAD] [INFO] CHECK OK: 清单 libraries 字段存在
+[LOAD] [INFO] CHECK OK: 清单 arguments 字段存在
+[LOAD] [INFO] CHECK OK: 清单 mods 引用三个示例模组: [we-native-example.jar, fabric-format-example.jar, neoforge-format-example.jar]
+[LOAD] [INFO] ===== 测试结束: 61 项检查, 0 项失败 =====

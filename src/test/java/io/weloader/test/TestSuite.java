@@ -1,0 +1,531 @@
+package io.weloader.test;
+
+import io.weloader.api.annotation.EventHandler;
+import io.weloader.api.event.EventBus;
+import io.weloader.api.event.RegistryEvent;
+import io.weloader.classloader.ModClassLoader;
+import io.weloader.compat.fabric.FabricMetadataParser;
+import io.weloader.compat.neoforge.NeoForgeMetadataParser;
+import io.weloader.compat.we.WeNativeMetadataParser;
+import io.weloader.core.ModLoader;
+import io.weloader.core.resource.DirResourceAccessor;
+import io.weloader.exception.DependencyException;
+import io.weloader.exception.ModEntrypointException;
+import io.weloader.exception.ModParseException;
+import io.weloader.inject.InjectContext;
+import io.weloader.inject.InjectorRegistry;
+import io.weloader.inject.WeaveInjector;
+import io.weloader.integrate.weave.WeaveAdapter;
+import io.weloader.mod.LoadStage;
+import io.weloader.mod.ModContainer;
+import io.weloader.mod.ModMetadata;
+import io.weloader.mod.ModSource;
+import io.weloader.resolve.DependencyGraph;
+import io.weloader.util.Json;
+import io.weloader.util.Log;
+import weave.intercept.HookKind;
+import weave.intercept.InterceptionObservation;
+import weave.intercept.InterceptorCallback;
+import weave.intercept.InterceptorDispatcher;
+import weave.intercept.InterceptionOutcome;
+import weave.registration.MixinPhase;
+import weave.registration.TargetMatcher;
+import weave.registration.TargetType;
+import weave.validity.ValidityResult;
+
+import javax.tools.JavaCompiler;
+import javax.tools.JavaFileObject;
+import javax.tools.StandardJavaFileManager;
+import javax.tools.ToolProvider;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * WE Loader 1.0 内置断言测试套件（main 驱动，不依赖 JUnit）。
+ *
+ * <p>覆盖契约 §3 的 9 类测试：发现、元数据解析、依赖排序、生命周期、事件总线、
+ * 类隔离、畸形拒绝、兼容层冒烟、分发包清单。失败累计后以非零退出码结束。</p>
+ */
+public final class TestSuite {
+
+    private static int checks = 0;
+    private static int failures = 0;
+    private static final List<String> FAILURE_MESSAGES = new ArrayList<>();
+
+    private static final Path MODS_DIR = Paths.get(
+            System.getProperty("weloader.mods.dir", "dist/versions/WE-Loader-1.0.0/mods"));
+    private static final Path MANIFEST_FILE = Paths.get(
+            System.getProperty("weloader.manifest", "dist/versions/WE-Loader-1.0.0/WE-Loader-1.0.0.json"));
+
+    private TestSuite() {
+    }
+
+    /**
+     * 套件入口。
+     *
+     * @param args 命令行参数（未使用）
+     */
+    public static void main(String[] args) {
+        Log.info("===== WE Loader 1.0 测试套件开始 =====");
+        try {
+            testDiscoveryAndMetadata();
+            testDependencyResolution();
+            testLifecycleAndCompatSmoke();
+            testEventBus();
+            testClassIsolation();
+            testWeaveAdapter();
+            testMalformedRejection();
+            testManifest();
+        } catch (Exception e) {
+            check(false, "测试套件未预期异常: " + e.getMessage());
+            Log.error(e.toString());
+        }
+        Log.info("===== 测试结束: " + checks + " 项检查, " + failures + " 项失败 =====");
+        if (failures > 0) {
+            for (String msg : FAILURE_MESSAGES) {
+                Log.error("FAIL: " + msg);
+            }
+            System.exit(1);
+        }
+    }
+
+    private static void check(boolean cond, String msg) {
+        checks++;
+        if (cond) {
+            Log.info("CHECK OK: " + msg);
+        } else {
+            failures++;
+            FAILURE_MESSAGES.add(msg);
+            Log.error("CHECK FAIL: " + msg);
+        }
+    }
+
+    /**
+     * 测试 1+2：发现三种格式模组并解析元数据字段。
+     */
+    private static void testDiscoveryAndMetadata() {
+        Log.info("--- 测试组 1/2：发现与元数据解析 ---");
+        ModLoader loader = new ModLoader(MODS_DIR, "1.20.1");
+        loader.discover();
+        List<ModContainer> containers = loader.getContainers();
+        check(containers.size() == 3, "发现 WE/Fabric/NeoForge 各 1 个模组，实际 " + containers.size());
+
+        Map<String, ModContainer> byId = new HashMap<>();
+        for (ModContainer c : containers) {
+            byId.put(c.getMetadata().getId(), c);
+        }
+
+        ModContainer nativeMod = byId.get("we-native-example");
+        check(nativeMod != null, "识别到 WE 原生模组 we-native-example");
+        if (nativeMod != null) {
+            check(nativeMod.getMetadata().getSource() == ModSource.WE, "WE 模组来源标记正确");
+            check("WE 原生示例模组".equals(nativeMod.getMetadata().getName()), "WE 模组名解析正确");
+            check("1.0.0".equals(nativeMod.getMetadata().getVersion()), "WE 模组版本解析正确");
+            check("WE Loader Team".equals(nativeMod.getMetadata().getAuthors()), "WE 模组作者解析正确");
+        }
+
+        ModContainer fabricMod = byId.get("fabric-format-example");
+        check(fabricMod != null, "识别到 Fabric 模组 fabric-format-example");
+        if (fabricMod != null) {
+            check(fabricMod.getMetadata().getSource() == ModSource.FABRIC, "Fabric 模组来源标记正确");
+            check("Fabric 格式示例模组".equals(fabricMod.getMetadata().getName()), "Fabric 模组名解析正确");
+            check("1.0.0".equals(fabricMod.getMetadata().getVersion()), "Fabric 模组版本解析正确");
+            check("WE Loader Team".equals(fabricMod.getMetadata().getAuthors()), "Fabric 模组作者解析正确");
+        }
+
+        ModContainer neoMod = byId.get("neoforge-format-example");
+        check(neoMod != null, "识别到 NeoForge 模组 neoforge-format-example");
+        if (neoMod != null) {
+            check(neoMod.getMetadata().getSource() == ModSource.NEOFORGE, "NeoForge 模组来源标记正确");
+            check("NeoForge 格式示例模组".equals(neoMod.getMetadata().getName()), "NeoForge 模组名解析正确");
+            check("1.0.0".equals(neoMod.getMetadata().getVersion()), "NeoForge 模组版本解析正确");
+            check("WE Loader Team".equals(neoMod.getMetadata().getAuthors()), "NeoForge 模组作者解析正确");
+        }
+    }
+
+    /**
+     * 测试 3：依赖排序、缺失依赖、循环依赖。
+     */
+    private static void testDependencyResolution() {
+        Log.info("--- 测试组 3：依赖解析 ---");
+        ModMetadata depB = new ModMetadata.Builder().source(ModSource.WE).id("mod-b")
+                .name("B").version("1.0.0").build();
+        ModMetadata depA = new ModMetadata.Builder().source(ModSource.WE).id("mod-a")
+                .name("A").version("1.0.0").depend("mod-b", "*").build();
+
+        List<ModMetadata> ordered = DependencyGraph.resolve(Arrays.asList(depA, depB));
+        check(ordered.get(0).getId().equals("mod-b") && ordered.get(1).getId().equals("mod-a"),
+                "满足依赖时被依赖者在前: " + orderedIds(ordered));
+
+        ModMetadata ghost = new ModMetadata.Builder().source(ModSource.WE).id("mod-ghost")
+                .name("G").version("1.0.0").depend("missing-dependency", "*").build();
+        try {
+            DependencyGraph.resolve(List.of(ghost));
+            check(false, "缺失依赖应抛出 DependencyException");
+        } catch (DependencyException e) {
+            check(e.getMessage().contains("missing-dependency"),
+                    "缺失依赖报错包含缺失 id: " + e.getMessage());
+        }
+
+        ModMetadata cycX = new ModMetadata.Builder().source(ModSource.WE).id("cyc-x")
+                .version("1.0.0").depend("cyc-y", "*").build();
+        ModMetadata cycY = new ModMetadata.Builder().source(ModSource.WE).id("cyc-y")
+                .version("1.0.0").depend("cyc-x", "*").build();
+        try {
+            DependencyGraph.resolve(Arrays.asList(cycX, cycY));
+            check(false, "循环依赖应抛出 DependencyException");
+        } catch (DependencyException e) {
+            check(e.getMessage().contains("循环依赖"), "循环依赖报错包含环路径: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 测试 4+8：五阶段生命周期顺序、示例回调实际调用、兼容层入口冒烟。
+     */
+    private static void testLifecycleAndCompatSmoke() {
+        Log.info("--- 测试组 4/8：生命周期与兼容层冒烟 ---");
+        Log.clear();
+        ModLoader loader = new ModLoader(MODS_DIR, "1.20.1");
+        loader.discover();
+        loader.resolve();
+        loader.load();
+        loader.lifecycle();
+
+        List<LoadStage> stages = loader.getStageOrder();
+        check(stages.equals(LoadStage.ordered()), "五阶段按固定顺序触发: " + stages);
+
+        List<String> entries = Log.getEntries();
+        check(entries.stream().anyMatch(l -> l.contains("原生示例模组入口被调用")),
+                "WE 原生示例模组初始化回调被实际调用");
+        check(entries.stream().anyMatch(l -> l.contains("Fabric 示例模组 main 入口被调用")),
+                "Fabric 示例 main 入口被兼容层调用");
+        check(entries.stream().anyMatch(l -> l.contains("NeoForge 示例模组主类初始化方法被调用")),
+                "NeoForge 示例主类初始化方法被兼容层调用");
+        loader.shutdown();
+    }
+
+    /**
+     * 测试 5：事件总线派发与订阅者异常隔离。
+     */
+    private static void testEventBus() {
+        Log.info("--- 测试组 5：事件总线 ---");
+        EventBus bus = new EventBus();
+        List<String> order = new ArrayList<>();
+        GoodSubscriber first = new GoodSubscriber(order, "first");
+        BadSubscriber bad = new BadSubscriber();
+        GoodSubscriber second = new GoodSubscriber(order, "second");
+        bus.subscribe(first);
+        bus.subscribe(bad);
+        bus.subscribe(second);
+
+        bus.post(new RegistryEvent());
+        check(order.contains("first") && order.contains("second"),
+                "订阅者抛异常后其余订阅者仍被调用: " + order);
+        check(order.indexOf("first") < order.indexOf("second"), "事件按注册顺序派发");
+    }
+
+    /**
+     * 测试 6：模组类隔离与核心 API 父委派可见性。
+     *
+     * @throws Exception 编译探针类或加载失败
+     */
+    private static void testClassIsolation() throws Exception {
+        Log.info("--- 测试组 6：类隔离 ---");
+        Path tmp = Files.createTempDirectory("weloader-isolate");
+        Path classes1 = tmp.resolve("one/classes");
+        Path classes2 = tmp.resolve("two/classes");
+        Files.createDirectories(classes1);
+        Files.createDirectories(classes2);
+
+        Path src1 = writeProbeSource(tmp.resolve("one"), "probe.Shared", "ONE");
+        Path src2 = writeProbeSource(tmp.resolve("two"), "probe.Shared", "TWO");
+        compileProbe(src1, classes1);
+        compileProbe(src2, classes2);
+
+        ClassLoader parent = ModLoader.class.getClassLoader();
+        ModClassLoader cl1 = new ModClassLoader("probe-one", new java.net.URL[]{classes1.toUri().toURL()}, parent);
+        ModClassLoader cl2 = new ModClassLoader("probe-two", new java.net.URL[]{classes2.toUri().toURL()}, parent);
+
+        Class<?> c1 = cl1.findModClass("probe.Shared");
+        Class<?> c2 = cl2.findModClass("probe.Shared");
+        check(!c1.equals(c2), "同名类分属不同模组加载器，不串类");
+
+        Object instance1 = c1.getDeclaredConstructor().newInstance();
+        Object marker1 = c1.getMethod("marker").invoke(instance1);
+        check("ONE".equals(marker1), "第一个模组探针类标记正确: " + marker1);
+
+        Class<?> apiClass = Class.forName("io.weloader.api.event.EventBus", false, cl1);
+        check(apiClass.getClassLoader() == parent, "核心 API 类通过父加载器委派对模组可见");
+    }
+
+    /**
+     * 测试 10：weave 适配器挂载、单次转换、加载器身份、门禁结果、回调观测、阶段顺序、关闭释放与异常隔离。
+     *
+     * @throws Exception 编译夹具或加载失败
+     */
+    private static void testWeaveAdapter() throws Exception {
+        Log.info("--- 测试组 10：weave 适配器接入 ---");
+        InterceptorDispatcher.reset();
+
+        Path tmp = Files.createTempDirectory("weloader-weave");
+        Path classes = tmp.resolve("classes");
+        Files.createDirectories(classes);
+        Path fixtureSrc = writeWeaveFixture(tmp);
+        compileProbe(fixtureSrc, classes);
+
+        WeaveAdapter adapter = new WeaveAdapter();
+        InjectorRegistry registry = new InjectorRegistry();
+        registry.register(adapter);
+
+        ModMetadata metadata = new ModMetadata.Builder().source(ModSource.WE)
+                .id("weave-fixture").name("weave 夹具").version("1.0.0").build();
+        ModClassLoader loader = new ModClassLoader("weave-fixture",
+                new java.net.URL[]{classes.toUri().toURL()}, ModLoader.class.getClassLoader());
+
+        List<String> callbacks = new ArrayList<>();
+        TargetMatcher matcher = (TargetType target) ->
+                "probe/weave/TargetPojo".equals(target.internalName());
+        adapter.registerInterceptor("fixture-head", matcher, MixinPhase.BEFORE_TARGET, 0,
+                "hello", "()Ljava/lang/String;", HookKind.HEAD,
+                ctx -> {
+                    callbacks.add("fixture-head");
+                    return InterceptionOutcome.passThrough();
+                });
+        check(adapter.registrationCount() == 1, "适配器注册一条 interceptor 绑定");
+
+        registry.dispatchConstruct(loader, metadata);
+        check(adapter.isMounted("weave-fixture"), "onModConstruct 后模组加载器已挂载转换器");
+        check(loader.getTransformer() != null, "模组加载器转换器非空");
+
+        Class<?> clazz = loader.findModClass("probe.weave.TargetPojo");
+        check(clazz.getClassLoader() == loader, "目标类由模组加载器定义");
+        check(adapter.getPipelineApplyCount() == 1, "管线对该目标只执行一次转换，实际 "
+                + adapter.getPipelineApplyCount());
+
+        // 第二次加载走已缓存类，不再触发 findClass 转换
+        loader.loadClass("probe.weave.TargetPojo");
+        check(adapter.getPipelineApplyCount() == 1, "重复加载不重复转换");
+
+        List<ValidityResult> gateResults = adapter.getGateResults();
+        check(!gateResults.isEmpty() && gateResults.get(gateResults.size() - 1).passed(),
+                "门禁校验通过: " + gateResults.size() + " 条结果");
+
+        Object instance = clazz.getDeclaredConstructor().newInstance();
+        Object returned = clazz.getMethod("hello").invoke(instance);
+        check("pojo-hello".equals(returned), "夹具方法原始返回值未被破坏: " + returned);
+
+        List<InterceptionObservation> observations = InterceptorDispatcher.observations();
+        check(observations.stream().anyMatch(o -> o.bindingId().equals("fixture-head")),
+                "interceptor 回调观测被记录: " + observations.size() + " 条");
+        check(callbacks.contains("fixture-head"), "回调被实际调用一次: " + callbacks);
+
+        for (LoadStage stage : LoadStage.ordered()) {
+            registry.dispatchStage(stage);
+        }
+        check(adapter.getRecordedStages().equals(LoadStage.ordered()),
+                "onStage 按五阶段顺序记录: " + adapter.getRecordedStages());
+
+        adapter.close();
+        check(!adapter.isMounted("weave-fixture"), "close() 后挂载引用已释放");
+        check(adapter.getMountedModIds().isEmpty(), "close() 后已挂载模组列表为空");
+        adapter.close();
+        check(true, "重复 close() 不抛异常");
+
+        // 注入器异常隔离：失败注入器不影响其余注入器
+        InjectorRegistry isolation = new InjectorRegistry();
+        RecordingInjector recording = new RecordingInjector();
+        isolation.register(new FailingInjector());
+        isolation.register(recording);
+        isolation.dispatchConstruct(loader, metadata);
+        check(recording.events.contains("construct"), "失败注入器被隔离，其余注入器仍被调用");
+    }
+
+    /**
+     * 测试 7：畸形元数据与缺失入口类产生 typed 异常。
+     *
+     * @throws Exception 临时目录读写失败
+     */
+    private static void testMalformedRejection() throws Exception {
+        Log.info("--- 测试组 7：畸形拒绝 ---");
+        Path tmp = Files.createTempDirectory("weloader-malformed");
+
+        Path badJson = tmp.resolve("badjson");
+        Files.createDirectories(badJson);
+        Files.writeString(badJson.resolve("we.mod.json"), "{not a json", StandardCharsets.UTF_8);
+        try {
+            WeNativeMetadataParser.parse(new DirResourceAccessor(badJson));
+            check(false, "坏 JSON 应抛出 ModParseException");
+        } catch (ModParseException e) {
+            check(true, "坏 JSON 抛出 ModParseException: " + e.getMessage());
+        }
+
+        Path fabricNoId = tmp.resolve("fabricnoid");
+        Files.createDirectories(fabricNoId);
+        Files.writeString(fabricNoId.resolve("fabric.mod.json"),
+                "{\"version\":\"1.0.0\",\"name\":\"无 id\"}", StandardCharsets.UTF_8);
+        try {
+            FabricMetadataParser.parse(new DirResourceAccessor(fabricNoId));
+            check(false, "缺 id 的 Fabric 元数据应抛出 ModParseException");
+        } catch (ModParseException e) {
+            check(e.getMessage().contains("id"), "缺 id 报错指向 id 字段: " + e.getMessage());
+        }
+
+        Path nfNoId = tmp.resolve("nfnoid");
+        Files.createDirectories(nfNoId.resolve("META-INF"));
+        Files.writeString(nfNoId.resolve("META-INF/neoforge.mods.toml"),
+                "[[mods]]\nversion=\"1.0.0\"\n", StandardCharsets.UTF_8);
+        try {
+            NeoForgeMetadataParser.parse(new DirResourceAccessor(nfNoId));
+            check(false, "缺 modId 的 NeoForge 元数据应抛出 ModParseException");
+        } catch (ModParseException e) {
+            check(e.getMessage().contains("modId"), "缺 modId 报错指向 modId 字段: " + e.getMessage());
+        }
+
+        Path missingClass = tmp.resolve("missingclass");
+        Path looseMod = missingClass.resolve("loose-mod");
+        Files.createDirectories(looseMod);
+        Files.writeString(looseMod.resolve("we.mod.json"),
+                "{\"id\":\"missing-class-mod\",\"entrypoint\":\"ghost.Missing\"}", StandardCharsets.UTF_8);
+        ModLoader loader = new ModLoader(missingClass, "1.20.1");
+        loader.discover();
+        loader.resolve();
+        try {
+            loader.load();
+            check(false, "入口类不存在应抛出 ModEntrypointException");
+        } catch (ModEntrypointException e) {
+            check(e.getMessage().contains("ghost.Missing"), "入口类缺失报错包含类名: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 测试 9：分发包版本清单 JSON 字段完整。
+     *
+     * @throws Exception 清单读取失败
+     */
+    @SuppressWarnings("unchecked")
+    private static void testManifest() throws Exception {
+        Log.info("--- 测试组 9：分发包清单 ---");
+        check(Files.exists(MANIFEST_FILE), "版本清单文件存在: " + MANIFEST_FILE);
+        if (!Files.exists(MANIFEST_FILE)) {
+            return;
+        }
+        Object root = Json.parse(Files.readString(MANIFEST_FILE, StandardCharsets.UTF_8));
+        check(root instanceof Map, "清单根节点为对象");
+        Map<String, Object> m = (Map<String, Object>) root;
+        check("WE-Loader-1.0.0".equals(m.get("id")), "清单 id 字段完整");
+        check("1.20.1".equals(m.get("inheritsFrom")), "清单 inheritsFrom 指向 1.20.1");
+        check(String.valueOf(m.get("mainClass")).contains("LoaderLauncher"), "清单 mainClass 字段完整");
+        check(m.get("libraries") instanceof List, "清单 libraries 字段存在");
+        check(m.get("arguments") instanceof Map, "清单 arguments 字段存在");
+        Object mods = m.get("mods");
+        check(mods instanceof List && ((List<Object>) mods).size() == 3,
+                "清单 mods 引用三个示例模组: " + mods);
+    }
+
+    private static List<String> orderedIds(List<ModMetadata> mods) {
+        List<String> ids = new ArrayList<>();
+        for (ModMetadata m : mods) {
+            ids.add(m.getId());
+        }
+        return ids;
+    }
+
+    private static Path writeProbeSource(Path dir, String fqcn, String marker) throws Exception {
+        Files.createDirectories(dir.resolve("src/probe"));
+        String simple = fqcn.substring(fqcn.lastIndexOf('.') + 1);
+        String source = "package probe;\npublic class " + simple + " {\n"
+                + "  public String marker() { return \"" + marker + "\"; }\n}\n";
+        Path src = dir.resolve("src/probe/" + simple + ".java");
+        Files.writeString(src, source, StandardCharsets.UTF_8);
+        return src;
+    }
+
+    private static Path writeWeaveFixture(Path dir) throws Exception {
+        Files.createDirectories(dir.resolve("src/probe/weave"));
+        String source = "package probe.weave;\npublic class TargetPojo {\n"
+                + "  public String hello() { return \"pojo-hello\"; }\n}\n";
+        Path src = dir.resolve("src/probe/weave/TargetPojo.java");
+        Files.writeString(src, source, StandardCharsets.UTF_8);
+        return src;
+    }
+
+    private static void compileProbe(Path src, Path outputDir) throws Exception {
+        JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+        check(compiler != null, "系统 JDK 提供 JavaCompiler");
+        try (StandardJavaFileManager fm = compiler.getStandardFileManager(null, null, StandardCharsets.UTF_8)) {
+            Iterable<? extends JavaFileObject> units = fm.getJavaFileObjectsFromFiles(List.of(src.toFile()));
+            Boolean ok = compiler.getTask(null, fm, null,
+                    Arrays.asList("-d", outputDir.toString()), null, units).call();
+            check(Boolean.TRUE.equals(ok), "探针类编译成功: " + src);
+        }
+    }
+
+    /** 测试用订阅者：正常记录调用顺序。 */
+    static final class GoodSubscriber {
+        private final List<String> order;
+        private final String tag;
+
+        GoodSubscriber(List<String> order, String tag) {
+            this.order = order;
+            this.tag = tag;
+        }
+
+        @EventHandler
+        public void onEvent(RegistryEvent event) {
+            order.add(tag);
+        }
+    }
+
+    /** 测试用订阅者：抛出异常，验证总线隔离。 */
+    static final class BadSubscriber {
+        @EventHandler
+        public void onEvent(RegistryEvent event) {
+            throw new IllegalStateException("boom");
+        }
+    }
+
+    /** 测试用注入器：CONSTRUCT 钩子抛错，验证注册表隔离。 */
+    static final class FailingInjector implements WeaveInjector {
+        @Override
+        public String getId() {
+            return "failing-injector";
+        }
+
+        @Override
+        public void onModConstruct(InjectContext context) {
+            throw new IllegalStateException("boom");
+        }
+
+        @Override
+        public void close() {
+            // 无资源释放
+        }
+    }
+
+    /** 测试用注入器：记录 CONSTRUCT 事件，验证失败注入器不影响其余注入器。 */
+    static final class RecordingInjector implements WeaveInjector {
+        private final List<String> events = new ArrayList<>();
+
+        @Override
+        public String getId() {
+            return "recording-injector";
+        }
+
+        @Override
+        public void onModConstruct(InjectContext context) {
+            events.add("construct");
+        }
+
+        @Override
+        public void close() {
+            // 无资源释放
+        }
+    }
+}

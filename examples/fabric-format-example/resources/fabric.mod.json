@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "fabric-format-example",
+  "version": "1.0.0",
+  "name": "Fabric 格式示例模组",
+  "authors": ["WE Loader Team"],
+  "entrypoints": {
+    "main": ["io.example.fab.FabricMod"]
+  },
+  "depends": {}
+}

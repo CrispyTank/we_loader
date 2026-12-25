@@ -1,0 +1,10 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+
+[[mods]]
+modId="neoforge-format-example"
+version="1.0.0"
+displayName="NeoForge 格式示例模组"
+authors="WE Loader Team"
+description="WE Loader 兼容层示例：NeoForge 格式模组"
+entrypoint="io.example.nf.NeoForgeMod"

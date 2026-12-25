@@ -1,0 +1,8 @@
+{
+  "id": "we-native-example",
+  "name": "WE 原生示例模组",
+  "version": "1.0.0",
+  "authors": "WE Loader Team",
+  "entrypoint": "io.example.wel.NativeMod",
+  "depends": {}
+}

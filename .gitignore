@@ -1,0 +1,18 @@
+# 编译临时产物
+build/
+*.class
+
+# dist 工作副本（分发包以 dist/*.zip 为准）
+dist/versions/
+# 源码交付包（重复提交源码，不入库）
+dist/we-loader-1.0.0-source.zip
+
+# vendored weave 上游内部编排/评审记录（仅保留源码、脚本与决策文档）
+vendor/weave/docs/orchestration/
+vendor/weave/docs/roadmap/
+vendor/weave/docs/ACTIVE_CONTEXT.md
+
+# 系统/编辑器残留
+.DS_Store
+*.tmp
+*.log

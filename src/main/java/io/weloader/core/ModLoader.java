@@ -1,0 +1,517 @@
+package io.weloader.core;
+
+import io.weloader.api.annotation.Entrypoint;
+import io.weloader.api.context.ModContext;
+import io.weloader.api.context.ModLogger;
+import io.weloader.api.event.EventBus;
+import io.weloader.api.event.LifecycleEvent;
+import io.weloader.api.registry.Registry;
+import io.weloader.classloader.ModClassLoader;
+import io.weloader.compat.fabric.FabricMetadataParser;
+import io.weloader.compat.neoforge.NeoForgeMetadataParser;
+import io.weloader.compat.we.WeNativeMetadataParser;
+import io.weloader.core.resource.DirResourceAccessor;
+import io.weloader.core.resource.JarResourceAccessor;
+import io.weloader.core.resource.ResourceAccessor;
+import io.weloader.exception.ModEntrypointException;
+import io.weloader.exception.ModLoadException;
+import io.weloader.exception.ModParseException;
+import io.weloader.inject.InjectorRegistry;
+import io.weloader.mod.LoadStage;
+import io.weloader.mod.ModContainer;
+import io.weloader.mod.ModMetadata;
+import io.weloader.mod.ModState;
+import io.weloader.resolve.DependencyGraph;
+import io.weloader.util.Log;
+
+import java.io.IOException;
+import java.lang.reflect.Method;
+import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.jar.JarFile;
+
+/**
+ * WE Loader 引擎：发现 → 解析 → 依赖排序 → 类加载/实例化 → 五阶段生命周期调度 → 关闭钩子。
+ *
+ * <p>本类属于加载器核心，不对模组暴露；模组只可见 {@code io.weloader.api.*}。</p>
+ */
+public final class ModLoader {
+
+    private static final String ANNOTATION_DESCRIPTOR = "io/weloader/api/annotation/Mod";
+    private static final List<String> CONVENTION_METHODS =
+            Arrays.asList("onInitialize", "init", "onInit", "main");
+
+    private static final class EntrypointBinding {
+        private final Method method;
+        private final LoadStage stage;
+
+        private EntrypointBinding(Method method, LoadStage stage) {
+            this.method = method;
+            this.stage = stage;
+        }
+    }
+
+    private static final class Runtime {
+        private final ModContainer container;
+        private final List<EntrypointBinding> entrypoints = new ArrayList<>();
+
+        private Runtime(ModContainer container) {
+            this.container = container;
+        }
+    }
+
+    private final Path modsDir;
+    private final String gameVersion;
+    private final EventBus bus = new EventBus();
+    private final InjectorRegistry injectorRegistry = new InjectorRegistry();
+    private final List<ModContainer> containers = new ArrayList<>();
+    private final List<Runtime> runtimes = new ArrayList<>();
+    private final List<LoadStage> stageOrder = new ArrayList<>();
+    private final List<JarFile> openJars = new ArrayList<>();
+
+    /**
+     * 构造加载器。
+     *
+     * @param modsDir     模组目录
+     * @param gameVersion 目标游戏版本（如 1.20.1）
+     */
+    public ModLoader(Path modsDir, String gameVersion) {
+        this.modsDir = modsDir;
+        this.gameVersion = gameVersion == null || gameVersion.isBlank() ? "1.20.1" : gameVersion;
+    }
+
+    /**
+     * @return 模组目录
+     */
+    public Path getModsDir() {
+        return modsDir;
+    }
+
+    /**
+     * @return 全局事件总线
+     */
+    public EventBus getBus() {
+        return bus;
+    }
+
+    /**
+     * @return 注入器注册表（weave 注入层 SPI 挂载位）
+     */
+    public InjectorRegistry getInjectorRegistry() {
+        return injectorRegistry;
+    }
+
+    /**
+     * @return 已发现的模组容器（按当前排序）
+     */
+    public List<ModContainer> getContainers() {
+        return containers;
+    }
+
+    /**
+     * @return 生命周期阶段触发序列（探针用）
+     */
+    public List<LoadStage> getStageOrder() {
+        return new ArrayList<>(stageOrder);
+    }
+
+    /**
+     * 完整跑一遍：发现 → 解析 → 加载 → 生命周期。
+     */
+    public void run() {
+        discover();
+        resolve();
+        load();
+        lifecycle();
+    }
+
+    /**
+     * 扫描模组目录，识别三种格式并构建容器。
+     */
+    public void discover() {
+        Log.setStage("DISCOVER");
+        Log.info("开始扫描模组目录: " + modsDir + "（游戏版本 " + gameVersion + "）");
+        if (!Files.isDirectory(modsDir)) {
+            Log.warn("模组目录不存在: " + modsDir + "，按空目录处理");
+            return;
+        }
+        List<Path> candidates;
+        try {
+            candidates = listCandidates();
+        } catch (IOException e) {
+            Log.error("模组目录列举失败: " + e.getMessage());
+            return;
+        }
+        for (Path candidate : candidates) {
+            try {
+                discoverCandidate(candidate);
+            } catch (ModParseException e) {
+                Log.error("模组解析失败，已跳过: " + candidate.getFileName() + "，原因: " + e.getMessage());
+            } catch (IOException e) {
+                Log.error("模组读取失败，已跳过: " + candidate.getFileName() + "，原因: " + e.getMessage());
+            }
+        }
+        Log.info("发现完成，共 " + containers.size() + " 个模组");
+    }
+
+    private List<Path> listCandidates() throws IOException {
+        List<Path> result = new ArrayList<>();
+        try (var stream = Files.list(modsDir)) {
+            stream.filter(p -> Files.isDirectory(p) || p.getFileName().toString().endsWith(".jar"))
+                    .forEach(result::add);
+        }
+        result.sort((a, b) -> a.getFileName().toString().compareTo(b.getFileName().toString()));
+        return result;
+    }
+
+    private void discoverCandidate(Path candidate) throws IOException {
+        ResourceAccessor accessor;
+        URL[] urls;
+        if (Files.isDirectory(candidate)) {
+            accessor = new DirResourceAccessor(candidate);
+            urls = new URL[]{candidate.toUri().toURL()};
+        } else {
+            JarFile jarFile = new JarFile(candidate.toFile());
+            openJars.add(jarFile);
+            accessor = new JarResourceAccessor(jarFile);
+            urls = new URL[]{candidate.toUri().toURL()};
+        }
+
+        ModMetadata metadata = detectAndParse(accessor, candidate);
+        if (metadata == null) {
+            Log.warn("未识别为 WE / Fabric / NeoForge 模组，已跳过: " + candidate.getFileName());
+            return;
+        }
+        ModClassLoader loader = new ModClassLoader(metadata.getId(), urls,
+                ModLoader.class.getClassLoader());
+        ModContainer container = new ModContainer(metadata, loader, candidate);
+        containers.add(container);
+        runtimes.add(new Runtime(container));
+        Log.info("识别模组: " + metadata.getId() + "（" + metadata.getSource() + "，"
+                + metadata.getVersion() + "）");
+    }
+
+    private ModMetadata detectAndParse(ResourceAccessor accessor, Path candidate) {
+        if (accessor.exists("fabric.mod.json")) {
+            return FabricMetadataParser.parse(accessor);
+        }
+        if (accessor.exists("META-INF/neoforge.mods.toml") || accessor.exists("META-INF/mods.toml")) {
+            return NeoForgeMetadataParser.parse(accessor);
+        }
+        if (accessor.exists("we.mod.json")) {
+            return WeNativeMetadataParser.parse(accessor);
+        }
+        if (scanAnnotationClass(accessor) != null) {
+            ModMetadata metadata = WeNativeMetadataParser.parse(accessor);
+            String annotated = scanAnnotationClass(accessor);
+            if (!metadata.getEntrypointClasses().isEmpty()) {
+                return metadata;
+            }
+            return new ModMetadata.Builder()
+                    .source(metadata.getSource())
+                    .side(metadata.getSide())
+                    .entrypoint(annotated)
+                    .build();
+        }
+        return null;
+    }
+
+    private String scanAnnotationClass(ResourceAccessor accessor) {
+        for (String entry : accessor.entries()) {
+            if (!entry.endsWith(".class")) {
+                continue;
+            }
+            try {
+                byte[] bytes = accessor.read(entry);
+                if (containsDescriptor(bytes, ANNOTATION_DESCRIPTOR)) {
+                    return classNameFromEntry(entry);
+                }
+            } catch (IOException ignored) {
+                // 单个类读取失败跳过
+            }
+        }
+        return null;
+    }
+
+    private boolean containsDescriptor(byte[] bytes, String descriptor) {
+        byte[] needle = descriptor.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        outer:
+        for (int i = 0; i <= bytes.length - needle.length; i++) {
+            for (int j = 0; j < needle.length; j++) {
+                if (bytes[i + j] != needle[j]) {
+                    continue outer;
+                }
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private String classNameFromEntry(String entry) {
+        return entry.substring(0, entry.length() - 6).replace('/', '.');
+    }
+
+    /**
+     * 依赖解析与拓扑排序，重排容器顺序。
+     */
+    public void resolve() {
+        Log.setStage("DISCOVER");
+        List<ModMetadata> ordered = DependencyGraph.resolve(
+                new ArrayList<>(extractMetadata(containers)));
+        Map<String, ModContainer> byId = new LinkedHashMap<>();
+        for (ModContainer container : containers) {
+            byId.put(container.getMetadata().getId(), container);
+        }
+        containers.clear();
+        runtimes.clear();
+        for (ModMetadata metadata : ordered) {
+            ModContainer container = byId.get(metadata.getId());
+            containers.add(container);
+            runtimes.add(new Runtime(container));
+        }
+        Log.info("依赖解析完成，加载顺序: " + orderedIds());
+    }
+
+    private List<ModMetadata> extractMetadata(List<ModContainer> list) {
+        List<ModMetadata> result = new ArrayList<>();
+        for (ModContainer c : list) {
+            result.add(c.getMetadata());
+        }
+        return result;
+    }
+
+    private List<String> orderedIds() {
+        List<String> ids = new ArrayList<>();
+        for (ModContainer c : containers) {
+            ids.add(c.getMetadata().getId());
+        }
+        return ids;
+    }
+
+    /**
+     * 加载入口类、实例化、绑定事件订阅与入口方法。
+     */
+    public void load() {
+        Log.setStage("LOAD");
+        for (Runtime runtime : runtimes) {
+            ModContainer container = runtime.container;
+            ModMetadata metadata = container.getMetadata();
+            List<String> entrypointClasses = resolveEntrypointClasses(metadata);
+            if (entrypointClasses.isEmpty()) {
+                throw new ModLoadException("模组 [" + metadata.getId() + "] 未声明任何入口类");
+            }
+            for (String className : entrypointClasses) {
+                loadEntrypoint(container, runtime, className);
+            }
+            container.setState(ModState.LOADED);
+        }
+        Log.info("类加载与实例化完成，共 " + containers.size() + " 个模组");
+    }
+
+    private List<String> resolveEntrypointClasses(ModMetadata metadata) {
+        List<String> classes = new ArrayList<>(metadata.getEntrypointClasses());
+        for (List<String> sideClasses : metadata.getEntrypointsBySide().values()) {
+            for (String c : sideClasses) {
+                if (!classes.contains(c)) {
+                    classes.add(c);
+                }
+            }
+        }
+        return classes;
+    }
+
+    private void loadEntrypoint(ModContainer container, Runtime runtime, String className) {
+        ModMetadata metadata = container.getMetadata();
+        // weave 注入层挂载时机：类加载器就绪后、入口类加载前
+        injectorRegistry.dispatchConstruct(container.getClassLoader(), metadata);
+        Class<?> mainClass;
+        try {
+            mainClass = container.getClassLoader().loadClass(className);
+        } catch (ClassNotFoundException e) {
+            throw new ModEntrypointException("模组 [" + metadata.getId() + "] 入口类不存在: " + className, e);
+        }
+        Object instance;
+        try {
+            instance = mainClass.getDeclaredConstructor().newInstance();
+        } catch (ReflectiveOperationException e) {
+            throw new ModEntrypointException("模组 [" + metadata.getId() + "] 入口类实例化失败: "
+                    + className, e);
+        }
+        container.setMainClass(mainClass);
+        container.setInstance(instance);
+
+        ModMetadata supplemented = supplementFromAnnotation(metadata, mainClass);
+        replaceMetadata(container, supplemented);
+
+        ModLogger logger = new ModLoggerImpl(supplemented.getId());
+        ModContext context = new ModContext(supplemented.getId(), supplemented.getName(),
+                supplemented.getVersion(), logger, bus, new Registry<>());
+        container.setContext(context);
+
+        bus.subscribe(instance);
+        bindEntrypoints(runtime, mainClass);
+        bindConventionInit(runtime, mainClass);
+    }
+
+    @SuppressWarnings("unchecked")
+    private ModMetadata supplementFromAnnotation(ModMetadata metadata, Class<?> mainClass) {
+        io.weloader.api.annotation.Mod mod =
+                mainClass.getAnnotation(io.weloader.api.annotation.Mod.class);
+        if (mod == null) {
+            return metadata;
+        }
+        ModMetadata.Builder b = new ModMetadata.Builder()
+                .source(metadata.getSource())
+                .side(metadata.getSide())
+                .id(metadata.getId() == null || metadata.getId().isBlank() ? mod.id() : metadata.getId())
+                .name(metadata.getName().isBlank() ? mod.name() : metadata.getName())
+                .version(metadata.getVersion().isBlank() ? mod.version() : metadata.getVersion())
+                .authors(metadata.getAuthors().isBlank() ? mod.authors() : metadata.getAuthors());
+        for (Map.Entry<String, String> dep : metadata.getDepends().entrySet()) {
+            b.depend(dep.getKey(), dep.getValue());
+        }
+        for (String ep : metadata.getEntrypointClasses()) {
+            b.entrypoint(ep);
+        }
+        return b.build();
+    }
+
+    private void replaceMetadata(ModContainer container, ModMetadata metadata) {
+        // ModContainer 元数据不可变字段通过反射替换为补充后的实例
+        try {
+            java.lang.reflect.Field field = ModContainer.class.getDeclaredField("metadata");
+            field.setAccessible(true);
+            field.set(container, metadata);
+        } catch (ReflectiveOperationException e) {
+            throw new ModLoadException("模组元数据替换失败: " + metadata.getId(), e);
+        }
+    }
+
+    private void bindEntrypoints(Runtime runtime, Class<?> mainClass) {
+        for (Method method : mainClass.getDeclaredMethods()) {
+            if (!method.isAnnotationPresent(Entrypoint.class)) {
+                continue;
+            }
+            validateEntrypointSignature(method);
+            method.setAccessible(true);
+            LoadStage stage = method.getAnnotation(Entrypoint.class).stage();
+            runtime.entrypoints.add(new EntrypointBinding(method, stage));
+        }
+    }
+
+    private void validateEntrypointSignature(Method method) {
+        int count = method.getParameterCount();
+        if (count == 0) {
+            return;
+        }
+        if (count == 1 && method.getParameterTypes()[0].equals(ModContext.class)) {
+            return;
+        }
+        throw new ModEntrypointException("入口方法签名非法: " + method.getDeclaringClass().getName()
+                + "#" + method.getName() + "，允许 () 或 (ModContext)");
+    }
+
+    private void bindConventionInit(Runtime runtime, Class<?> mainClass) {
+        if (!runtime.entrypoints.isEmpty()) {
+            return;
+        }
+        for (String name : CONVENTION_METHODS) {
+            for (Method method : mainClass.getDeclaredMethods()) {
+                if (!method.getName().equals(name)) {
+                    continue;
+                }
+                if (method.getParameterCount() <= 1) {
+                    method.setAccessible(true);
+                    runtime.entrypoints.add(new EntrypointBinding(method, LoadStage.INIT));
+                    return;
+                }
+            }
+        }
+    }
+
+    /**
+     * 按固定顺序执行五阶段生命周期。
+     */
+    public void lifecycle() {
+        Log.setStage("INIT");
+        for (LoadStage stage : LoadStage.ordered()) {
+            stageOrder.add(stage);
+            Log.setStage(stageTag(stage));
+            Log.info("进入生命周期阶段: " + stage);
+            bus.post(new LifecycleEvent(stage));
+            injectorRegistry.dispatchStage(stage);
+            for (Runtime runtime : runtimes) {
+                invokeStageEntrypoints(runtime, stage);
+            }
+        }
+        Log.setStage("BOOT");
+        Log.info("全部生命周期阶段完成，加载器就绪");
+    }
+
+    private void invokeStageEntrypoints(Runtime runtime, LoadStage stage) {
+        ModContainer container = runtime.container;
+        for (EntrypointBinding binding : runtime.entrypoints) {
+            if (binding.stage != stage) {
+                continue;
+            }
+            try {
+                invokeEntrypoint(binding.method, container);
+            } catch (ModEntrypointException e) {
+                throw e;
+            } catch (Throwable t) {
+                throw new ModEntrypointException("模组 [" + container.getMetadata().getId()
+                        + "] 入口方法执行失败: " + t.getMessage(), t);
+            }
+        }
+    }
+
+    private void invokeEntrypoint(Method method, ModContainer container) throws ReflectiveOperationException {
+        if (method.getParameterCount() == 0) {
+            method.invoke(container.getInstance());
+        } else {
+            method.invoke(container.getInstance(), container.getContext());
+        }
+    }
+
+    private String stageTag(LoadStage stage) {
+        switch (stage) {
+            case CONSTRUCT:
+                return "LOAD";
+            case READY:
+                return "BOOT";
+            default:
+                return "INIT";
+        }
+    }
+
+    /**
+     * 关闭钩子：释放类加载器与 jar 句柄。
+     */
+    public void shutdown() {
+        Log.setStage("BOOT");
+        Log.info("执行关闭钩子，释放模组资源");
+        injectorRegistry.closeAll();
+        for (ModContainer container : containers) {
+            container.setState(ModState.CLOSED);
+            try {
+                container.getClassLoader().close();
+            } catch (IOException e) {
+                Log.warn("类加载器关闭失败: " + container.getMetadata().getId() + "，原因: " + e.getMessage());
+            }
+        }
+        for (JarFile jarFile : openJars) {
+            try {
+                jarFile.close();
+            } catch (IOException ignored) {
+                // 句柄释放失败忽略
+            }
+        }
+    }
+
+}
