@@ -39,17 +39,18 @@
 
 ### 4.1 许可矩阵
 
-| 组件 | SPDX 标识 | 随产物分发 | 随分发内容 |
+| 组件 | 标识 | 随产物分发 | 来源 / 随分发内容 |
 | --- | --- | --- | --- |
-| WE Loader 原始代码 | MIT | 是 | 全部 `io.weloader.**` 源码与编译产物 |
-| vendored weave w1.0 | MIT | 是 | `vendor/weave/src/main/java/**` 源码及编译后 `weave.**` 类 |
-| ASM 9.7 | BSD-3-Clause | 是 | shade 进主 jar 的 38 个 ASM 类 + vendored jar |
+| WE Loader 自有代码 `io.weloader.**` | MIT | 是 | 本仓库；全部自有源码与编译产物 |
+| vendored weave `weave.**` | `LicenseRef-Weave-Custom`（Weave Custom License） | 是 | https://github.com/CrispyTank/weave ；`vendor/weave/src/main/java/**` 源码及编译后 `weave.**` 类 |
+| ASM 9.7 | BSD-3-Clause | 是 | OW2 ASM；shade 进主 jar 的 38 个 ASM 类 + vendored jar |
 | Fabric Loader（FabricMC） | Apache-2.0 | 否 | 无；仅格式/惯例参考 |
 | NeoForge（neoforged） | LGPL-2.1-only | 否 | 无；仅格式/惯例参考 |
 
 ### 4.2 多许可证结构
 
-- **随产物分发**：自有 MIT 代码 + vendored weave（MIT）+ ASM（BSD-3-Clause）；再分发须保留对应版权声明、许可声明与免责条款。
+- **随产物分发**：自有 MIT 代码 + vendored weave（Weave Custom License / `LicenseRef-Weave-Custom`）+ ASM（BSD-3-Clause）；再分发须保留对应版权声明、许可声明与免责条款。
+- **适配层边界**：`io.weloader.integrate.weave.WeaveAdapter` 等 WE 侧适配层是独立编写的胶水层，不是 weave 源码的派生作品；vendored weave 类随主 jar 分发时沿用其自研许可。
 - **仅参考、不分发**：Fabric Loader 与 NeoForge 代码均未进入主 jar 或源码包；构建后扫描复核不存在 `net/fabricmc`、`net/neoforged`、`net/minecraftforge` 条目。
 - **兼容层独立编写**：元数据格式解析与入口映射为本项目独立实现，不复制、不派生上游源码。
 - **LGPL 传染性边界**：未包含任何 NeoForge 代码，LGPL copyleft 义务不延伸到本项目；将来若引入 NeoForge 派生代码，须单独隔离并按 LGPL-2.1-only 履行源码提供、再许可与声明义务。

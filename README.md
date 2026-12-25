@@ -16,7 +16,7 @@
 we-loader/
 ├── README.md                     # 本文件
 ├── LICENSE                       # MIT 许可证（WE Loader 自有代码）
-├── LICENSES/                     # 多许可证全文：MIT / Apache-2.0 / LGPL-2.1 / BSD-3-Clause
+├── LICENSES/                     # 多许可证全文：MIT / Weave Custom / Apache-2.0 / LGPL-2.1 / BSD-3-Clause
 ├── THIRD_PARTY_NOTICES.md        # 五组件多许可证归属表（来源 / SPDX / 分发 / 义务 / 法律边界）
 ├── SECURITY-ASSESSMENT.md        # 安全评估（信任边界 / 隔离局限 / 残余风险 / 许可合规）
 ├── build.sh                      # 一键构建：编译 → 测试 → 打 jar / dist zip / wiki zip / 源码 zip
@@ -217,19 +217,20 @@ defineClass 定义到模组加载器
 
 ### 许可矩阵
 
-| 组件 | SPDX 标识 | 分发方式 | 说明 |
+| 组件 | 标识 | 分发方式 | 说明 |
 | --- | --- | --- | --- |
-| WE Loader 原始代码 | MIT | 随产物分发 | 自有实现，根目录 `LICENSE` 与 `LICENSES/LICENSE-MIT.txt` 正文一致 |
-| vendored weave w1.0 | MIT | 随产物分发 | 上游源码在 `vendor/weave/`，上游版权声明保留于 `vendor/weave/LICENSE` |
+| WE Loader 自有代码 `io.weloader.**` | MIT | 随产物分发 | 自有实现，根目录 `LICENSE` 与 `LICENSES/LICENSE-MIT.txt` 正文一致（仅对应自有代码） |
+| vendored weave `weave.**` | `LicenseRef-Weave-Custom`（Weave Custom License） | 随产物分发 | 来源 https://github.com/CrispyTank/weave ；上游源码在 `vendor/weave/`，版权声明保留于 `vendor/weave/LICENSE`，全文见 `LICENSES/LICENSE-WEAVE-CUSTOM.txt` |
 | ASM 9.7 | BSD-3-Clause | 随产物分发 | vendored jar `vendor/weave/libs/asm-9.7.jar`，shade 进主 jar（38 个 `.class`），保留署名与免责声明 |
 | Fabric Loader（FabricMC） | Apache-2.0 | 仅参考，不分发 | 仅作 `fabric.mod.json` 字段与入口惯例参考；产物不含其源码或类 |
 | NeoForge（neoforged） | LGPL-2.1-only | 仅参考，不分发 | 仅作 `neoforge.mods.toml` 字段与依赖块惯例参考；产物不含其源码或类 |
 
-完整归属、义务与法律边界见 `THIRD_PARTY_NOTICES.md`；四份许可证全文位于 `LICENSES/`。
+完整归属、义务与法律边界见 `THIRD_PARTY_NOTICES.md`；五份许可证全文位于 `LICENSES/`。
 
 ### 多许可证结构
 
-- **随产物分发**：自有 MIT 代码 + vendored weave（MIT）+ ASM（BSD-3-Clause）。
+- **随产物分发**：自有 MIT 代码 + vendored weave（Weave Custom License / `LicenseRef-Weave-Custom`）+ ASM（BSD-3-Clause）。
+- **适配层边界**：`io.weloader.integrate.weave.WeaveAdapter` 等 WE 侧适配层是独立编写的胶水层，不是 weave 源码的派生作品；vendored weave 类随主 jar 分发时沿用其自研许可。
 - **仅参考、不分发**：Fabric Loader（Apache-2.0）与 NeoForge（LGPL-2.1-only）的许可证文本留存于 `LICENSES/` 备查，产物中无其代码。
 - **兼容层独立编写**：Fabric / NeoForge 元数据解析与入口映射为本项目独立实现，不复制、不派生上游源码；主 jar 与源码包经构建后扫描复核，不含 `net/fabricmc`、`net/neoforged`、`net/minecraftforge` 包名。
 - **LGPL 边界**：当前未包含 NeoForge 代码，其 LGPL copyleft 不延伸到本项目；将来若引入任何 NeoForge 派生代码，须单独隔离并履行 LGPL 源码提供义务。

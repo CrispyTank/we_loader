@@ -35,4 +35,4 @@ ASL/BSD license published at the URL above; this summary is not the license.
 
 ## First-party license
 
-The Weave framework itself is licensed under MIT; see [`LICENSE`](../LICENSE).
+The Weave framework itself is licensed under the Weave custom license; see [`LICENSE`](../LICENSE).

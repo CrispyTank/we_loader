@@ -51,7 +51,7 @@ docs/
   THIRD_PARTY_NOTICES.md  # ASM 9.7 BSD-3-Clause 归属说明
 AGENTS.md                  # 协作纪律
 SECURITY-ASSESSMENT.md     # 安全基线（首包交付）
-LICENSE                    # MIT
+LICENSE                    # Weave 自研许可证
 ```
 
 ## 如何编译 / 使用
@@ -94,6 +94,7 @@ JAVAC=/path/to/javac ./scripts/check.sh
 ## 关键文档
 
 - [English README](README.md)
+- [贡献者列表](CONTRIBUTORS.md) — 所有提交的作者与提交者均为 `mctlc2333`
 - [第三方归属说明](docs/THIRD_PARTY_NOTICES.md)
 - [交付协议](docs/orchestration/DELIVERY.md)
 - [编排状态 / 环境事实](docs/orchestration/STATUS.md)

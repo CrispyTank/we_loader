@@ -57,7 +57,7 @@ docs/
   THIRD_PARTY_NOTICES.md  # ASM 9.7 BSD-3-Clause attribution
 AGENTS.md                  # engagement discipline
 SECURITY-ASSESSMENT.md     # security baseline (first delivery)
-LICENSE                    # MIT
+LICENSE                    # Weave custom license
 ```
 
 ## How to build / use
@@ -109,6 +109,7 @@ JAVAC=/path/to/javac ./scripts/check.sh
 ## Key documents
 
 - [中文版说明文件](README.zh-CN.md)
+- [Contributors](CONTRIBUTORS.md) — all commits authored and committed as `mctlc2333`
 - [Third-party notices](docs/THIRD_PARTY_NOTICES.md)
 - [Delivery protocol](docs/orchestration/DELIVERY.md)
 - [Orchestration status / environment facts](docs/orchestration/STATUS.md)

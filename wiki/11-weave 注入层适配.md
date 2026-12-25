@@ -131,8 +131,9 @@ adapter.registerInvoker("invoker-id", matcher, MixinPhase.AFTER_TARGET, 0,
 
 绑定粗阶段由 `MixinPhase.BEFORE_TARGET` / `AFTER_TARGET` 表示，阶段内按 `order` 整数升序执行。
 
-## 11.6 ASM 依赖与归属
+## 11.6 许可证与归属
 
+- weave 框架本身按 **Weave Custom License**（`LicenseRef-Weave-Custom`，Weave 自研许可证）发布，来源仓库 https://github.com/CrispyTank/weave ；上游许可证全文保留于 `vendor/weave/LICENSE`，WE 侧留存副本见 `LICENSES/LICENSE-WEAVE-CUSTOM.txt`；
 - 唯一第三方二进制依赖：vendored ASM 9.7（BSD-3-Clause），本地副本 `vendor/weave/libs/asm-9.7.jar`；
 - SHA-1 `073d7b3086e14beb604ced229c302feff6449723`；共 39 个 `.class`，shade 进主 jar 时排除 `module-info.class`，实际并入 38 个；
 - 归属、许可文本与主页见根目录 `THIRD_PARTY_NOTICES.md`。

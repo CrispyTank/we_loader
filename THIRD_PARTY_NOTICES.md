@@ -4,26 +4,34 @@
 
 ## 1. 许可矩阵
 
-| # | 组件 | 来源仓库 / 上游 | SPDX 标识 | 随产物分发 | 随分发的内容 | 对应许可证全文 |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | WE Loader 原始代码 | 本仓库自有实现 | MIT | 是 | 全部 `io.weloader.**` 源码与编译产物 | `LICENSES/LICENSE-MIT.txt`（与根目录 `LICENSE` 正文一致） |
-| 2 | vendored weave w1.0 | `vendor/weave/`（上游 weave 源码，本地 vendored） | MIT | 是 | `vendor/weave/src/main/java/**` 源码；编译后 `weave.**` 类进入主 jar | `LICENSES/LICENSE-MIT.txt`；上游版权声明保留于 `vendor/weave/LICENSE` |
-| 3 | ASM 9.7 | OW2 ASM，http://asm.ow2.org ；本地副本 `vendor/weave/libs/asm-9.7.jar` | BSD-3-Clause | 是 | 字节码类经 shade 合并进主 jar（38 个 `.class`）；vendored jar 保留在源码树供编译与追溯 | `LICENSES/LICENSE-BSD-3-Clause.txt` |
-| 4 | Fabric Loader（FabricMC） | https://github.com/FabricMC/fabric-loader | Apache-2.0 | **否** | 无。仅作为 `fabric.mod.json` 字段与入口惯例的只读参考，不包含、不重分发其源码或类 | `LICENSES/LICENSE-APACHE-2.0.txt`（备查；当前产物未包含其代码） |
-| 5 | NeoForge（neoforged） | https://github.com/neoforged/NeoForge | LGPL-2.1-only | **否** | 无。仅作为 `neoforge.mods.toml` 字段与依赖块惯例的只读参考，不包含、不复制、不修改其源码或类 | `LICENSES/LICENSE-LGPL-2.1.txt`（备查；当前产物未包含其代码） |
+| # | 组件 | 标识 | 许可证 | 随产物分发 | 来源 | 分发内容 | 许可证全文 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | WE Loader 自有代码 `io.weloader.**` | MIT | MIT | 是 | 本仓库 | 全部自有源码与编译产物 | `LICENSES/LICENSE-MIT.txt`（与根目录 `LICENSE` 正文一致；仅对应 WE Loader 自有代码） |
+| 2 | vendored weave `weave.**` | `LicenseRef-Weave-Custom` | Weave Custom License（Weave 自研许可证） | 是（源码 vendored + 编译后类进主 jar） | https://github.com/CrispyTank/weave （main 分支，本地 `vendor/weave/`） | `vendor/weave/src/main/java/**` 源码；编译后 `weave.**` 类进入主 jar；上游版权声明保留于 `vendor/weave/LICENSE` | `LICENSES/LICENSE-WEAVE-CUSTOM.txt`（与 `vendor/weave/LICENSE` 逐字节一致） |
+| 3 | ASM 9.7 | BSD-3-Clause | BSD-3-Clause | 是（shade 38 个类 + vendored jar） | OW2 ASM，http://asm.ow2.org ；本地副本 `vendor/weave/libs/asm-9.7.jar` | 字节码类经 shade 合并进主 jar（38 个 `.class`）；vendored jar 保留在源码树供编译与追溯 | `LICENSES/LICENSE-BSD-3-Clause.txt`（ASM 上游原文） |
+| 4 | Fabric Loader | Apache-2.0 | Apache-2.0 | 否，仅只读参考 | https://github.com/FabricMC/fabric-loader | 无代码入产物；仅作为 `fabric.mod.json` 字段与入口惯例的只读参考 | `LICENSES/LICENSE-APACHE-2.0.txt`（备查；当前产物未包含其代码） |
+| 5 | NeoForge | LGPL-2.1-only | LGPL-2.1-only | 否，仅只读参考 | https://github.com/neoforged/NeoForge | 无代码入产物；仅作为 `neoforge.mods.toml` 字段与依赖块惯例的只读参考 | `LICENSES/LICENSE-LGPL-2.1.txt`（备查；当前产物未包含其代码） |
 
 ## 2. 各组件义务与法律边界
 
-### 2.1 WE Loader 原始代码（MIT）
+### 2.1 WE Loader 自有代码（MIT）
 
 - 自有实现，根目录 `LICENSE` 与 `LICENSES/LICENSE-MIT.txt` 为 MIT 正文。
 - 义务：再分发时保留版权声明与 MIT 许可声明；按 MIT 条款不提供担保。
+- `LICENSES/LICENSE-MIT.txt` 仅对应 WE Loader 自有代码，不适用于 vendored weave。
 
-### 2.2 vendored weave w1.0（MIT）
+### 2.2 vendored weave（LicenseRef-Weave-Custom，Weave Custom License）
 
-- 上游源码位于 `vendor/weave/`，包名 `weave.**`；上游 MIT 许可证与版权声明保留于 `vendor/weave/LICENSE`（Copyright (c) 2026 Weave contributors）。
-- 编译后 `weave.**` 类随主 jar 分发；义务：保留 MIT 许可声明与版权归属。
-- 上游 `src/demo/java`、`src/test/java`（harness）骨架不编译、不打入生产 jar；上游 `vendor/weave/docs`、`README`、`SECURITY-ASSESSMENT.md` 保留为上游参考，不并入 WE 维基正文。
+- 上游源码位于 `vendor/weave/`，包名 `weave.**`；上游许可证与版权声明保留于 `vendor/weave/LICENSE`（版权所有 © 2026 Weave 项目贡献者），全文同步留存于 `LICENSES/LICENSE-WEAVE-CUSTOM.txt`。
+- 编译后 `weave.**` 类随主 jar 分发，沿用其自研许可。当前 vendored 源码与上游 main 分支一致，本项目未修改 weave 框架源码。
+- **自研许可义务（对应上游 LICENSE 第三条 / 第四条）**：
+  1. 保留原始版权声明与许可证全文，不得删除或掩盖；
+  2. 对源码的修改须在被修改文件或随附说明中注明修改内容、日期与修改人（本项目当前未改动 vendored 源码，故无修改标注项）；
+  3. 衍生作品与 weave 重叠的部分继续适用本许可证；
+  4. 随二进制副本提供获取对应源码的途径，或公开说明来源；
+  5. 对外成果建议署名注明"基于 Weave 自研许可证发布"，并附许可副本或链接。
+- **适配层边界**：`io.weloader.integrate.weave.WeaveAdapter` 等 WE 侧适配层是独立编写的胶水层（SPI 挂载、阶段映射与引用桥接），**不是 weave 源码的派生作品**；vendored weave 类本身随主 jar 分发时沿用其自研许可。
+- 上游 `src/demo/java`、`src/test/java`（harness）骨架不编译、不打入生产 jar；上游 `vendor/weave/docs`、`README`、`SECURITY-ASSESSMENT.md`、`CONTRIBUTORS.md` 保留为上游参考，不并入 WE 维基正文。
 
 ### 2.3 ASM 9.7（BSD-3-Clause）
 
@@ -48,12 +56,12 @@
 ### 2.5 NeoForge（LGPL-2.1-only，仅参考，不分发）
 
 - 兼容层的 NeoForge 元数据解析与依赖块映射为**独立编写**，不包含、不复制、不修改 NeoForge 源码；主 jar 与源码包中不出现 `net/neoforged/**`、`net/minecraftforge/**` 等上游类或包名。
-- **LGPL 传染性边界**：因未包含任何 NeoForge 代码，LGPL copyleft 义务不延伸到本项目，本项目其余代码仍按各自 MIT/BSD 条款发布。将来若引入任何 NeoForge 派生代码，必须将该部分单独隔离，并按 LGPL-2.1-only 履行对应源码提供、再许可与声明义务。
+- **LGPL 传染性边界**：因未包含任何 NeoForge 代码，LGPL copyleft 义务不延伸到本项目，本项目其余代码仍按各自 MIT / Weave Custom / BSD-3-Clause 条款发布。将来若引入任何 NeoForge 派生代码，必须将该部分单独隔离，并按 LGPL-2.1-only 履行对应源码提供、再许可与声明义务。
 - 保留 `LICENSES/LICENSE-LGPL-2.1.txt` 仅作合规备查。
 
 ## 3. 多许可证结构说明
 
-- **随产物分发**：WE 自有代码（MIT）+ vendored weave（MIT）+ ASM（BSD-3-Clause）。
+- **随产物分发**：WE 自有代码（MIT）+ vendored weave（Weave Custom License / `LicenseRef-Weave-Custom`）+ ASM（BSD-3-Clause）。
 - **仅参考、不分发**：Fabric Loader（Apache-2.0）、NeoForge（LGPL-2.1-only）；其许可证文本留存于 `LICENSES/` 备查，产物中无其代码。
 - **Minecraft EULA 边界**：本加载器不附带、不重分发 Minecraft 客户端、服务端或其资源；使用者运行模组时使用的 Minecraft 副本须自行获取，并遵守 Mojang EULA 与相关商业条款。
 
