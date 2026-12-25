@@ -1,0 +1,8 @@
+{
+  "id": "we-item-example",
+  "name": "示例物品模组",
+  "version": "1.0.0",
+  "authors": "WE Loader Team",
+  "entrypoint": "io.example.itemwe.WeItemMod",
+  "depends": {}
+}

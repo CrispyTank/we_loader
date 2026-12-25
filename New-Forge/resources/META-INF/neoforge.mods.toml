@@ -1,0 +1,10 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+
+[[mods]]
+modId="neoforge-item-example"
+version="1.0.0"
+displayName="示例物品模组（New Forge 格式）"
+authors="WE Loader Team"
+description="WE Loader 兼容层示例：NeoForge（New Forge）格式，注册名为“示例”的物品，无材质、无效果"
+entrypoint="io.example.itemneoforge.NeoForgeItemMod"

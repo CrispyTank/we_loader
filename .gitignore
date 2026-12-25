@@ -1,0 +1,7 @@
+# 编译临时产物
+build/
+*.class
+
+# 系统/编辑器残留
+.DS_Store
+*.tmp
