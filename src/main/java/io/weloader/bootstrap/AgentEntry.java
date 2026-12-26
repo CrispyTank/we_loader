@@ -8,8 +8,8 @@ import java.nio.file.Paths;
 /**
  * Java Agent 入口形态：配合 {@code -javaagent:we-loader-1.0.0.jar=mods目录} 使用。
  *
- * <p>Agent 参数即模组目录路径；缺省为 {@code ./mods}。1.0 不做字节码织入，
- * Agent 形态仅完成加载器引导，真实 MC 挂接留作扩展点。</p>
+ * <p>Agent 参数即模组目录路径；缺省为 {@code ./mods}。Agent 形态保存 Instrumentation
+ * 并注册标题屏字节码 transformer，随后完成加载器引导。</p>
  */
 public final class AgentEntry {
 
@@ -23,6 +23,7 @@ public final class AgentEntry {
      * @param instrumentation  Instrumentation 实例
      */
     public static void premain(String agentArgs, Instrumentation instrumentation) {
+        AgentRuntime.attach(instrumentation);
         boot(agentArgs);
     }
 
@@ -33,6 +34,7 @@ public final class AgentEntry {
      * @param instrumentation  Instrumentation 实例
      */
     public static void agentmain(String agentArgs, Instrumentation instrumentation) {
+        AgentRuntime.attach(instrumentation);
         boot(agentArgs);
     }
 

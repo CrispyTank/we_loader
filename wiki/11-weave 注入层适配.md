@@ -9,7 +9,7 @@ WE Loader 1.0 通过适配层接入 vendored weave w1.0 框架（包名 `weave.*
 - 类加载转换接缝：`io.weloader.classloader.ClassByteTransformer`
 - 框架门面：`weave.core.WeaveFramework`
 
-1.0 阶段适配器与挂载链路已打通并由测试覆盖，但**尚未在真实 Minecraft 客户端类上做织入实测**；不挂接真实游戏 jar 与 mappings，不自动解析模组 jar 内的 weave 描述符。
+1.0 阶段适配器与挂载链路已打通并由测试覆盖；真实 `euw` 类已在 MC JVM 内被改写并加载；标题屏双区面板已在无头环境实测打开、条目切换与关闭。不挂接真实游戏 jar 与 mappings，不自动解析模组 jar 内的 weave 描述符。另有一条独立于 weave 适配器的 JVM 层 transformer，用于标题屏 MOD 菜单植入（见 11.8）。
 
 ## 11.2 适配器与 SPI 对照
 
@@ -145,3 +145,22 @@ adapter.registerInvoker("invoker-id", matcher, MixinPhase.AFTER_TARGET, 0,
 - 上游 `src/demo`、`src/test`（harness）骨架不编译、不打入生产 jar，其断言不在本轮执行；
 - 上游 `vendor/weave/docs`、`LICENSE`、`README`、`SECURITY-ASSESSMENT.md` 保留为上游参考，不并入本维基正文；
 - 有效性门禁仅保证转换后字节码可解析加载，不做语义或恶意行为审查；复杂类结构下的转换完整性待真实客户端联调后补充验证。
+
+## 11.8 JVM 层标题屏植入（MOD 菜单，独立链路）
+
+除上述 weave 适配器链路外，Agent 形态另有一条 JVM 层 `java.lang.instrument.ClassFileTransformer` 链路，用于在标题屏挂载 MOD 菜单：
+
+- 运行时装配：`io.weloader.bootstrap.AgentRuntime` 在 `premain`/`agentmain` 保存收到的 `Instrumentation`，创建并注册 `io.weloader.inject.jvm.TitleScreenClassFileTransformer`；`Instrumentation` 为 null 时跳过注册（测试路径）。
+- 字节码匹配：目标 internal name `euw`（TitleScreen）；定位方法 `b` `()V`，在方法体 HEAD 织入 `aload_0` + `INVOKESTATIC io/weloader/inject/ui/ModMenuHook#onTitleScreenInit(Ljava/lang/Object;)V`。其余类直通返回原字节。
+- ASM 管线：复用 vendored ASM 9.7，`ClassReader` + `ClassWriter(COMPUTE_MAXS)`；`.git`/`.gitignore` 不进入编译输入与产物。
+- 留痕探针：每次 transformer 调用记录目标 internal name；命中时记录转换前后字节长度、`modified` 布尔与时间戳（`TransformObservation`）；未命中类不记为命中。
+- 钩子反射：`io.weloader.inject.ui.ModMenuHook` 经反射引用 1.20.1 混淆类（Screen `euq`、Button `epi`、OnPress `epi$c`、narration `epi$b`、Component `sw`/`tj`）；OnPress 用 `java.lang.reflect.Proxy` 生成 `epi$c` 实现，避免跨加载器直接 implements；构造器 protected 经 `setAccessible` 调用，narration 取静态字段 `epi.x`。
+- 面板实现：加载器类跑在 agent/系统类加载器，不能继承 MC 类；一个 Proxy 同时实现 `eqh`（渲染）与 `eqt`（点击命中）并叠加 `euq` 渲染表，自绘背景/列表/详情/选中高亮，完成按钮复用 vanilla `epi`；条目点击由 Proxy 命中测试切换右侧详情。
+- 列表数据：点击后经 `ActiveLoaderHolder` 取活跃 loader 的真实 `ModContainer` 列表，由视图模型 `io.weloader.ui.ModMenuViewModel` 归一为只读 `ModViewEntry`；不硬编码示例名。
+
+### 能力边界与遗留缺陷
+
+- 面板只能叠加在标题屏当前 Screen 上：`euq` 为 abstract class，本轮不新建独立 Screen / 原生列表子类；
+- 未做搜索框、原生滚动列表与真实图标素材（图标为纯色占位槽）；选中高亮由 Proxy 自绘，未走原生焦点导航；
+- 仅保留加载期 transformer 路径；已加载类的 `retransformClasses` 补挂未实现（代码注释已说明）；
+- hook 内全部反射失败/异常被 catch 并走日志隔离，不抛到 MC 主线程；混淆映射按 1.20.1 实测书写。无头环境已实测面板打开、条目切换详情、完成关闭回标题屏，三态截图留存。

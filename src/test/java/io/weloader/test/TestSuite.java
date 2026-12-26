@@ -9,6 +9,11 @@ import io.weloader.compat.neoforge.NeoForgeMetadataParser;
 import io.weloader.compat.we.WeNativeMetadataParser;
 import io.weloader.core.LoadReport;
 import io.weloader.core.ModLoader;
+import io.weloader.bootstrap.AgentRuntime;
+import io.weloader.inject.jvm.TitleScreenClassFileTransformer;
+import io.weloader.inject.jvm.TransformObservation;
+import io.weloader.ui.ModMenuViewModel;
+import io.weloader.ui.ModViewEntry;
 import io.weloader.core.resource.DirResourceAccessor;
 import io.weloader.exception.DependencyException;
 import io.weloader.exception.ModParseException;
@@ -46,10 +51,15 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.jar.JarFile;
+
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.MethodVisitor;
+import org.objectweb.asm.Opcodes;
 
 /**
  * WE Loader 1.0 内置断言测试套件（main 驱动，不依赖 JUnit）。
@@ -92,6 +102,7 @@ public final class TestSuite {
             testMalformedRejection();
             testManifest();
             testUpstreamProvenance();
+            testModMenuProbes();
         } catch (Exception e) {
             check(false, "测试套件未预期异常: " + e.getMessage());
             Log.error(e.toString());
@@ -629,6 +640,94 @@ public final class TestSuite {
             }
         }
         check(hasWeaveFramework, "主 jar 含 weave/core/WeaveFramework.class（weave 源码参与编译并入主 jar）");
+    }
+
+    /**
+     * 测试 16：MOD 菜单视图模型、Agent 注册与标题屏字节码植入探针。
+     *
+     * @throws Exception 读取模组目录或合成类失败
+     */
+    private static void testModMenuProbes() throws Exception {
+        Log.info("--- 测试组 16：MOD 菜单视图模型与字节码植入探针 ---");
+
+        ModLoader loader = new ModLoader(MODS_DIR, "1.20.1");
+        loader.discover();
+        List<ModViewEntry> entries = ModMenuViewModel.build(loader.getContainers());
+        check(entries.size() == 3, "视图模型聚合三个示例模组，实际 " + entries.size());
+
+        Map<String, ModViewEntry> byId = new HashMap<>();
+        for (ModViewEntry entry : entries) {
+            byId.put(entry.getId(), entry);
+        }
+
+        ModViewEntry nativeMod = byId.get("we-native-example");
+        check(nativeMod != null, "视图模型含 WE 原生模组");
+        if (nativeMod != null) {
+            check("WE 原生示例模组".equals(nativeMod.getName()), "WE 模组名: " + nativeMod.getName());
+            check("1.0.0".equals(nativeMod.getVersion()), "WE 版本: " + nativeMod.getVersion());
+            check("WE Loader Team".equals(nativeMod.getAuthors()), "WE 作者: " + nativeMod.getAuthors());
+            check("—".equals(nativeMod.getDescription()), "WE 缺简介显示 —");
+            check("WE Loader（原生）".equals(nativeMod.getSourceLabel()), "WE 来源标签: " + nativeMod.getSourceLabel());
+        }
+
+        ModViewEntry fabricMod = byId.get("fabric-format-example");
+        check(fabricMod != null, "视图模型含 Fabric 模组");
+        if (fabricMod != null) {
+            check("Fabric 格式示例模组".equals(fabricMod.getName()), "Fabric 模组名: " + fabricMod.getName());
+            check("—".equals(fabricMod.getDescription()), "Fabric 缺简介显示 —");
+            check("兼容 Fabric".equals(fabricMod.getSourceLabel()), "Fabric 来源标签: " + fabricMod.getSourceLabel());
+        }
+
+        ModViewEntry neoMod = byId.get("neoforge-format-example");
+        check(neoMod != null, "视图模型含 NeoForge 模组");
+        if (neoMod != null) {
+            check("NeoForge 格式示例模组".equals(neoMod.getName()), "NeoForge 模组名: " + neoMod.getName());
+            check("WE Loader 兼容层示例：NeoForge 格式模组".equals(neoMod.getDescription()),
+                    "NeoForge 简介保留: " + neoMod.getDescription());
+            check("兼容 NeoForge".equals(neoMod.getSourceLabel()), "NeoForge 来源标签: " + neoMod.getSourceLabel());
+        }
+
+        check(ModMenuViewModel.build(Collections.emptyList()).isEmpty(), "空列表输入返回空列表");
+        check(ModMenuViewModel.build(null).isEmpty(), "null 输入返回空列表");
+        check("未知来源".equals(ModMenuViewModel.sourceLabel(null)), "未知来源标签归一");
+
+        AgentRuntime.attach(null);
+        check(AgentRuntime.getTransformer() != null, "Agent 运行时已创建并持有 transformer");
+        check(TitleScreenClassFileTransformer.matches("euw"), "匹配器命中标题屏 euw");
+        check(!TitleScreenClassFileTransformer.matches("euq"), "匹配器不命中 Screen euq");
+        check(!TitleScreenClassFileTransformer.matches("net/minecraft/client/gui/screens/TitleScreen"),
+                "匹配器不命中具名 MC 类");
+
+        TitleScreenClassFileTransformer transformer = AgentRuntime.getTransformer();
+        byte[] syntheticTarget = syntheticClassBytes("euw", "euq", "b");
+        byte[] transformed = transformer.transform(null, "euw", null, null, syntheticTarget);
+        check(transformed != null && transformed.length > 0, "命中目标返回非空转换字节");
+        List<TransformObservation> observations = transformer.getObservations();
+        check(observations.size() == 1, "命中目标记录一条留痕，实际 " + observations.size());
+        if (!observations.isEmpty()) {
+            TransformObservation observation = observations.get(0);
+            check("euw".equals(observation.internalName()), "留痕目标名 euw");
+            check(observation.modified(), "目标字节被改写");
+            check(observation.beforeLength() > 0 && observation.afterLength() > 0, "转换前后长度非零");
+        }
+
+        int beforeHits = observations.size();
+        byte[] unrelated = syntheticClassBytes("foo/Bar", "java/lang/Object", "a");
+        byte[] passthrough = transformer.transform(null, "foo/Bar", null, null, unrelated);
+        check(passthrough == null, "无关类直通返回 null（不改写）");
+        check(transformer.getObservations().size() == beforeHits, "无关类不记录为命中");
+    }
+
+    private static byte[] syntheticClassBytes(String internalName, String superName, String methodName) {
+        ClassWriter cw = new ClassWriter(0);
+        cw.visit(Opcodes.ASM9, Opcodes.ACC_PUBLIC, internalName, null, superName, null);
+        MethodVisitor mv = cw.visitMethod(Opcodes.ACC_PUBLIC, methodName, "()V", null, null);
+        mv.visitCode();
+        mv.visitInsn(Opcodes.RETURN);
+        mv.visitMaxs(0, 1);
+        mv.visitEnd();
+        cw.visitEnd();
+        return cw.toByteArray();
     }
 
     private static List<String> orderedIds(List<ModMetadata> mods) {

@@ -108,6 +108,8 @@ echo "[5/8] 打包主 jar（含 Main-Class 清单；weave 核心 + WE 类 + 合�
 cat > build/manifest.mf <<'EOF'
 Manifest-Version: 1.0
 Main-Class: io.weloader.bootstrap.LoaderLauncher
+Premain-Class: io.weloader.bootstrap.AgentEntry
+Agent-Class: io.weloader.bootstrap.AgentEntry
 EOF
 "$JH/jar" cfm "$DIST/$MAIN_JAR" build/manifest.mf -C build/classes .
 cp "$DIST/$MAIN_JAR" "$DIST/$VERSION_DIR/$MAIN_JAR"

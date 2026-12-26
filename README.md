@@ -7,8 +7,9 @@
 - **1.0 骨架已完成**：模组发现、元数据解析、依赖图拓扑排序、五阶段生命周期调度、事件总线、极简注册表、模组隔离类加载、Fabric/NeoForge 兼容层均已落地。
 - **weave w1.0 适配层已接入**：vendored weave w1.0 核心框架经适配器 `io.weloader.integrate.weave.WeaveAdapter` 桥接到 WE Loader 的注入器 SPI；类加载转换接缝、管线挂载、有效性门禁、阶段映射与关闭释放均已落地并由测试覆盖。
 - **Fabric/NeoForge 惯例对齐**：补齐 description/contributors/recommends、loaderVersion/description、`[[dependencies]]` 必需/可选区分；版本范围支持 `^`、`~`、比较符、开/闭区间与逗号 AND；坏模组默认跳过隔离并产出结构化加载报告，可切换严格模式首败中断。
-- **离屏测试全绿**：内置测试套件共 **101 项检查全部通过**（基线 61 项不回归 + 本轮新增用例，结果见 `dist/test-results.txt`）。
-- **不挂载真实游戏**：本环境无 Minecraft 客户端 jar 与 mappings，1.0 不做真实游戏挂接；weave 侧转换链路已打通，但尚未对真实 MC 类做织入实测。
+- **内置 MOD 菜单 + 真实字节码植入**：Agent 形态保存 JVM `Instrumentation`，注册 JVM 层 `ClassFileTransformer`，在标题屏初始化方法头部织入静态 hook 调用；hook 经反射 + Proxy 在标题屏叠加「模组」入口按钮，点开进入 Mod Menu 风格双区面板（左列表 / 右详情 / 完成按钮），展示名称/版本/作者/简介/来源标签。视图模型为纯 Java 实现，不引用 MC 类型。
+- **离屏测试全绿**：内置测试套件共 **145 项检查全部通过**（既有用例不回归 + 视图模型/注册匹配/合成类字节留痕探针，结果见 `dist/test-results.txt`）。
+- **真机探针状态（边界如实标注）**：在真实 MC 1.20.1 客户端 JVM 内启动过加载器，日志可确认 transformer 命中真实 `euw` 类、hook 挂载入口按钮并列出 3 个已加载模组；无头 E2E 截图可确认标题屏「模组」入口按钮、点开后的双区面板（左列表/右详情/完成按钮）可见，经 X11 坐标实测点击入口按钮打开面板、点条目切换详情、点完成关闭回标题屏。标题屏在资源重载后会被框架二次 `init()`（先 `clearWidgets` 清空三表再重建 vanilla 挂件），hook 按当前渲染列表成员身份幂等重挂，避免我方挂件被清空后漏挂。残留边界：未做搜索框、原生滚动列表与真实图标素材。
 
 ## 目录布局
 
@@ -31,6 +32,9 @@ we-loader/
 │   ├── compat/we/                # we.mod.json 原生格式解析
 │   ├── resolve/                  # 依赖图、拓扑排序、缺失/循环/版本范围校验
 │   ├── inject/                   # weave 注入层 SPI 扩展点（WeaveInjector / InjectorRegistry / InjectContext）
+│   ├── inject/jvm/               # JVM 层 ClassFileTransformer 与字节码留痕（标题屏植入）
+│   ├── inject/ui/                # MOD 菜单 hook（反射叠加 Button，异常隔离）
+│   ├── ui/                       # 内置 MOD 菜单视图模型（ModViewEntry / ModMenuViewModel）
 │   ├── integrate/weave/           # weave w1.0 适配器（WeaveAdapter，实现 WeaveInjector）
 │   ├── exception/                # 异常分层：根异常 + 解析/依赖/加载/入口四类
 │   └── util/                     # 手写极简 JSON / TOML 子集解析、日志、校验
@@ -93,7 +97,13 @@ $JAVA_HOME/bin/java -jar dist/we-loader-1.0.0.jar --mods ./mods --game-version 1
 $JAVA_HOME/bin/java -javaagent:we-loader-1.0.0.jar=./mods -jar <游戏客户端>
 ```
 
-Agent 参数即模组目录，缺省 `./mods`。1.0 Agent 形态完成加载器引导与注入层挂载，不做真实游戏字节码织入。
+Agent 参数即模组目录，缺省 `./mods`。Agent 形态在 `premain`/`agentmain` 保存收到的 `Instrumentation` 并注册 JVM 层 `ClassFileTransformer`：匹配到标题屏类时在其初始化方法头部织入 hook 静态调用；其余类直通原字节。
+
+### 内置 MOD 菜单（Mod Menu 风格双区面板）
+
+- 加载完成后，标题屏左上角叠加一个文字为 **模组** 的 vanilla Button；点开后进入叠加在标题屏上的独立面板：顶部标题「已安装模组 (n)」，左侧可滚动条目列表（图标占位槽 + 名称 + 版本 + 来源标签，选中行高亮），右侧选中条目详情（大图标占位、名称、版本、作者、自动换行简介、来源标签），底部「完成 / 返回」按钮；缺字段显示 `—`。面板打开期间隐藏原生按钮，关闭后还原，不再压住原版控件。
+- 数据来自加载器活跃实例的真实 `ModContainer` 列表（视图模型 `io.weloader.ui.ModMenuViewModel`），不硬编码示例名；来源标签：`WE → WE Loader（原生）`、`FABRIC → 兼容 Fabric`、`NEOFORGE → 兼容 NeoForge`。
+- 实现边界：加载器类跑在 agent/系统类加载器，不能继承 MC 类，面板以「反射 + Proxy」实现——一个 Proxy 同时实现 `eqh`（渲染）与 `eqt`（点击命中测试），叠加挂件自绘背景/列表/详情，完成按钮复用 vanilla Button；未新建独立 Screen / 原生列表子类。hook 内全部反射异常被捕获并记入日志，不抛到 MC 主线程。混淆类名/方法名按 1.20.1 实测映射书写。二次 `init()` 幂等重挂：框架 `clearWidgets` 清空后，我方挂件按成员身份补齐，不重复累积。布局按当前屏宽/高自适应，长简介自动换行。无头环境经 X11 坐标实测：点入口按钮打开面板、点左列条目切换右侧详情、点「完成」关闭面板回标题屏，三态均有截图。残留项：未做搜索框、原生滚动列表与真实图标素材（图标为纯色占位槽）。
 
 ### 分发包布局（供 HMCL 类启动器一键安装）
 
@@ -126,6 +136,9 @@ dist/WE-Loader-1.0.0-dist.zip
 - **坏模组隔离**：坏 JSON 与缺入口类被跳过并记入报告，正常模组继续加载；严格模式首个失败即中断；加载报告的已加载/跳过/错误计数可观测；
 - **畸形拒绝**：坏 JSON、缺 id、缺 modId 仍产生 typed 异常；
 - **兼容层冒烟**：Fabric main 入口、NeoForge 主类初始化方法被兼容层反射调用；
+- **MOD 视图模型**：三示例模组名称/版本/作者/简介/来源标签映射正确；缺简介归一为 `—`；空列表与 null 输入返回空列表；未知来源不抛异常；
+- **注入注册与匹配**：Agent 运行时保存 `Instrumentation` 并持有 transformer；匹配器命中标题屏 `euw`，不命中 Screen `euq` 与具名 MC 类；真实 MC JVM 运行时真实 `euw` 类被改写（12722 → 12819 字节，日志留痕）。
+- **字节码留痕**：合成 `euw` 类（含 `b()V`）喂入 transformer，记录一条留痕、`modified=true`、前后长度非零；无关类直通且不记命中。
 - **分发包清单**：版本清单 JSON 字段完整（id、inheritsFrom、mainClass、libraries、arguments、mods）。
 
 ## 元数据惯例、版本范围与错误隔离
@@ -253,7 +266,7 @@ defineClass 定义到模组加载器
 - 未与真实 Minecraft 客户端联调，世界/注册表挂接点尚未对接；
 - 依赖版本范围判定为极简实现（`*`、精确版本、`^主版本`），不支持完整 Maven 范围语法；
 - 类隔离基于 URLClassLoader 委派层级，未启用 SecurityManager / 模块沙箱，模组代码仍具备 JVM 同等权限；
-- 字节码转换链路虽经有效性门禁校验，但未对真实 MC 类做织入实测，转换产物在复杂类结构下的完整性待后续验证；
+- 字节码转换链路经有效性门禁校验，真实 `euw` 类已在 MC JVM 内被改写并加载；无头 E2E 截图已确认标题屏 MOD 按钮与三行列表可见，X11 坐标点击实测可触发 `onPress` 展开列表。未覆盖：行按钮交互未测；复杂类结构下织入完整性与跨加载器挂件派发仍待真机复核。
 - 不处理 Forge 旧版（1.20.1 之前）专属 ASM 钩子。
 
 更多说明见 `wiki/` 目录与 `SECURITY-ASSESSMENT.md`。
