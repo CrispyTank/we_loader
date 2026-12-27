@@ -161,6 +161,14 @@ adapter.registerInvoker("invoker-id", matcher, MixinPhase.AFTER_TARGET, 0,
 - 关闭清理：完成按钮触发后，面板从 `euq` 的 `n`（渲染表）/ `k`（挂件表）/ `l`（旁白表）按身份移除我方挂件，并从面板持有表摘除；重开生成全新面板，不累积旧实例。
 - 原版标语处理：标题屏 `euw` 持有 SplashRenderer 字段 `m`（非 final，`render` 对其有 null 判空，标语在 `init()` 时由 SplashManager 取一次、不每帧重建）。面板打开时反射暂存该字段引用并置空，关闭后原样还原；打开期间各帧不再透出随机标语，关闭后标语正常恢复。
 
+| 标题屏入口按钮 | 双区面板 | 选中详情跟随 |
+| --- | --- | --- |
+| ![标题屏 Mods 入口按钮](assets/entry-button.jpg) | ![双区面板](assets/panel.png) | ![选中条目详情跟随](assets/selected-detail.png) |
+
+| 搜索过滤 | 无匹配提示 | 关闭回标题屏 |
+| --- | --- | --- |
+| ![搜索过滤](assets/search-filter.png) | ![无匹配模组](assets/no-match.png) | ![关闭回标题屏](assets/closed.jpg) |
+
 ## 11.9 JVM 层启动加载屏图标植入（独立链路）
 
 除标题屏 MOD 菜单链路外，Agent 形态注册第二条 JVM 层 transformer，在游戏刚启动的 Mojang/启动加载屏右下角绘制 WE Loader 立方体图标：
@@ -172,6 +180,8 @@ adapter.registerInvoker("invoker-id", matcher, MixinPhase.AFTER_TARGET, 0,
 - 绘制：右下角 32px、距右/下边缘各 10px，透明底 PNG，不加底色块、不描边；blit 走 `eox` 最深层 innerBlit（描述符 `(Lacq;IIIIIFFFF)V`，参数 `(loc,left,right,top,bottom,z,u0,u1,v0,v1)`），UV 取整张贴图 0..1，不依赖上层重载对 256×256 的假设。
 - 资源打包：`src/main/resources/assets/weloader/textures/icon.png`（256×256）与 `icon-32.png`（32×32，GL 上传用）随主 jar 打包；`build.sh` 在 javac 后把 `src/main/resources` 拷入编译目录再打主 jar。
 - 边界：图标仅出现在启动加载屏 `eud`；资源重载进度屏 `euo`、模组菜单面板、标题屏 `euw` 均不出现，hook 代码无对 `euo` 的引用。无头真机截图确认加载屏右下角可见、标题屏与面板无图标；`euo` 仅 F3+T/资源包重载出现，本无头链路键盘事件未送达，未取到该屏真机截图，排除依据为匹配范围单测与代码审查。
+
+![启动加载屏右下角 WE Loader 立方体图标](assets/loading-overlay-icon.png)
 
 ### 能力边界与遗留缺陷
 

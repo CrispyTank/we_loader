@@ -107,6 +107,20 @@ Agent 参数即模组目录，缺省 `./mods`。Agent 形态在 `premain`/`agent
 - 文案本地化：内置纯 Java 解析层 `io.weloader.ui.ModMenuI18n`，内置 `en_us` / `zh_cn` / `zh_classical` 三套文案；运行时经反射从 MC `Options → LanguageManager` 读取当前语言码，缺译回落 `en_us`，不泄漏 key 名、不崩溃；我方界面文案全部走 key 解析，示例模组自身名称/简介属模组数据不在此层翻译。
 - 实现边界：加载器类跑在 agent/系统类加载器，不能继承 MC 类，面板以「反射 + Proxy」实现——一个 Proxy 同时实现 `eqh`（渲染）/ `eqt`（点击/滚轮命中测试）/ `esn`（旁白），叠加挂件自绘背景/列表/详情，搜索框复用 vanilla `epr`，完成按钮复用 vanilla Button；未新建独立 Screen / 原生列表子类。hook 内全部反射异常被捕获并记入日志，不抛到 MC 主线程。混淆类名/方法名按 1.20.1 实测映射书写。二次 `init()` 幂等重挂：框架 `clearWidgets` 清空后，我方挂件按成员身份补齐，不重复累积；关闭后重开生成全新面板，不累积旧实例。布局按当前屏宽/高自适应，长简介自动换行并在面板底边界截断。无头环境经 X11 坐标实测：点入口按钮打开面板、点左列条目切换右侧详情、搜索输入过滤（含无匹配提示）、点「完成」关闭面板回标题屏，各态均有截图。残留项：面板列表条目真实图标素材（条目图标为纯色占位槽）。
 
+#### 截图（MC 1.20.1 无头实测）
+
+| 标题屏 Mods 入口按钮 | 双区面板（列表 + 详情） | 选中条目详情跟随 |
+| --- | --- | --- |
+| ![标题屏 Mods 入口按钮](wiki/assets/entry-button.jpg) | ![双区面板，左侧列表右侧详情](wiki/assets/panel.png) | ![选中 NeoForge 条目，右侧详情跟随](wiki/assets/selected-detail.png) |
+
+| 搜索过滤 | 无匹配提示 | 完成后关闭回标题屏 |
+| --- | --- | --- |
+| ![搜索框输入 neoforge_ 过滤列表](wiki/assets/search-filter.png) | ![无匹配模组提示](wiki/assets/no-match.png) | ![点完成关闭面板回到标题屏](wiki/assets/closed.jpg) |
+
+未注入时的原版标题屏对照（无 Mods 入口按钮）：
+
+![原版标题屏，无 Mods 入口按钮](wiki/assets/vanilla-title.jpg)
+
 ### 启动加载屏右下角图标
 
 - 游戏刚启动时的 Mojang/启动加载屏（1.20.1 `net.minecraft.client.gui.screens.LoadingOverlay`，混淆 `eud`）渲染路径尾部，由另一条独立的 JVM 层 transformer `LoadingOverlayClassFileTransformer` 织入静态 hook；hook 懒加载注册我方纹理后在屏幕右下角绘制 WE Loader 立方体图标：距右/下边缘各约 10px，渲染尺寸 32px，透明底 PNG，不加背景色块、不描边。
@@ -114,6 +128,10 @@ Agent 参数即模组目录，缺省 `./mods`。Agent 形态在 `premain`/`agent
 - 挂载边界：图标**只**挂在 `LoadingOverlay`（`eud`）。资源重载进度屏 `ProgressScreen`（混淆 `euo`）、模组菜单面板 `ModMenuPanel`、标题屏 `TitleScreen`（`euw`）均不出现图标；transformer 匹配范围由单测断言排除 `euo`/`euw`，hook 代码也无对 `euo` 的引用。
 - 实现沿用既有注入模式：反射 + Proxy，不继承 MC 类；织入用 `COMPUTE_FRAMES` 并自定义 `getCommonSuperClass`（不加载 MC 类）；纹理注册、图像解码与 blit 全链路反射，异常 try/catch 隔离记日志，不抛到 MC 主线程。混淆名按 `client-mappings.txt` + javap 实测复核。
 - 取证：无头 MC 1.20.1 真机截图确认启动加载屏右下角可见图标；标题屏、模组面板截图确认无图标。`ProgressScreen` 为 F3+T/资源包重载才出现的屏，本无头链路键盘事件未送达 GLFW，未截到该屏真机画面；其排除依据为 transformer 匹配范围单测 + 代码审查（hook 仅由 `eud` 尾部调用）。
+
+![启动加载屏右下角 WE Loader 立方体图标](wiki/assets/loading-overlay-icon.png)
+
+图：启动加载屏（`eud`）右下角 32px 透明底 WE Loader 立方体图标；标题屏与模组面板不出现图标。
 
 
 ### 分发包布局（供 HMCL 类启动器一键安装）
