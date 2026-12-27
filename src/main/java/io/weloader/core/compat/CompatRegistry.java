@@ -1,0 +1,130 @@
+package io.weloader.core.compat;
+
+import io.weloader.mod.ModContainer;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * 兼容层运行时注册表：在加载器核心侧持有已加载模组的 {@link ModContainer}，
+ * 供 Fabric / NeoForge 门面（shim）按模组 id 查询。
+ *
+ * <p>本类属于加载器内部实现，不对模组直接暴露；模组只可见上游包名下的门面接口。
+ * 同一模组在入口实例化与生命周期回调期间由 {@link #setActive(String)} 标注当前线程活跃模组，
+ * 供上下文敏感的门面（如 FML 上下文）取到自身容器。</p>
+ */
+public final class CompatRegistry {
+
+    private static final Map<String, ModContainer> BY_ID = new LinkedHashMap<>();
+    private static final ThreadLocal<String> ACTIVE = new ThreadLocal<>();
+    private static Path gameDir;
+    private static Path configDir;
+
+    private CompatRegistry() {
+    }
+
+    /**
+     * 登记一个已加载模组容器。
+     *
+     * @param container 模组容器
+     */
+    public static void register(ModContainer container) {
+        if (container == null) {
+            return;
+        }
+        BY_ID.put(container.getMetadata().getId(), container);
+    }
+
+    /**
+     * 按 id 查询容器。
+     *
+     * @param modId 模组 id
+     * @return 容器，不存在返回空
+     */
+    public static Optional<ModContainer> byId(String modId) {
+        if (modId == null) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(BY_ID.get(modId));
+    }
+
+    /**
+     * @return 全部已登记容器（加载顺序）
+     */
+    public static List<ModContainer> all() {
+        return new ArrayList<>(BY_ID.values());
+    }
+
+    /**
+     * @param modId 模组 id
+     * @return 是否已加载
+     */
+    public static boolean isLoaded(String modId) {
+        return modId != null && BY_ID.containsKey(modId);
+    }
+
+    /**
+     * 标注当前线程活跃模组 id。
+     *
+     * @param modId 模组 id，null 清除
+     */
+    public static void setActive(String modId) {
+        if (modId == null) {
+            ACTIVE.remove();
+        } else {
+            ACTIVE.set(modId);
+        }
+    }
+
+    /**
+     * @return 当前线程活跃模组 id，无则返回 null
+     */
+    public static String activeId() {
+        return ACTIVE.get();
+    }
+
+    /**
+     * @return 当前线程活跃容器，无则返回空
+     */
+    public static Optional<ModContainer> activeContainer() {
+        String id = ACTIVE.get();
+        return id == null ? Optional.empty() : byId(id);
+    }
+
+    /**
+     * 设置游戏目录与配置目录（门面 getGameDir / getConfigDir 用）。
+     *
+     * @param gameDir   游戏目录
+     * @param configDir 配置目录
+     */
+    public static void setPaths(Path gameDir, Path configDir) {
+        CompatRegistry.gameDir = gameDir;
+        CompatRegistry.configDir = configDir;
+    }
+
+    /**
+     * @return 游戏目录，未设置返回 null
+     */
+    public static Path gameDir() {
+        return gameDir;
+    }
+
+    /**
+     * @return 配置目录，未设置返回 null
+     */
+    public static Path configDir() {
+        return configDir;
+    }
+
+    /**
+     * 清空登记与活跃标记（关闭钩子调用）。
+     */
+    public static void clear() {
+        BY_ID.clear();
+        ACTIVE.remove();
+    }
+}

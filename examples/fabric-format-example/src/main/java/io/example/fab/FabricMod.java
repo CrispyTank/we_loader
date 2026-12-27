@@ -1,19 +1,44 @@
 package io.example.fab;
 
-import io.weloader.api.context.ModContext;
+import net.fabricmc.fabric.api.client.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.ModContainer;
+import net.fabricmc.loader.api.ModMetadata;
+import net.fabricmc.loader.api.entrypoint.ModInitializer;
+
+import java.util.List;
 
 /**
  * Fabric 格式示例模组。
- * 兼容层反射识别约定方法 {@code onInitialize}，在 INIT 阶段调用。
+ *
+ * <p>真实调用 Fabric Loader 兼容门面：{@link FabricLoader} 取容器与元数据，
+ * 并订阅 Fabric API 客户端启动完成事件；事件在 READY 阶段由加载器派发。</p>
  */
-public class FabricMod {
+public class FabricMod implements ModInitializer {
+
+    @Override
+    public void onInitialize() {
+        FabricLoader loader = FabricLoader.getInstance();
+
+        ModContainer self = loader.getModContainer("fabric-format-example")
+                .orElseThrow(() -> new IllegalStateException("自身容器未登记"));
+        ModMetadata meta = self.getMetadata();
+        List<String> authors = meta.getAuthors();
+
+        System.out.println("[fabric] FabricLoader 取容器成功: id=" + meta.getId()
+                + " name=" + meta.getName()
+                + " version=" + meta.getVersion().getFriendlyString()
+                + " authors=" + String.join(",", authors)
+                + " loaded=" + loader.isModLoaded(meta.getId())
+                + " env=" + loader.getEnvironmentType());
+
+        ClientLifecycleEvents.CLIENT_STARTED.register(this::onClientStarted);
+    }
 
     /**
-     * Fabric 约定初始化方法（兼容层映射到 WE 生命周期 INIT 阶段）。
-     *
-     * @param ctx 模组上下文（兼容层反射注入，允许缺省参数）
+     * 客户端启动完成回调（Fabric API 生命周期事件）。
      */
-    public void onInitialize(ModContext ctx) {
-        ctx.getLogger().info("Fabric 示例模组 main 入口被调用: " + ctx.getModId());
+    private void onClientStarted() {
+        System.out.println("[fabric] CLIENT_STARTED 事件订阅被触发");
     }
 }

@@ -119,11 +119,14 @@ EOF
 "$JH/jar" cfm "$DIST/$MAIN_JAR" build/manifest.mf -C build/classes .
 cp "$DIST/$MAIN_JAR" "$DIST/$VERSION_DIR/$MAIN_JAR"
 
-echo "[5b/8] 复核主 jar 不含 Fabric / NeoForge / Forge 上游包名"
-LEAK_HITS=$("$JH/jar" tf "$DIST/$MAIN_JAR" | grep -E '^(net/fabricmc|net/neoforged|net/minecraftforge)/' || true)
-if [ -n "$LEAK_HITS" ]; then
-  echo "FAIL: 主 jar 出现上游包名：" >&2
-  echo "$LEAK_HITS" >&2
+echo "[5b/8] 复核主 jar 不含上游 Fabric / NeoForge / Forge 第三方分发（自研 shim 白名单除外）"
+UPSTREAM_HITS=$("$JH/jar" tf "$DIST/$MAIN_JAR" | grep -E '^(net/fabricmc|net/neoforged|net/minecraftforge)/' || true)
+SHIM_PREFIX='^(net/fabricmc/loader/api/|net/fabricmc/fabric/api/|net/neoforged/fml/|net/neoforged/bus/api/)'
+CONCRETE=$(echo "$UPSTREAM_HITS" | grep -E '\.(class|jar)$' || true)
+FORBIDDEN=$(echo "$CONCRETE" | grep -vE "$SHIM_PREFIX" || true)
+if [ -n "$FORBIDDEN" ]; then
+  echo "FAIL: 主 jar 出现非自研 shim 的上游包名/上游分发：" >&2
+  echo "$FORBIDDEN" >&2
   exit 1
 fi
 
@@ -165,11 +168,17 @@ echo "[8/8] 组装分发包、维基压缩包与源码压缩包"
     src examples vendor wiki LICENSES build.sh README.md LICENSE SECURITY-ASSESSMENT.md THIRD_PARTY_NOTICES.md \
     -x 'build/*' -x 'dist/*' )
 
-echo "[8b/8] 复核源码包不含 Fabric / NeoForge / Forge 上游仓库源码"
-SRC_LEAK=$(unzip -l "$DIST/we-loader-2.0.0-source.zip" | grep -E '(net/fabricmc|net/neoforged|net/minecraftforge)/' || true)
-if [ -n "$SRC_LEAK" ]; then
-  echo "FAIL: 源码包出现上游仓库源码：" >&2
-  echo "$SRC_LEAK" >&2
+echo "[8b/8] 复核源码包不含 Forge 上游仓库源码 / 上游第三方二进制（自研 shim 源码除外）"
+SRC_FORGE=$(unzip -l "$DIST/we-loader-2.0.0-source.zip" | grep -E 'net/minecraftforge/' || true)
+if [ -n "$SRC_FORGE" ]; then
+  echo "FAIL: 源码包出现 Forge 上游源码：" >&2
+  echo "$SRC_FORGE" >&2
+  exit 1
+fi
+SRC_BINARY=$(unzip -l "$DIST/we-loader-2.0.0-source.zip" | grep -E '(net/fabricmc|net/neoforged).*\.(jar|class)$' || true)
+if [ -n "$SRC_BINARY" ]; then
+  echo "FAIL: 源码包出现上游二进制（jar/class）：" >&2
+  echo "$SRC_BINARY" >&2
   exit 1
 fi
 

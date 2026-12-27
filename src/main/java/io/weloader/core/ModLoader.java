@@ -10,7 +10,11 @@ import io.weloader.classloader.ModClassLoader;
 import io.weloader.compat.fabric.FabricMetadataParser;
 import io.weloader.compat.neoforge.NeoForgeMetadataParser;
 import io.weloader.compat.we.WeNativeMetadataParser;
+import io.weloader.core.compat.CompatRegistry;
+import io.weloader.core.compat.neoforge.NeoBusRegistry;
 import io.weloader.core.resource.DirResourceAccessor;
+import net.fabricmc.fabric.api.client.lifecycle.v1.ClientLifecycleEvents;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import io.weloader.core.resource.JarResourceAccessor;
 import io.weloader.core.resource.ResourceAccessor;
 import io.weloader.exception.DependencyException;
@@ -217,6 +221,7 @@ public final class ModLoader {
         ModContainer container = new ModContainer(metadata, loader, candidate);
         containers.add(container);
         runtimes.add(new Runtime(container));
+        CompatRegistry.register(container);
         Log.info("识别模组: " + metadata.getId() + "（" + metadata.getSource() + "，"
                 + metadata.getVersion() + "）");
     }
@@ -380,10 +385,13 @@ public final class ModLoader {
         }
         Object instance;
         try {
+            CompatRegistry.setActive(metadata.getId());
             instance = mainClass.getDeclaredConstructor().newInstance();
         } catch (ReflectiveOperationException e) {
             throw new ModEntrypointException("模组 [" + metadata.getId() + "] 入口类实例化失败: "
                     + className, e);
+        } finally {
+            CompatRegistry.setActive(null);
         }
         container.setMainClass(mainClass);
         container.setInstance(instance);
@@ -517,6 +525,7 @@ public final class ModLoader {
                     rethrowIfStrict(t);
                 }
             }
+            dispatchCompatStage(stage);
         }
         Log.setStage("BOOT");
         Log.info("全部生命周期阶段完成，加载器就绪");
@@ -540,10 +549,33 @@ public final class ModLoader {
     }
 
     private void invokeEntrypoint(Method method, ModContainer container) throws ReflectiveOperationException {
-        if (method.getParameterCount() == 0) {
-            method.invoke(container.getInstance());
-        } else {
-            method.invoke(container.getInstance(), container.getContext());
+        CompatRegistry.setActive(container.getMetadata().getId());
+        try {
+            Log.info("入口方法回调: " + container.getMetadata().getId() + "#" + method.getName());
+            if (method.getParameterCount() == 0) {
+                method.invoke(container.getInstance());
+            } else {
+                method.invoke(container.getInstance(), container.getContext());
+            }
+        } finally {
+            CompatRegistry.setActive(null);
+        }
+    }
+
+    private void dispatchCompatStage(LoadStage stage) {
+        if (stage == LoadStage.INIT) {
+            for (Runtime runtime : runtimes) {
+                ModContainer container = runtime.container;
+                if (container.getState() == ModState.FAILED) {
+                    continue;
+                }
+                String id = container.getMetadata().getId();
+                Log.info("FMLCommonSetupEvent 派发: " + id);
+                NeoBusRegistry.busFor(id).post(new FMLCommonSetupEvent());
+            }
+        } else if (stage == LoadStage.READY) {
+            Log.info("CLIENT_STARTED 生命周期事件派发");
+            ClientLifecycleEvents.fireClientStarted();
         }
     }
 
@@ -580,6 +612,9 @@ public final class ModLoader {
         Log.setStage("BOOT");
         Log.info("执行关闭钩子，释放模组资源");
         injectorRegistry.closeAll();
+        CompatRegistry.clear();
+        NeoBusRegistry.clear();
+        ClientLifecycleEvents.clear();
         for (ModContainer container : containers) {
             container.setState(ModState.CLOSED);
             try {

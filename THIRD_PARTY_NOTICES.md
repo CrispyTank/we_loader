@@ -9,8 +9,8 @@
 | 1 | WE Loader 自有代码 `io.weloader.**` | MIT | MIT | 是 | 本仓库 | 全部自有源码与编译产物 | `LICENSES/LICENSE-MIT.txt`（与根目录 `LICENSE` 正文一致；仅对应 WE Loader 自有代码） |
 | 2 | vendored weave `weave.**` | `LicenseRef-Weave-Custom` | Weave Custom License（Weave 自研许可证） | 是（源码 vendored + 编译后类进主 jar） | https://github.com/CrispyTank/weave （main 固定提交 `9fd209ab6d579b433ca907108d97165cc2a83c53`；本地 `vendor/weave/` 为离线镜像与审计兜底） | `vendor/weave/src/main/java/**` 源码；编译后 `weave.**` 类进入主 jar；上游版权声明保留于 `vendor/weave/LICENSE`。构建基准为上游固定提交，vendor 镜像仅兜底 | `LICENSES/LICENSE-WEAVE-CUSTOM.txt`（与 `vendor/weave/LICENSE` 逐字节一致） |
 | 3 | ASM 9.7 | BSD-3-Clause | BSD-3-Clause | 是（shade 38 个类 + vendored jar） | OW2 ASM，http://asm.ow2.org ；本地副本 `vendor/weave/libs/asm-9.7.jar` | 字节码类经 shade 合并进主 jar（38 个 `.class`）；vendored jar 保留在源码树供编译与追溯 | `LICENSES/LICENSE-BSD-3-Clause.txt`（ASM 上游原文） |
-| 4 | Fabric Loader | Apache-2.0 | Apache-2.0 | 否，仅只读参考 | https://github.com/FabricMC/fabric-loader | 无代码入产物；仅作为 `fabric.mod.json` 字段与入口惯例的只读参考 | `LICENSES/LICENSE-APACHE-2.0.txt`（备查；当前产物未包含其代码） |
-| 5 | NeoForge | LGPL-2.1-only | LGPL-2.1-only | 否，仅只读参考 | https://github.com/neoforged/NeoForge | 无代码入产物；仅作为 `neoforge.mods.toml` 字段与依赖块惯例的只读参考 | `LICENSES/LICENSE-LGPL-2.1.txt`（备查；当前产物未包含其代码） |
+| 4 | Fabric Loader / Fabric API | Apache-2.0 | Apache-2.0 | 否（自研兼容门面，非上游分发） | https://github.com/FabricMC/fabric-loader | 不打包 fabric-loader / fabric-api jar；主 jar 内 `net/fabricmc/loader/api/**`、`net/fabricmc/fabric/api/client/lifecycle/v1/**` 为 WE 独立编写的兼容门面，委托内部容器/上下文/事件总线；不含上游源码字节 | `LICENSES/LICENSE-APACHE-2.0.txt`（备查；产物未包含 Apache 组件代码） |
+| 5 | NeoForge | LGPL-2.1-only | LGPL-2.1-only | 否（自研兼容门面，非上游分发） | https://github.com/neoforged/NeoForge | 不打包 NeoForge jar；主 jar 内 `net/neoforged/fml/**`、`net/neoforged/bus/api/**` 为 WE 独立编写的兼容门面，委托内部容器/上下文/FML 总线；不含上游源码字节 | `LICENSES/LICENSE-LGPL-2.1.txt`（备查；产物未包含 LGPL 组件代码） |
 
 ## 2. 各组件义务与法律边界
 
@@ -49,25 +49,28 @@
 - 随产物分发的 BSD-3 全文即 ASM 上游许可证原文（`LICENSES/LICENSE-BSD-3-Clause.txt`），版权行 `Copyright (c) 2000-2011 INRIA, France Telecom` 已原样保留，未改写条款、未使用占位符。
 - ASM 仅用于类读取、类生成与方法访问者层面的字节码转换，未修改其类内署名信息。
 
-### 2.4 Fabric Loader（Apache-2.0，仅参考，不分发）
+### 2.4 Fabric Loader / Fabric API（Apache-2.0，自研兼容门面，非上游分发）
 
-- 兼容层的 Fabric 元数据解析与入口映射为**独立编写**，不复制、不派生 Fabric Loader 源码；主 jar 与源码包中不出现 `net/fabricmc/**`、`net/fabricmc/fabric-loader/**` 等上游类或包名。
+- 兼容层包含两类自研内容：Fabric 元数据解析（`io.weloader.compat.fabric.*`）与独立编写的 Fabric Loader / Fabric API 兼容门面。门面类沿用上游 API 全限定名以方便模组引用，位于 `net/fabricmc/loader/api/**`、`net/fabricmc/fabric/api/client/lifecycle/v1/**`，实现类位于 `io/weloader/core/compat/fabric/**`，内部委托 WE 自有容器、元数据、上下文与事件总线。
+- **独立编写、不派生**：门面接口签名按上游 API 对齐，但方法体全部由 WE 自行实现；未复制、未反编译、未派生 fabric-loader / fabric-api 任何源码；产物不打包上游 fabric-loader、fabric-api 或其他 Fabric 构件 jar。
 - Apache-2.0 的专利授权与署名义务**仅在实际包含 Apache 组件代码时适用**；当前产物不含其代码，该义务不触发。保留 `LICENSES/LICENSE-APACHE-2.0.txt` 仅作合规备查。
+- 未覆盖的 Fabric API 模块（方块/物品/渲染/网络/注册表事件等）在当前运行时留空或未提供，不属于上游分发；后续清单见维基兼容 API 面说明。
 
-### 2.5 NeoForge（LGPL-2.1-only，仅参考，不分发）
+### 2.5 NeoForge（LGPL-2.1-only，自研兼容门面，非上游分发）
 
-- 兼容层的 NeoForge 元数据解析与依赖块映射为**独立编写**，不包含、不复制、不修改 NeoForge 源码；主 jar 与源码包中不出现 `net/neoforged/**`、`net/minecraftforge/**` 等上游类或包名。
+- 兼容层包含两类自研内容：NeoForge 元数据解析（`io.weloader.compat.neoforge.*`）与独立编写的 FML 兼容门面。门面类沿用上游 API 全限定名，位于 `net/neoforged/fml/**`、`net/neoforged/bus/api/**`，实现类位于 `io/weloader/core/compat/neoforge/**`，内部委托 WE 自有容器、元数据、上下文与每模组私有总线。
+- **独立编写、不派生**：门面接口签名按上游 FML API 对齐，方法体全部由 WE 自行实现；未复制、未反编译、未派生 NeoForge 任何源码；产物不打包 NeoForge、Forge 或其他上游构件 jar。
 - **LGPL 传染性边界**：因未包含任何 NeoForge 代码，LGPL copyleft 义务不延伸到本项目，本项目其余代码仍按各自 MIT / Weave Custom / BSD-3-Clause 条款发布。将来若引入任何 NeoForge 派生代码，必须将该部分单独隔离，并按 LGPL-2.1-only 履行对应源码提供、再许可与声明义务。
 - 保留 `LICENSES/LICENSE-LGPL-2.1.txt` 仅作合规备查。
 
 ## 3. 多许可证结构说明
 
 - **随产物分发**：WE 自有代码（MIT）+ vendored weave（Weave Custom License / `LicenseRef-Weave-Custom`）+ ASM（BSD-3-Clause）。
-- **仅参考、不分发**：Fabric Loader（Apache-2.0）、NeoForge（LGPL-2.1-only）；其许可证文本留存于 `LICENSES/` 备查，产物中无其代码。
+- **仅参考、不分发上游构件**：Fabric Loader / Fabric API（Apache-2.0）、NeoForge（LGPL-2.1-only）；产物不包含其 jar 与源码，主 jar 内出现的 `net/fabricmc/**`、`net/neoforged/**` 类均为 WE 独立编写的兼容门面。其许可证文本留存于 `LICENSES/` 备查。
 - **Minecraft EULA 边界**：本加载器不附带、不重分发 Minecraft 客户端、服务端或其资源；使用者运行模组时使用的 Minecraft 副本须自行获取，并遵守 Mojang EULA 与相关商业条款。
 
 ## 4. 完整性校验
 
-- 主 jar 上游包名扫描：不存在 `net/fabricmc`、`net/neoforged`、`net/minecraftforge` 条目；
-- 源码包仅含本仓库自有源码、`vendor/weave` 自有 vendored 源码与 ASM vendored jar，不含 Fabric/NeoForge 上游仓库源码；
+- 主 jar 扫描：`net/minecraftforge/**` 一律不允许；`net/fabricmc/**`、`net/neoforged/**` 仅允许 WE 自研门面白名单前缀（`net/fabricmc/loader/api/`、`net/fabricmc/fabric/api/`、`net/neoforged/fml/`、`net/neoforged/bus/api/`），白名单外的上游包名/构件即判失败；
+- 源码包仅含本仓库自有源码（含自研兼容门面 `.java`）、`vendor/weave` 自有 vendored 源码与 ASM vendored jar；不含 Fabric/NeoForge/Forge 上游仓库源码，也不含上游第三方 `.jar` / `.class` 二进制；
 - 仓库内不存放任何 token、凭据或机密信息。

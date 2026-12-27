@@ -230,10 +230,14 @@ public final class TestSuite {
         List<String> entries = Log.getEntries();
         check(entries.stream().anyMatch(l -> l.contains("原生示例模组入口被调用")),
                 "WE 原生示例模组初始化回调被实际调用");
-        check(entries.stream().anyMatch(l -> l.contains("Fabric 示例模组 main 入口被调用")),
+        check(entries.stream().anyMatch(l -> l.contains("fabric-format-example#onInitialize")),
                 "Fabric 示例 main 入口被兼容层调用");
-        check(entries.stream().anyMatch(l -> l.contains("NeoForge 示例模组主类初始化方法被调用")),
+        check(entries.stream().anyMatch(l -> l.contains("neoforge-format-example#onInit")),
                 "NeoForge 示例主类初始化方法被兼容层调用");
+        check(entries.stream().anyMatch(l -> l.contains("FMLCommonSetupEvent 派发: neoforge-format-example")),
+                "NeoForge 示例 FML 总线事件被派发");
+        check(entries.stream().anyMatch(l -> l.contains("CLIENT_STARTED 生命周期事件派发")),
+                "Fabric 客户端启动完成事件被派发");
         loader.shutdown();
     }
 
