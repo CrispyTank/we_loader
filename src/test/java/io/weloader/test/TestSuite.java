@@ -739,6 +739,23 @@ public final class TestSuite {
         check("euw".equals(base.cls(ObfKeys.TITLE_SCREEN)), "基线标题屏混淆名 euw");
         check("eud".equals(base.cls(ObfKeys.LOADING_OVERLAY)), "基线加载屏混淆名 eud");
         check("euo".equals(base.cls(ObfKeys.PROGRESS_SCREEN)), "基线进度屏混淆名 euo");
+        check("fwb".equals(base.cls(ObfKeys.LANGUAGE_MANAGER)), "基线语言管理器类混淆名 fwb");
+        check("am".equals(base.fld(ObfKeys.FIELD_MC_LANGUAGE)), "基线 Minecraft 语言字段混淆名 am");
+
+        // A 簇：1.20.2 / 1.20.3 / 1.20.4 离线映射描述已收录，混淆名与基线不同（逐版重混淆）。
+        VersionProfile a2 = VersionProfiles.forVersion("1.20.2");
+        check(a2.supported(), "1.20.2 描述已收录");
+        check("eyp".equals(a2.cls(ObfKeys.TITLE_SCREEN)), "1.20.2 标题屏混淆名 eyp");
+        check("exw".equals(a2.cls(ObfKeys.LOADING_OVERLAY)), "1.20.2 加载屏混淆名 exw");
+        VersionProfile a3 = VersionProfiles.forVersion("1.20.3");
+        check(a3.supported(), "1.20.3 描述已收录");
+        check("fdg".equals(a3.cls(ObfKeys.TITLE_SCREEN)), "1.20.3 标题屏混淆名 fdg");
+        VersionProfile a4 = VersionProfiles.forVersion("1.20.4");
+        check(a4.supported(), "1.20.4 描述已收录");
+        check("fdg".equals(a4.cls(ObfKeys.TITLE_SCREEN)), "1.20.4 标题屏混淆名 fdg");
+        check(a3.cls(ObfKeys.TITLE_SCREEN).equals(a4.cls(ObfKeys.TITLE_SCREEN)),
+                "1.20.3 与 1.20.4 标题屏混淆名一致（共用描述）");
+
         VersionProfile future = VersionProfiles.forVersion("1.21.4");
         check(!future.supported(), "1.21.4 暂未收录，标记 unsupported");
         check(future.cls(ObfKeys.SCREEN) == null, "未收录版本类名返回 null");

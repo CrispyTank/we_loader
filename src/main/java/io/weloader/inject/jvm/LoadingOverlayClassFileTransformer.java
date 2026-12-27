@@ -25,11 +25,23 @@ import java.util.List;
  */
 public final class LoadingOverlayClassFileTransformer implements ClassFileTransformer {
 
-    private static final String TARGET_METHOD = "a";
-    private static final String TARGET_DESC = "(Leox;IIF)V";
     private static final String HOOK_CLASS = "io/weloader/inject/ui/LoadingIconHook";
     private static final String HOOK_METHOD = "onRender";
     private static final String HOOK_DESC = "(Ljava/lang/Object;Ljava/lang/Object;IIF)V";
+
+    /** @return 活动版本加载屏 render 方法混淆名；描述缺失返回 {@code null}。 */
+    private static String targetMethod() {
+        return VersionProfiles.active().mtd(ObfKeys.METHOD_OVERLAY_RENDER);
+    }
+
+    /** @return 活动版本 render 描述符，GuiGraphics 形参按版本混淆名拼接。 */
+    private static String targetDesc() {
+        String gg = VersionProfiles.active().cls(ObfKeys.GUI_GRAPHICS);
+        if (gg == null) {
+            return null;
+        }
+        return "(L" + gg + ";IIF)V";
+    }
 
     private final List<TransformObservation> observations = Collections.synchronizedList(new ArrayList<>());
     private volatile int transformCallCount = 0;
@@ -57,6 +69,13 @@ public final class LoadingOverlayClassFileTransformer implements ClassFileTransf
 
     private byte[] transformOne(String className, byte[] classfileBuffer) {
         int beforeLength = classfileBuffer.length;
+        String target = targetMethod();
+        String targetDesc = targetDesc();
+        if (target == null || targetDesc == null) {
+            record(className, beforeLength, beforeLength, false);
+            Log.warn("加载屏 render 方法/描述缺失，直通原字节: " + className);
+            return classfileBuffer;
+        }
         try {
             ClassReader reader = new ClassReader(classfileBuffer);
             // 尾部织入位于原方法多条分支的 return 前，必须由 ASM 重算栈帧（COMPUTE_FRAMES），
@@ -69,12 +88,14 @@ public final class LoadingOverlayClassFileTransformer implements ClassFileTransf
                 }
             };
             final boolean[] methodFound = {false};
+            String targetMethod = target;
+            String targetDesc2 = targetDesc;
             reader.accept(new ClassVisitor(Opcodes.ASM9, writer) {
                 @Override
                 public MethodVisitor visitMethod(int access, String name, String descriptor,
                                                  String signature, String[] exceptions) {
                     MethodVisitor delegate = super.visitMethod(access, name, descriptor, signature, exceptions);
-                    if (TARGET_METHOD.equals(name) && TARGET_DESC.equals(descriptor)) {
+                    if (targetMethod.equals(name) && targetDesc2.equals(descriptor)) {
                         methodFound[0] = true;
                         return new TailHookVisitor(delegate);
                     }
@@ -84,7 +105,7 @@ public final class LoadingOverlayClassFileTransformer implements ClassFileTransf
 
             if (!methodFound[0]) {
                 record(className, beforeLength, beforeLength, false);
-                Log.warn("启动加载屏目标方法未找到: " + className + "#" + TARGET_METHOD + TARGET_DESC);
+                Log.warn("启动加载屏目标方法未找到: " + className + "#" + targetMethod + targetDesc2);
                 return classfileBuffer;
             }
 

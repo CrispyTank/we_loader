@@ -40,8 +40,10 @@ public final class AgentEntry {
 
     private static void boot(String agentArgs) {
         String modsDir = (agentArgs == null || agentArgs.isBlank()) ? "mods" : agentArgs;
+        // 游戏版本优先取系统属性 -Dweloader.gameVersion=<ver>；缺省回落 1.20.1 基线。
+        String gameVersion = System.getProperty("weloader.gameVersion", "1.20.1");
         Log.setStage("BOOT");
-        Log.info("Java Agent 形态挂载，模组目录: " + modsDir);
-        LoaderLauncher.launch(Paths.get(modsDir), "1.20.1");
+        Log.info("Java Agent 形态挂载，模组目录: " + modsDir + "，游戏版本: " + gameVersion);
+        LoaderLauncher.launch(Paths.get(modsDir), gameVersion);
     }
 }

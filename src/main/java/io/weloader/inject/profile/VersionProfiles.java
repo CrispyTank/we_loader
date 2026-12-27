@@ -1,7 +1,10 @@
 package io.weloader.inject.profile;
 
+import io.weloader.util.Json;
 import io.weloader.util.Log;
 
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 /**
@@ -10,7 +13,8 @@ import java.util.Map;
  * <p>运行时按 {@code gameVersion} 解析对应的 {@link VersionProfile}；识别不到映射的版本返回
  * {@link VersionProfile#unsupported(String)}，调用方走 no-op 降级，禁止抛异常、禁止凭记忆猜混淆名。</p>
  *
- * <p>当前仅收录经 1.20.1 实测复核的基线描述；其余版本待逐版下载官方 mappings 核对后补充对应 profile。</p>
+ * <p>已收录：1.20.1 基线（实测复核）；1.20.2 / 1.20.3 / 1.20.4（离线官方 mappings 解析，
+ * 待无头运行时取证）。其余版本待逐版下载官方 mappings 核对后补充对应 profile。</p>
  */
 public final class VersionProfiles {
 
@@ -33,9 +37,60 @@ public final class VersionProfiles {
         if ("1.20.1".equals(v)) {
             return baseline1201();
         }
-        // 兼容簇占位：后续 1.20.2–1.20.6 / 1.21.x 核对 mappings 后在此挂接，
-        // 未核对前一律返回 unsupported，不沿用 1.20.1 描述硬套。
+        VersionProfile res = resourceProfile(v);
+        if (res != null) {
+            return res;
+        }
+        // 未收录/无官方映射的版本一律 unsupported，不沿用 1.20.1 描述硬套。
         return VersionProfile.unsupported(v);
+    }
+
+    /**
+     * 从类路径资源 {@code weloader/profiles/<version>.json} 读取离线解析好的混淆描述。
+     *
+     * @return 解析成功的 profile；资源缺失或解析失败返回 {@code null}（调用方回落 unsupported）
+     */
+    @SuppressWarnings("unchecked")
+    private static VersionProfile resourceProfile(String version) {
+        String path = "/weloader/profiles/" + version + ".json";
+        try (InputStream in = VersionProfiles.class.getResourceAsStream(path)) {
+            if (in == null) {
+                return null;
+            }
+            String text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            Object root = Json.parse(text);
+            if (!(root instanceof Map)) {
+                Log.warn("版本描述资源格式异常: " + path);
+                return null;
+            }
+            Map<String, Object> obj = (Map<String, Object>) root;
+            VersionProfile.Builder b = VersionProfile.builder(version);
+            fill(b, b::cls, obj.get("classes"));
+            fill(b, b::fld, obj.get("fields"));
+            fill(b, b::mtd, obj.get("methods"));
+            return b.build();
+        } catch (Exception e) {
+            Log.warn("版本描述资源读取失败（" + version + "）: " + e.getMessage());
+            return null;
+        }
+    }
+
+    @FunctionalInterface
+    private interface BuilderPut {
+        void put(String key, String obf);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void fill(VersionProfile.Builder b, BuilderPut put, Object table) {
+        if (!(table instanceof Map)) {
+            return;
+        }
+        Map<String, Object> map = (Map<String, Object>) table;
+        for (Map.Entry<String, Object> e : map.entrySet()) {
+            if (e.getValue() != null) {
+                put.put(e.getKey(), String.valueOf(e.getValue()));
+            }
+        }
     }
 
     /**
@@ -77,7 +132,7 @@ public final class VersionProfiles {
         b.cls(ObfKeys.ABSTRACT_WIDGET, "epf");
         b.cls(ObfKeys.COMPONENT, "sw");
         b.cls(ObfKeys.MINECRAFT, "enn");
-        b.cls(ObfKeys.LANGUAGE_MANAGER, "am");
+        b.cls(ObfKeys.LANGUAGE_MANAGER, "fwb");
         b.cls(ObfKeys.EDITBOX, "epr");
         b.cls(ObfKeys.TEXTURE_MANAGER, "fuw");
         b.cls(ObfKeys.DYNAMIC_TEXTURE, "fui");
@@ -117,6 +172,8 @@ public final class VersionProfiles {
         b.mtd(ObfKeys.METHOD_GUI_WIDTH, "a");
         b.mtd(ObfKeys.METHOD_GUI_HEIGHT, "b");
         b.mtd(ObfKeys.METHOD_EDITBOX_RESPONDER, "b");
+        b.mtd(ObfKeys.METHOD_SCREEN_INIT, "b");
+        b.mtd(ObfKeys.METHOD_OVERLAY_RENDER, "a");
 
         return b.build();
     }
@@ -126,8 +183,9 @@ public final class VersionProfiles {
         active = null;
     }
 
-    /** 仅供测试：批量查看已收录版本（占位）。 */
+    /** 仅供测试：批量查看已收录版本与取证状态。 */
     static Map<String, String> supportedVersions() {
-        return Map.of("1.20.1", "verified");
+        return Map.of("1.20.1", "verified",
+                "1.20.2", "mapping-only", "1.20.3", "mapping-only", "1.20.4", "mapping-only");
     }
 }

@@ -36,7 +36,7 @@ public final class ObfKeys {
     public static final String COMPONENT = "component";
     /** Minecraft 实例（1.20.1: enn）。 */
     public static final String MINECRAFT = "minecraft";
-    /** LanguageManager（1.20.1: am）。 */
+    /** LanguageManager（1.20.1: fwb）。 */
     public static final String LANGUAGE_MANAGER = "languageManager";
     /** EditBox（1.20.1: epr）。 */
     public static final String EDITBOX = "editBox";
@@ -113,4 +113,9 @@ public final class ObfKeys {
     public static final String METHOD_GUI_HEIGHT = "methodGuiHeight";
     /** EditBox 应答注册（1.20.1: b）。 */
     public static final String METHOD_EDITBOX_RESPONDER = "methodEditBoxResponder";
+
+    /** 标题屏 init() 方法（1.20.1: b），transformer 织入点。 */
+    public static final String METHOD_SCREEN_INIT = "methodScreenInit";
+    /** 启动加载屏 render(GuiGraphics,int,int,float) 方法（1.20.1: a），transformer 尾部织入点。 */
+    public static final String METHOD_OVERLAY_RENDER = "methodOverlayRender";
 }

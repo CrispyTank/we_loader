@@ -23,11 +23,15 @@ import java.util.List;
  */
 public final class TitleScreenClassFileTransformer implements ClassFileTransformer {
 
-    private static final String TARGET_METHOD = "b";
     private static final String TARGET_DESC = "()V";
     private static final String HOOK_CLASS = "io/weloader/inject/ui/ModMenuHook";
     private static final String HOOK_METHOD = "onTitleScreenInit";
     private static final String HOOK_DESC = "(Ljava/lang/Object;)V";
+
+    /** @return 活动版本标题屏 init 方法混淆名；描述缺失返回 {@code null}。 */
+    private static String targetMethod() {
+        return VersionProfiles.active().mtd(ObfKeys.METHOD_SCREEN_INIT);
+    }
 
     private final List<TransformObservation> observations = Collections.synchronizedList(new ArrayList<>());
     private volatile int transformCallCount = 0;
@@ -55,16 +59,23 @@ public final class TitleScreenClassFileTransformer implements ClassFileTransform
 
     private byte[] transformOne(String className, byte[] classfileBuffer) {
         int beforeLength = classfileBuffer.length;
+        String target = targetMethod();
+        if (target == null) {
+            record(className, beforeLength, beforeLength, false);
+            Log.warn("标题屏 init 方法描述缺失，直通原字节: " + className);
+            return classfileBuffer;
+        }
         try {
             ClassReader reader = new ClassReader(classfileBuffer);
             ClassWriter writer = new ClassWriter(reader, ClassWriter.COMPUTE_MAXS);
             final boolean[] methodFound = {false};
+            String targetMethod = target;
             reader.accept(new ClassVisitor(Opcodes.ASM9, writer) {
                 @Override
                 public MethodVisitor visitMethod(int access, String name, String descriptor,
                                                  String signature, String[] exceptions) {
                     MethodVisitor delegate = super.visitMethod(access, name, descriptor, signature, exceptions);
-                    if (TARGET_METHOD.equals(name) && TARGET_DESC.equals(descriptor)) {
+                    if (targetMethod.equals(name) && TARGET_DESC.equals(descriptor)) {
                         methodFound[0] = true;
                         return new HeadHookVisitor(delegate);
                     }
@@ -74,7 +85,7 @@ public final class TitleScreenClassFileTransformer implements ClassFileTransform
 
             if (!methodFound[0]) {
                 record(className, beforeLength, beforeLength, false);
-                Log.warn("目标方法未找到: " + className + "#" + TARGET_METHOD + TARGET_DESC);
+                Log.warn("目标方法未找到: " + className + "#" + targetMethod + TARGET_DESC);
                 return classfileBuffer;
             }
 
