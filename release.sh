@@ -75,7 +75,7 @@ for a in json.load(sys.stdin):
   curl -s "${AUTH[@]}" -X POST \
     -H "Content-Type: application/octet-stream" \
     --data-binary "@$file" \
-    "$API/repos/$REPO/releases/$RELEASE_ID/assets?name=$name" \
+    "https://uploads.github.com/repos/$REPO/releases/$RELEASE_ID/assets?name=$name" \
     | python3 -c "import sys,json; d=json.load(sys.stdin); print('   asset:', d.get('name'), d.get('size'), 'bytes')"
 }
 
