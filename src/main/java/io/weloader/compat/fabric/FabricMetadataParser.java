@@ -19,7 +19,8 @@ import java.util.Map;
  * <p>入口点映射：{@code entrypoints.main} → MAIN 侧，{@code client} → CLIENT，
  * {@code server} → SERVER；入口类型与类名的对应关系保留在元数据的按侧别映射中。
  * {@code depends} 为必需依赖（对象映射或字符串列表），{@code recommends} 为推荐依赖，
- * 仅记录不阻断。缺失的可选字段给安全默认值，不抛错。</p>
+ * 仅记录不阻断；{@code suggests/conflicts/breaks} 按对应类型登记。
+ * 缺失的可选字段给安全默认值，不抛错。</p>
  */
 public final class FabricMetadataParser {
 
@@ -64,6 +65,26 @@ public final class FabricMetadataParser {
                 .description(description)
                 .contributors(contributors);
 
+        bindEntrypoints(m, b);
+
+        bindDepends(m.get("depends"), b::depend);
+        bindDepends(m.get("recommends"), b::optionalDepend);
+        bindDepends(m.get("suggests"), b::suggest);
+        bindDepends(m.get("conflicts"), b::conflict);
+        bindDepends(m.get("breaks"), b::breakDependency);
+
+        bindProvides(m.get("provides"), b);
+        bindEnvironment(m.get("environment"), b);
+        bindContact(m.get("contact"), b);
+        bindLicense(m.get("license"), b);
+        bindIcon(m.get("icon"), b);
+        bindLanguageAdapters(m.get("languageAdapters"), b);
+
+        return b.build();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void bindEntrypoints(Map<String, Object> m, ModMetadata.Builder b) {
         Object entrypoints = m.get("entrypoints");
         if (entrypoints instanceof Map) {
             Map<String, Object> ep = (Map<String, Object>) entrypoints;
@@ -71,29 +92,6 @@ public final class FabricMetadataParser {
             bindEntrypoints(b, ep, "client", ModSide.CLIENT);
             bindEntrypoints(b, ep, "server", ModSide.SERVER);
         }
-
-        Object depends = m.get("depends");
-        if (depends instanceof Map) {
-            for (Map.Entry<String, Object> e : ((Map<String, Object>) depends).entrySet()) {
-                b.depend(e.getKey(), asStringOrDefault(e.getValue(), "*"));
-            }
-        } else if (depends instanceof List) {
-            for (Object dep : (List<Object>) depends) {
-                b.depend(asString(dep), "*");
-            }
-        }
-
-        Object recommends = m.get("recommends");
-        if (recommends instanceof Map) {
-            for (Map.Entry<String, Object> e : ((Map<String, Object>) recommends).entrySet()) {
-                b.optionalDepend(e.getKey(), asStringOrDefault(e.getValue(), "*"));
-            }
-        } else if (recommends instanceof List) {
-            for (Object dep : (List<Object>) recommends) {
-                b.optionalDepend(asString(dep), "*");
-            }
-        }
-        return b.build();
     }
 
     @SuppressWarnings("unchecked")
@@ -127,6 +125,73 @@ public final class FabricMetadataParser {
             return EntrypointRef.of(adapter, val);
         }
         return EntrypointRef.java(asString(item));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void bindDepends(Object depends, java.util.function.BiConsumer<String, String> consumer) {
+        if (depends instanceof Map) {
+            for (Map.Entry<String, Object> e : ((Map<String, Object>) depends).entrySet()) {
+                consumer.accept(e.getKey(), asStringOrDefault(e.getValue(), "*"));
+            }
+        } else if (depends instanceof List) {
+            for (Object dep : (List<Object>) depends) {
+                consumer.accept(asString(dep), "*");
+            }
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void bindProvides(Object provides, ModMetadata.Builder b) {
+        if (provides instanceof List) {
+            for (Object p : (List<Object>) provides) {
+                b.provide(asString(p));
+            }
+        }
+    }
+
+    private static void bindEnvironment(Object environment, ModMetadata.Builder b) {
+        b.environment(asString(environment));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void bindContact(Object contact, ModMetadata.Builder b) {
+        if (contact instanceof Map) {
+            for (Map.Entry<String, Object> e : ((Map<String, Object>) contact).entrySet()) {
+                b.contact(e.getKey(), asString(e.getValue()));
+            }
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void bindLicense(Object license, ModMetadata.Builder b) {
+        if (license instanceof List) {
+            for (Object l : (List<Object>) license) {
+                b.license(asString(l));
+            }
+        } else {
+            b.license(asString(license));
+        }
+    }
+
+    private static void bindIcon(Object icon, ModMetadata.Builder b) {
+        if (icon instanceof Map) {
+            // 上游 icon 可为 尺寸→路径 的对象；B1 壳内取首个值
+            Map<?, ?> map = (Map<?, ?>) icon;
+            if (!map.isEmpty()) {
+                b.iconPath(asString(map.values().iterator().next()));
+            }
+        } else {
+            b.iconPath(asString(icon));
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void bindLanguageAdapters(Object adapters, ModMetadata.Builder b) {
+        if (adapters instanceof Map) {
+            for (Map.Entry<String, Object> e : ((Map<String, Object>) adapters).entrySet()) {
+                b.languageAdapter(e.getKey(), asString(e.getValue()));
+            }
+        }
     }
 
     private static String parseJoined(Object authors) {

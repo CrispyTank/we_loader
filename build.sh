@@ -150,7 +150,7 @@ LIB_SIZE=$(stat -c%s "$LIB_ABS")
 
 echo "[5b/8] 复核主 jar 不含上游 Fabric / NeoForge / Forge 第三方分发（自研 shim 白名单除外）"
 UPSTREAM_HITS=$("$JH/jar" tf "$DIST/$MAIN_JAR" | grep -E '^(net/fabricmc|net/neoforged|net/minecraftforge)/' || true)
-SHIM_PREFIX='^(net/fabricmc/loader/api/|net/fabricmc/fabric/api/|net/neoforged/fml/|net/neoforged/bus/api/)'
+SHIM_PREFIX='^(net/fabricmc/api/|net/fabricmc/loader/api/|net/fabricmc/loader/util/version/|net/fabricmc/fabric/api/|net/neoforged/fml/|net/neoforged/bus/api/|net/neoforged/neoforge/)'
 CONCRETE=$(echo "$UPSTREAM_HITS" | grep -E '\.(class|jar)$' || true)
 FORBIDDEN=$(echo "$CONCRETE" | grep -vE "$SHIM_PREFIX" || true)
 if [ -n "$FORBIDDEN" ]; then

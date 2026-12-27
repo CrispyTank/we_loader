@@ -1,9 +1,9 @@
 package io.example.fab
 
+import net.fabricmc.api.ModInitializer
+import net.fabricmc.api.ClientModInitializer
 import net.fabricmc.fabric.api.client.lifecycle.v1.ClientLifecycleEvents
 import net.fabricmc.loader.api.FabricLoader
-import net.fabricmc.loader.api.entrypoint.ModInitializer as FabricModInitializer
-import net.fabricmc.loader.api.entrypoint.ClientInitializer
 import net.fabricmc.loader.api.ModContainer
 import net.fabricmc.loader.api.ModMetadata
 
@@ -14,7 +14,7 @@ import net.fabricmc.loader.api.ModMetadata
  * Kotlin 感知解析器取单例实例；内部调用自研 Fabric Loader / Fabric API 兼容门面，
  * 实现主侧 + 客户端侧入口回调，并在 READY 阶段收到客户端启动完成事件。
  */
-object FabricMod : FabricModInitializer, ClientInitializer {
+object FabricMod : ModInitializer, ClientModInitializer {
 
     override fun onInitialize() {
         val loader = FabricLoader.getInstance()
@@ -30,7 +30,7 @@ object FabricMod : FabricModInitializer, ClientInitializer {
             ClientLifecycleEvents.ClientStarted { onClientStarted() })
     }
 
-    /** 客户端侧入口回调（ClientInitializer 门面，MAIN/CLIENT 侧派发）。 */
+    /** 客户端侧入口回调（ClientModInitializer 门面，MAIN/CLIENT 侧派发）。 */
     override fun onInitializeClient() {
         println("[fabric-kotlin] onInitializeClient 客户端入口回调被触发")
     }

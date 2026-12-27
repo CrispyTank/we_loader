@@ -15,12 +15,12 @@ import java.util.Map;
  * NeoForge 格式元数据解析器：读取 {@code META-INF/neoforge.mods.toml}
  * （兼容旧名 {@code META-INF/mods.toml}）并翻译为 {@link ModMetadata}。
  *
- * <p>支持顶层 {@code modLoader} / {@code loaderVersion}；{@code [[mods]]} 数组表取第一条模组记录，
- * 解析 {@code modId}、{@code version}、{@code displayName}、{@code authors}、{@code description}；
- * {@code [[dependencies]]} 块按 {@code type} / {@code mandatory} 区分必需与可选依赖，
- * 并读取 {@code versionRange} 与 {@code ordering}（排序提示，缺省 NONE）：
- * 必需依赖进入依赖图，可选依赖仅记录。主类由 toml {@code entrypoint} 给出，
- * 类上的 {@code @Mod} 注解由加载器在类加载后补充识别。</p>
+ * <p>支持顶层 {@code modLoader} / {@code loaderVersion}；{@code [[mods]]} 数组表遍历全部条目，
+ * 标量字段首条非空值优先；解析 {@code modId/version/displayName/authors/description/
+ * icon/logoFile/license/credits/environment(side)/updateJSONURL}；
+ * {@code [[dependencies]]} 块按 {@code type/mandatory} 区分必需与可选依赖；
+ * {@code [[mixins]]/[[accessTransformers]]}、顶层 {@code enumExtensions/featureFlags/
+ * issueTrackerURL} 登记到元数据扩展位。真实 FML 调度绑定为 B2。</p>
  */
 public final class NeoForgeMetadataParser {
 
@@ -53,16 +53,18 @@ public final class NeoForgeMetadataParser {
             throw new ModParseException("NeoForge 元数据 TOML 解析失败: " + e.getMessage(), e);
         }
 
-        Map<String, Object> modsTable = firstModsTable(root);
-        String modId = asString(modsTable.get("modId"));
+        List<Map<String, Object>> modsTables = modsTables(root);
+        Map<String, Object> primary = modsTables.isEmpty() ? root : modsTables.get(0);
+
+        String modId = asString(primary.get("modId"));
         if (modId == null || modId.isBlank()) {
             throw new ModParseException("NeoForge 模组缺少必填字段: modId");
         }
-        String version = asStringOrDefault(modsTable.get("version"), "1.0.0");
-        String displayName = asStringOrDefault(modsTable.get("displayName"), modId);
-        String authors = asStringOrDefault(modsTable.get("authors"), "");
-        String description = asStringOrDefault(modsTable.get("description"), "");
-        String entrypoint = asString(modsTable.get("entrypoint"));
+        String version = asStringOrDefault(primary.get("version"), "1.0.0");
+        String displayName = asStringOrDefault(primary.get("displayName"), modId);
+        String authors = asStringOrDefault(primary.get("authors"), "");
+        String description = asStringOrDefault(primary.get("description"), "");
+        String entrypoint = asString(primary.get("entrypoint"));
         String modLoader = asStringOrDefault(root.get("modLoader"), "");
         String loaderVersion = asStringOrDefault(root.get("loaderVersion"), "");
 
@@ -75,13 +77,74 @@ public final class NeoForgeMetadataParser {
                 .description(description)
                 .modLoader(modLoader)
                 .loaderVersion(loaderVersion)
-                .side(ModSide.MAIN);
+                .side(resolveSide(firstNonEmpty(primary, "environment", "side")));
+
+        // 额外 mods 条目标记为 provides（别名 id），不替换主 id
+        for (int i = 1; i < modsTables.size(); i++) {
+            String extraId = asString(modsTables.get(i).get("modId"));
+            if (extraId != null && !extraId.isBlank()) {
+                b.provide(extraId);
+            }
+        }
+
+        bindModsScalar(primary, b);
+        bindTopLevel(root, b);
+        bindMixinsAndAt(root, b);
+        parseDependencies(b, root, modId);
+
         if (entrypoint != null && !entrypoint.isBlank()) {
             b.entrypoint(entrypoint);
         }
-
-        parseDependencies(b, root, modId);
         return b.build();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void bindModsScalar(Map<String, Object> mods, ModMetadata.Builder b) {
+        b.iconPath(firstNonEmpty(mods, "icon", "logoFile"));
+        b.license(asString(mods.get("license")));
+        b.credits(asStringOrDefault(mods.get("credits"), ""));
+        b.updateJsonUrl(asStringOrDefault(firstNonEmpty(mods, "updateJSONURL", "updateJsonUrl"), ""));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void bindTopLevel(Map<String, Object> root, ModMetadata.Builder b) {
+        b.issueTrackerUrl(asStringOrDefault(root.get("issueTrackerURL"), ""));
+        for (String flag : asStringList(root.get("featureFlags"))) {
+            b.featureFlag(flag);
+        }
+        for (String ext : asStringList(root.get("enumExtensions"))) {
+            b.enumExtension(ext);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void bindMixinsAndAt(Map<String, Object> root, ModMetadata.Builder b) {
+        Object mixins = root.get("mixins");
+        if (mixins instanceof List) {
+            for (Object entry : (List<Object>) mixins) {
+                if (entry instanceof Map) {
+                    String config = asString(((Map<String, Object>) entry).get("config"));
+                    if (config != null) {
+                        b.mixin(config);
+                    }
+                } else {
+                    b.mixin(asString(entry));
+                }
+            }
+        }
+        Object ats = root.get("accessTransformers");
+        if (ats instanceof List) {
+            for (Object entry : (List<Object>) ats) {
+                if (entry instanceof Map) {
+                    String file = asString(((Map<String, Object>) entry).get("file"));
+                    if (file != null) {
+                        b.accessTransformer(file);
+                    }
+                } else {
+                    b.accessTransformer(asString(entry));
+                }
+            }
+        }
     }
 
     @SuppressWarnings("unchecked")
@@ -111,19 +174,66 @@ public final class NeoForgeMetadataParser {
                 b.optionalDepend(depId, range);
                 b.optionalDependOrdering(depId, ordering);
             }
+            // side 字段：B1 仅记录到自定义值，不参与侧别阻断（待复核）
+            String side = asString(dep.get("side"));
+            if (side != null && !side.isBlank()) {
+                b.customValue("dep." + depId + ".side", side);
+            }
         }
     }
 
     @SuppressWarnings("unchecked")
-    private static Map<String, Object> firstModsTable(Map<String, Object> root) {
+    private static List<Map<String, Object>> modsTables(Map<String, Object> root) {
         Object mods = root.get("mods");
-        if (mods instanceof List && !((List<Object>) mods).isEmpty()) {
-            Object first = ((List<Object>) mods).get(0);
-            if (first instanceof Map) {
-                return (Map<String, Object>) first;
+        if (mods instanceof List) {
+            List<Map<String, Object>> out = new java.util.ArrayList<>();
+            for (Object o : (List<Object>) mods) {
+                if (o instanceof Map) {
+                    out.add((Map<String, Object>) o);
+                }
+            }
+            return out;
+        }
+        return java.util.Collections.emptyList();
+    }
+
+    private static ModSide resolveSide(String environment) {
+        if ("client".equalsIgnoreCase(environment)) {
+            return ModSide.CLIENT;
+        }
+        if ("server".equalsIgnoreCase(environment)) {
+            return ModSide.SERVER;
+        }
+        return ModSide.MAIN;
+    }
+
+    private static String firstNonEmpty(Map<String, Object> map, String... keys) {
+        for (String key : keys) {
+            String value = asString(map.get(key));
+            if (value != null && !value.isBlank()) {
+                return value;
             }
         }
-        return root;
+        return null;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<String> asStringList(Object value) {
+        List<String> out = new java.util.ArrayList<>();
+        if (value instanceof List) {
+            for (Object o : (List<Object>) value) {
+                String s = asString(o);
+                if (s != null && !s.isBlank()) {
+                    out.add(s);
+                }
+            }
+        } else {
+            String s = asString(value);
+            if (s != null && !s.isBlank()) {
+                out.add(s);
+            }
+        }
+        return out;
     }
 
     private static String asString(Object value) {

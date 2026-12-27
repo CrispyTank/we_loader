@@ -4,23 +4,29 @@ import io.weloader.exception.ModEntrypointException;
 import io.weloader.mod.EntrypointRef;
 import io.weloader.util.Log;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * 适配器分流入口解析器：按 {@link EntrypointRef#getAdapter()} 选择解析路径。
  *
- * <p>Java 适配器沿用无参构造 / 静态单例解析；Kotlin 适配器额外覆盖：</p>
+ * <p>Java 适配器沿用无参构造 / 静态单例解析；Kotlin 适配器对齐 FLK {@code KotlinAdapter}
+ * 规则覆盖：</p>
  * <ul>
- *   <li>普通类无参构造；</li>
- *   <li>Kotlin `object` 单例：静态字段 {@code INSTANCE}；</li>
- *   <li>companion 对象：外层类静态字段 {@code Companion} 持有的实例；</li>
- *   <li>静态字段 / 静态方法引用：{@code 目标类::成员}，顶层函数引用对应 {@code 文件Kt::函数}。</li>
+ *   <li>句柄格式校验：{@code ::} 至多出现一次，否则记为非法句柄；</li>
+ *   <li>普通类无参构造；Kotlin `object` 单例 {@code INSTANCE}；companion {@code Companion} 字段；</li>
+ *   <li>静态方法 / 静态字段引用（含顶层函数/属性编译产物 {@code FileKt::成员}）；</li>
+ *   <li>objectInstance 为 null 时回落默认 Java 适配器；</li>
+ *   <li>实例成员方法 / 实例属性解析；字段与方法同名歧义报错；</li>
+ *   <li>companion 对象成员引用；函数式接口句柄代理（MethodHandleProxies）。</li>
  * </ul>
  *
- * <p>方法引用若为无参静态方法：调用后取返回值作为入口实例；返回 void 时调用结果不构成
- * 入口实例，按当前边界记为未覆盖（见 wiki 兼容清单），不伪造可调用代理。</p>
+ * <p>反射失败全部包装为 {@link ModEntrypointException} 隔离抛出；不伪造可调用代理。</p>
  */
 public final class KotlinEntrypointResolver {
 
@@ -37,7 +43,7 @@ public final class KotlinEntrypointResolver {
     }
 
     /**
-     * 按适配器解析入口引用。
+     * 按适配器解析入口引用（无目标类型上下文，不生成函数式接口代理）。
      *
      * @param loader 模组类加载器
      * @param ref    入口引用
@@ -46,23 +52,49 @@ public final class KotlinEntrypointResolver {
      * @throws ModEntrypointException 解析失败
      */
     public static Resolved resolve(ClassLoader loader, EntrypointRef ref, String modId) {
+        return resolve(loader, ref, modId, null);
+    }
+
+    /**
+     * 按适配器解析入口引用，可带期望入口类型（用于函数式接口句柄代理）。
+     *
+     * @param loader    模组类加载器
+     * @param ref       入口引用
+     * @param modId     模组 id（异常信息用）
+     * @param targetType 期望入口类型；null 表示不做代理
+     * @return 解析结果
+     * @throws ModEntrypointException 解析失败
+     */
+    public static Resolved resolve(ClassLoader loader, EntrypointRef ref, String modId,
+                                   Class<?> targetType) {
         String value = ref.getValue();
         if (value == null || value.isBlank()) {
             throw new ModEntrypointException("模组 [" + modId + "] 入口值为空: " + ref);
         }
+        validateHandleFormat(value, modId);
         if (ref.isKotlin()) {
             Log.info("adapter=kotlin 解析入口: " + value);
         }
         if (ref.getMember() != null) {
             Class<?> target = loadClass(loader, ref.getTargetClass(), modId);
-            Object instance = resolveMember(target, ref.getMember(), value);
+            Object instance = resolveMember(target, ref.getMember(), value, targetType, modId);
             return new Resolved(target, instance);
         }
         Class<?> type = loadClass(loader, ref.getTargetClass(), modId);
         Object instance = ref.isKotlin()
-                ? resolveKotlinObject(type, value)
+                ? resolveKotlinObject(type, value, modId)
                 : EntrypointInstantiator.instantiate(type, value);
         return new Resolved(type, instance);
+    }
+
+    /**
+     * 校验句柄格式：{@code ::} 至多出现一次（段数 ≤2）。
+     */
+    private static void validateHandleFormat(String value, String modId) {
+        int first = value.indexOf("::");
+        if (first >= 0 && value.indexOf("::", first + 2) >= 0) {
+            throw new ModEntrypointException("模组 [" + modId + "] Invalid handle format: " + value);
+        }
     }
 
     private static Class<?> loadClass(ClassLoader loader, String name, String modId) {
@@ -79,18 +111,15 @@ public final class KotlinEntrypointResolver {
      * <p>object 单例的私有构造虽可反射调用，但不能据此创建第二个实例，因此 INSTANCE
      * 优先于构造。</p>
      */
-    private static Object resolveKotlinObject(Class<?> type, String value) {
-        // 1. object 单例 INSTANCE
+    private static Object resolveKotlinObject(Class<?> type, String value, String modId) {
         Object singleton = readStaticField(type, "INSTANCE", false);
         if (singleton != null) {
             return singleton;
         }
-        // 2. companion 对象：外层类静态 Companion 字段
         Object companion = readStaticField(type, "Companion", true);
         if (companion != null) {
             return companion;
         }
-        // 3. 无参构造（普通 Kotlin 类）
         try {
             java.lang.reflect.Constructor<?> ctor = type.getDeclaredConstructor();
             ctor.setAccessible(true);
@@ -98,7 +127,6 @@ public final class KotlinEntrypointResolver {
         } catch (ReflectiveOperationException ignored) {
             // 继续向下找单例
         }
-        // 4. 兜底：任意静态字段持有可赋值实例
         singleton = EntrypointInstantiator.readStaticInstance(type);
         if (singleton != null) {
             return singleton;
@@ -108,37 +136,191 @@ public final class KotlinEntrypointResolver {
     }
 
     /**
-     * 解析 {@code 目标类::成员}：优先静态方法，其次静态字段。
+     * 解析 {@code 目标类::成员}：静态方法 → 静态字段 → companion 成员 → 实例成员；
+     * 字段与方法同名时抛歧义异常。
      */
-    private static Object resolveMember(Class<?> target, String member, String value) {
-        Method method = findStaticMethod(target, member);
-        if (method != null) {
-            method.setAccessible(true);
-            try {
-                Object result = method.invoke(null);
-                if (result != null) {
-                    return result;
-                }
-                throw new ModEntrypointException("静态方法引用返回 void，不能作为入口实例: " + value);
-            } catch (ReflectiveOperationException e) {
-                throw new ModEntrypointException("静态方法引用调用失败: " + value, e);
+    private static Object resolveMember(Class<?> target, String member, String value,
+                                        Class<?> targetType, String modId) {
+        List<Method> methods = findMethods(target, member);
+        List<Field> fields = findFields(target, member);
+
+        // 同名既命中方法又命中字段 → 歧义
+        if (!methods.isEmpty() && !fields.isEmpty()) {
+            throw new ModEntrypointException("成员引用 refers to both field and method: " + value);
+        }
+
+        if (!methods.isEmpty()) {
+            Method method = pickSingle(methods, value, "方法");
+            return resolveMethodReference(target, method, value, targetType, modId);
+        }
+        if (!fields.isEmpty()) {
+            Field field = pickSingle(fields, value, "字段");
+            return resolveFieldReference(target, field, value);
+        }
+
+        // 回落：companion 对象实例上的成员
+        Object companion = readStaticField(target, "Companion", true);
+        if (companion != null) {
+            Object onCompanion = resolveMemberOnInstance(companion.getClass(), member, companion, value, targetType);
+            if (onCompanion != null) {
+                return onCompanion;
             }
         }
-        Object fieldValue = readStaticField(target, member, true);
-        if (fieldValue != null) {
-            return fieldValue;
+
+        // 回落默认适配器：objectInstance 为 null 时按普通 Java 实例解析
+        Object fallback = defaultAdapterInstance(target, modId);
+        if (fallback != null) {
+            Object onInstance = resolveMemberOnInstance(target, member, fallback, value, targetType);
+            if (onInstance != null) {
+                return onInstance;
+            }
         }
         throw new ModEntrypointException("未找到静态方法或静态字段: " + value);
     }
 
-    private static Method findStaticMethod(Class<?> type, String name) {
-        for (Method m : type.getDeclaredMethods()) {
-            if (Modifier.isStatic(m.getModifiers()) && m.getName().equals(name)
-                    && m.getParameterCount() == 0) {
-                return m;
+    private static Object resolveFieldReference(Class<?> target, Field field, String value) {
+        try {
+            field.setAccessible(true);
+            if (Modifier.isStatic(field.getModifiers())) {
+                Object fieldValue = field.get(null);
+                if (fieldValue != null) {
+                    return fieldValue;
+                }
+                throw new ModEntrypointException("静态字段引用值为 null: " + value);
+            }
+            // 实例字段：需要先取得实例
+            Object instance = defaultAdapterInstance(target, "");
+            if (instance != null) {
+                return field.get(instance);
+            }
+            throw new ModEntrypointException("实例字段缺少可构造实例: " + value);
+        } catch (ReflectiveOperationException e) {
+            throw new ModEntrypointException("字段引用读取失败: " + value, e);
+        }
+    }
+
+    private static Object resolveMethodReference(Class<?> target, Method method, String value,
+                                                 Class<?> targetType, String modId) {
+        method.setAccessible(true);
+        try {
+            boolean isStatic = Modifier.isStatic(method.getModifiers());
+            Object instance = isStatic ? null : defaultAdapterInstance(target, modId);
+            if (instance == null && !isStatic) {
+                throw new ModEntrypointException("实例方法缺少可构造实例: " + value);
+            }
+            // 目标为函数式接口时，优先把方法引用绑定为句柄代理（方法引用语义）
+            if (targetType != null && targetType.isInterface()) {
+                Object proxy = tryProxy(targetType, target, method, instance, value);
+                if (proxy != null) {
+                    return proxy;
+                }
+            }
+            if (method.getParameterCount() == 0) {
+                Object result = isStatic ? method.invoke(null) : method.invoke(instance);
+                if (result != null) {
+                    return result;
+                }
+                throw new ModEntrypointException("方法引用返回 void，不能作为入口实例: " + value);
+            }
+            throw new ModEntrypointException("带参方法引用无法解析为入口: " + value);
+        } catch (ModEntrypointException e) {
+            throw e;
+        } catch (ReflectiveOperationException e) {
+            throw new ModEntrypointException("方法引用调用失败: " + value, e);
+        }
+    }
+
+    private static Object resolveMemberOnInstance(Class<?> type, String member, Object instance,
+                                                  String value, Class<?> targetType) {
+        List<Method> methods = findMethods(type, member);
+        List<Field> fields = findFields(type, member);
+        if (!methods.isEmpty() && !fields.isEmpty()) {
+            throw new ModEntrypointException("成员引用 refers to both field and method: " + value);
+        }
+        if (!fields.isEmpty()) {
+            try {
+                Field field = fields.get(0);
+                field.setAccessible(true);
+                return field.get(instance);
+            } catch (ReflectiveOperationException e) {
+                return null;
+            }
+        }
+        if (!methods.isEmpty()) {
+            Method method = methods.get(0);
+            method.setAccessible(true);
+            try {
+                if (method.getParameterCount() == 0) {
+                    Object result = method.invoke(instance);
+                    return result != null ? result : tryProxy(targetType, type, method, instance, value);
+                }
+                return tryProxy(targetType, type, method, instance, value);
+            } catch (ReflectiveOperationException e) {
+                return null;
             }
         }
         return null;
+    }
+
+    /**
+     * 尝试把方法引用代理为函数式接口实例。
+     *
+     * <p>B1 离线可实现：目标类型必须是接口；否则返回 null（调用侧继续走常规解析）。
+     * 真实函数式接口单方法签名校验在真实链路复核（待复核）。</p>
+     */
+    private static Object tryProxy(Class<?> targetType, Class<?> owner, Method method,
+                                   Object instance, String value) {
+        if (targetType == null || !targetType.isInterface()) {
+            return null;
+        }
+        try {
+            MethodHandles.Lookup lookup = MethodHandles.lookup();
+            MethodHandle handle = lookup.unreflect(method);
+            if (instance != null) {
+                handle = handle.bindTo(instance);
+            }
+            return java.lang.invoke.MethodHandleProxies.asInterfaceInstance(targetType, handle);
+        } catch (Throwable t) {
+            throw new ModEntrypointException("函数式接口代理失败: " + value, t);
+        }
+    }
+
+    /**
+     * 回落默认适配器：无参构造 / 静态单例取得实例。
+     */
+    private static Object defaultAdapterInstance(Class<?> type, String modId) {
+        try {
+            return EntrypointInstantiator.instantiate(type, type.getName());
+        } catch (ModEntrypointException e) {
+            return null;
+        }
+    }
+
+    private static List<Method> findMethods(Class<?> type, String member) {
+        List<Method> out = new ArrayList<>();
+        for (Method m : type.getDeclaredMethods()) {
+            if (m.getName().equals(member)) {
+                out.add(m);
+            }
+        }
+        return out;
+    }
+
+    private static List<Field> findFields(Class<?> type, String member) {
+        List<Field> out = new ArrayList<>();
+        for (Field f : type.getDeclaredFields()) {
+            if (f.getName().equals(member)) {
+                out.add(f);
+            }
+        }
+        return out;
+    }
+
+    private static <T> T pickSingle(List<T> list, String value, String kind) {
+        if (list.size() == 1) {
+            return list.get(0);
+        }
+        throw new ModEntrypointException("同名" + kind + "存在 " + list.size() + " 个匹配，无法消歧: " + value);
     }
 
     /**

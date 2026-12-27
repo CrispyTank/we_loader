@@ -1,9 +1,11 @@
 package io.weloader.core.compat;
 
 import io.weloader.mod.ModContainer;
+import net.fabricmc.loader.api.ObjectShare;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,6 +25,8 @@ public final class CompatRegistry {
     private static final ThreadLocal<String> ACTIVE = new ThreadLocal<>();
     private static Path gameDir;
     private static Path configDir;
+    private static final ObjectShare OBJECT_SHARE = new ObjectShare();
+    private static volatile String[] launchArguments = new String[0];
 
     private CompatRegistry() {
     }
@@ -121,10 +125,35 @@ public final class CompatRegistry {
     }
 
     /**
+     * @return 全局跨模组共享对象表
+     */
+    public static ObjectShare objectShare() {
+        return OBJECT_SHARE;
+    }
+
+    /**
+     * 记录启动参数（门面 {@code getLaunchArguments} 用）。
+     *
+     * @param args 启动参数
+     */
+    public static void setLaunchArguments(String[] args) {
+        launchArguments = args == null ? new String[0] : Arrays.copyOf(args, args.length);
+    }
+
+    /**
+     * @return 启动参数数组（副本）
+     */
+    public static String[] launchArguments() {
+        return Arrays.copyOf(launchArguments, launchArguments.length);
+    }
+
+    /**
      * 清空登记与活跃标记（关闭钩子调用）。
      */
     public static void clear() {
         BY_ID.clear();
         ACTIVE.remove();
+        OBJECT_SHARE.clear();
+        launchArguments = new String[0];
     }
 }

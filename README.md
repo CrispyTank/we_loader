@@ -10,7 +10,8 @@
 - **原生开发 API 加厚**：类型化内容描述符注册表（物品/方块/实体类型，自建模型、待世界挂接）、内存态配置门面、可取消事件与订阅优先级、侧别/构造/初始化/就绪/资源重载生命周期事件；上下文暴露类型化注册表、配置与命名空间。兼容门面补齐 Fabric 三侧入口回调（main/client/server）、依赖元数据暴露，NeoForge 总线取消语义映射。
 - **内置 MOD 菜单 + 管线驱动字节码植入**：Agent 形态保存 JVM `Instrumentation`，注册单条由内部 weave 管线驱动的 `WeaveJvmTransformer`，在标题屏初始化方法 HEAD 与加载屏 render 方法 RETURN 两条绑定上织入 hook 回调；MOD 菜单 hook 经反射 + Proxy 在标题屏叠加入口按钮，点开进入 Mod Menu 风格双区面板（搜索框 + 可滚动列表 + 右详情 + 完成按钮），展示名称/版本/作者/简介/来源标签；界面文案随游戏语言解析，内置 `en_us` / `zh_cn` / `zh_classical` 并缺译回落 `en_us`。视图模型与 i18n 层为纯 Java 实现，不引用 MC 类型。
 - **版本描述层（多版本适配）**：注入层不再硬编码 1.20.1 混淆名，类/字段/方法混淆名按语义键存入 `VersionProfile`，运行时由 `gameVersion` 经 `VersionProfiles` 解析；未收录版本走 warning + no-op 降级，不猜混淆名、不抛到 MC 主线程。版本状态详见 `wiki/12-多版本支持矩阵.md`（历史无头链路实测取证的版本按其证据口径标注；2.5.0 两条绑定仅合成目标探针 + 既有 E2E 探针验证，真机渲染/交互待复核；1.21.2+ `innerBlit`/`ResourceLocation` 签名漂移待适配，26.x 无官方映射，均如实标注）。
-- **离屏测试全绿**：内置测试套件共 **270 项检查全部通过**（既有用例不回归 + 原生注册表/配置/优先级/取消事件、门面元数据与总线取消映射探针，结果见 `dist/test-results.txt`）。
+- **兼容门面批量对齐（批次 1 + 批次 2）**：loader/JVM 层补齐 Fabric Loader 经典入口 `net.fabricmc.api.*`、元数据子类型（五态依赖/Person/Contact/版本区间与谓词/语义版本）、ObjectShare、语言适配器、Kotlin 适配器补强、NeoForge 总线优先级/超类型匹配/`@SubscribeEvent` 扫描位、注册表与能力壳对象模型；MC 运行时层补齐 38 个现役 Fabric API 模块门面与 NeoForge E1–E11 游戏事件门面，可编译、可被模组引用，绑定真实 MC 对象的方法均为占位接缝并标注 `BLOCKED-on-real-MC（无头环境未验证）`。
+- **离屏测试全绿**：内置测试套件共 **369 项检查全部通过**（基线 270 不回归；批次 1 净增 68、批次 2 净增 31，含正例与负例，结果见 `dist/test-results.txt`）。
 - **真机探针状态（边界如实标注）**：2.5.0 两条 JVM 钩子绑定（标题屏 HEAD、加载屏 RETURN）目前仅在合成目标与既有 E2E 探针下通过，**尚未在真实 MC 客户端 JVM 内复测**；先前无头链路留存的入口按钮/面板截图与日志为旧注入链历史取证，不能视为 2.5.0 管线已真机验证。标题屏在资源重载后会被框架二次 `init()`（先 `clearWidgets` 清空三表再重建 vanilla 挂件），hook 按当前渲染列表成员身份幂等重挂；关闭面板时从渲染/挂件/旁白三表按身份移除我方挂件，重开生成全新面板，不残留旧实例与文字——该幂等/清理语义以代码与探针为准，真机渲染与交互待复核。
 
 ## 目录布局
@@ -168,6 +169,8 @@ dist/WE-Loader-2.5.0-dist.zip
 - **坏模组隔离**：坏 JSON 与缺入口类被跳过并记入报告，正常模组继续加载；严格模式首个失败即中断；加载报告的已加载/跳过/错误计数可观测；
 - **畸形拒绝**：坏 JSON、缺 id、缺 modId 仍产生 typed 异常；
 - **兼容层冒烟**：Fabric main 入口、NeoForge 主类初始化方法被兼容层反射调用；
+- **批次 1（loader/JVM 层，可无头自测）**：Fabric 经典入口三态（`ModInitializer/ClientModInitializer/DedicatedServerModInitializer`）新旧两套 FQN 调度识别；五态依赖/Person/Contact/版本区间谓词/语义版本元数据解析；ObjectShare 与启动参数；Kotlin 适配器歧义成员/实例成员/companion 引用解析；NeoForge 总线优先级排序、超类型匹配、订阅注解扫描占位；DeferredRegister/DeferredHolder/能力壳句柄未绑定隔离异常；非法句柄/歧义成员/缺失类/重复注册/空键等负例均被拦截；
+- **批次 2（MC 运行时门面，引用层）**：38 个现役 Fabric API 模块与 NeoForge E1–E11 事件类型可编译、可引用；纯 JVM 可测的事件聚合注册、TriState/Identifier 取值、事件基类继承链、可取消标记与总线派发经 harness 断言；绑定真实 MC Registry/世界/实体/网络/渲染/客户端运行时的部分仅为委托接缝/占位，**未在无头环境实测**，详见 `wiki/08-兼容层说明.md`「B2 兼容门面残余风险」。
 - **MOD 视图模型**：三示例模组名称/版本/作者/简介/来源标签映射正确；缺简介归一为 `—`；空列表与 null 输入返回空列表；未知来源不抛异常；
 - **注入注册与匹配**：Agent 运行时保存 `Instrumentation` 并持有单条 `WeaveJvmTransformer`；匹配器命中标题屏 `euw`，不命中 Screen `euq` 与具名 MC 类。2.5.0 两条绑定仅在合成目标探针下验证命中/留痕，真实 MC JVM 内的类改写待真机复测。
 - **字节码留痕**：合成 `euw` 类（含 `b()V`）喂入 transformer，记录一条留痕、`modified=true`、前后长度非零；无关类直通且不记命中。
@@ -302,6 +305,7 @@ defineClass 定义到模组加载器
 - 依赖版本范围判定为极简实现（`*`、精确版本、`^主版本`），不支持完整 Maven 范围语法；
 - 类隔离基于 URLClassLoader 委派层级，未启用 SecurityManager / 模块沙箱，模组代码仍具备 JVM 同等权限；
 - 字节码转换链路经有效性门禁校验；2.5.0 两条 JVM 绑定仅在合成目标与既有 E2E 探针下通过，未在真实 MC JVM 复测。未覆盖：行按钮交互未测；复杂类结构下织入完整性与跨加载器挂件派发仍待真机复核。
+- **B2 运行时门面为保守占位**：Fabric API / NeoForge 游戏事件门面的方法签名骨架自研、MC 对象以 `Object`/泛型占位，未逐方法镜像上游访问器；事件静态 `Event` 字段初始化为占位 null，未挂真实总线派发；依赖真实 MC Registry、世界、实体、物品/方块、网络、命令、渲染、客户端输入、声音、粒子、资源/数据生成的回调与求值均 `BLOCKED-on-real-MC（无头环境未验证）`，文档与回报不得视为已落地或已实测。EventBus/FML 独立仓库源码未取得，`addListener` 重载全集、`EventPriority` 序位、`IFilter`、FML 生命周期事件构造器/访问器等签名标「待复核」，不计入已对齐。
 - 不处理 Forge 旧版（1.20.1 之前）专属 ASM 钩子。
 
 更多说明见 `wiki/` 目录与 `SECURITY-ASSESSMENT.md`。

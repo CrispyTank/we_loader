@@ -3,15 +3,17 @@ package io.weloader.core.compat.fabric;
 import io.weloader.mod.ModContainer;
 import io.weloader.mod.ModSide;
 import io.weloader.util.Log;
-import net.fabricmc.loader.api.entrypoint.ClientInitializer;
-import net.fabricmc.loader.api.entrypoint.ServerInitializer;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.api.DedicatedServerModInitializer;
+import net.fabricmc.api.ModInitializer;
 
 /**
- * Fabric 侧入口点回调派发器：在 INIT 阶段按运行侧别把实例上的客户端/服务端
+ * Fabric 侧入口点回调派发器：在 INIT 阶段按运行侧别把实例上的主/客户端/服务端
  * 门面接口回调派发到对应方法。
  *
- * <p>自研门面实现，不引用上游 fabric-loader 构件；单个入口回调抛错被隔离记录，
- * 不影响其余模组。</p>
+ * <p>同时识别上游经典 FQN（{@code net.fabricmc.api.*}）与旧兼容包
+ * （{@code net.fabricmc.loader.api.entrypoint.*}）两套接口。自研门面实现，
+ * 不引用上游 fabric-loader 构件；单个入口回调抛错被隔离记录，不影响其余模组。</p>
  */
 public final class FabricEntrypointDispatcher {
 
@@ -32,13 +34,31 @@ public final class FabricEntrypointDispatcher {
         if (side == null) {
             side = ModSide.MAIN;
         }
-        if (instance instanceof ClientInitializer client && side != ModSide.SERVER) {
+
+        // 主入口（main）
+        if (instance instanceof ModInitializer main) {
+            Log.info("Fabric 主入口门面回调派发: " + container.getMetadata().getId());
+            safeInvoke(container, "onInitialize", main::onInitialize);
+        } else if (instance instanceof net.fabricmc.loader.api.entrypoint.ModInitializer legacy) {
+            safeInvoke(container, "onInitialize", legacy::onInitialize);
+        } else if (instance instanceof net.fabricmc.loader.api.entrypoint.EntrypointInitializer generic) {
+            safeInvoke(container, "onInitialize", generic::onInitialize);
+        }
+
+        // 客户端入口（client）
+        if (instance instanceof ClientModInitializer client && side != ModSide.SERVER) {
             Log.info("Fabric 客户端入口门面回调派发: " + container.getMetadata().getId());
             safeInvoke(container, "onInitializeClient", client::onInitializeClient);
+        } else if (instance instanceof net.fabricmc.loader.api.entrypoint.ClientInitializer legacyClient && side != ModSide.SERVER) {
+            safeInvoke(container, "onInitializeClient", legacyClient::onInitializeClient);
         }
-        if (instance instanceof ServerInitializer server && side != ModSide.CLIENT) {
+
+        // 专用服务端入口（server）
+        if (instance instanceof DedicatedServerModInitializer server && side != ModSide.CLIENT) {
             Log.info("Fabric 服务端入口门面回调派发: " + container.getMetadata().getId());
             safeInvoke(container, "onInitializeServer", server::onInitializeServer);
+        } else if (instance instanceof net.fabricmc.loader.api.entrypoint.ServerInitializer legacyServer && side != ModSide.CLIENT) {
+            safeInvoke(container, "onInitializeServer", legacyServer::onInitializeServer);
         }
     }
 

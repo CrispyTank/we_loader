@@ -1,0 +1,32 @@
+package net.fabricmc.fabric.api.client.networking.v1;
+
+import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.fabric.api.util.Identifier;
+import net.fabricmc.fabric.api.util.TriState;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.Optional;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import java.util.function.Function;
+import java.util.function.BiFunction;
+
+/** B2 兼容门面，对应上游 net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents。BLOCKED-on-real-MC：绑定 MC 运行时的回调/求值在无头环境未验证；方法签名骨架自研，MC 对象以 Object/泛型占位。 */
+public class ClientPlayConnectionEvents {
+    public static final Event<Object> INIT = null;
+    public static final Event<Object> JOIN = null;
+    public static final Event<Object> DISCONNECT = null;
+    /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
+    public interface Init {
+        void onPlayInit(Object handler, Object client);
+    }
+    /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
+    public interface Join {
+        void onPlayReady(Object handler, Object sender, Object client);
+    }
+    /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
+    public interface Disconnect {
+        void onPlayDisconnect(Object handler, Object client);
+    }
+}

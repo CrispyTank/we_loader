@@ -38,7 +38,7 @@
 [INIT] [INFO] 进入生命周期阶段: PRE_INIT
 [INIT] [INFO] 进入生命周期阶段: INIT
 [INIT] [INFO] 入口方法回调: fabric-format-example#onInitialize
-[fabric-kotlin] FabricLoader 取容器成功: id=fabric-format-example name=Fabric 格式示例模组 version=1.0.0 authors=[WE Loader Team] depends=[fabric-language-kotlin] loaded=true env=PRODUCTION
+[fabric-kotlin] FabricLoader 取容器成功: id=fabric-format-example name=Fabric 格式示例模组 version=1.0.0 authors=[Person{name=WE Loader Team, contact=ContactInformation{}}] depends=[fabric-language-kotlin] loaded=true env=CLIENT
 [INIT] [INFO] 入口方法回调: neoforge-format-example#onInit
 [neoforge] ModList 取容器成功: id=neoforge-format-example name=NeoForge 格式示例模组 version=1.0.0 loaded=true
 [INIT] [INFO] 入口方法回调: we-native-example#onInit
@@ -46,6 +46,8 @@
 [INIT] [INFO] [we-native-example] 配置: greeting=hello max-items=16 enabled=true
 [INIT] [INFO] [we-native-example] 已登记内容描述符: 1 物品, 1 方块
 [INIT] [INFO] [we-native-example] 可取消事件订阅顺序=[high, low] canceled=true
+[INIT] [INFO] Fabric 主入口门面回调派发: fabric-format-example
+[fabric-kotlin] FabricLoader 取容器成功: id=fabric-format-example name=Fabric 格式示例模组 version=1.0.0 authors=[Person{name=WE Loader Team, contact=ContactInformation{}}] depends=[fabric-language-kotlin] loaded=true env=CLIENT
 [INIT] [INFO] Fabric 客户端入口门面回调派发: fabric-format-example
 [fabric-kotlin] onInitializeClient 客户端入口回调被触发
 [INIT] [INFO] FMLCommonSetupEvent 派发: fabric-format-example
@@ -55,6 +57,7 @@
 [INIT] [INFO] 进入生命周期阶段: POST_INIT
 [BOOT] [INFO] 进入生命周期阶段: READY
 [BOOT] [INFO] CLIENT_STARTED 生命周期事件派发
+[fabric-kotlin] CLIENT_STARTED 事件订阅被触发
 [fabric-kotlin] CLIENT_STARTED 事件订阅被触发
 [BOOT] [INFO] 全部生命周期阶段完成，加载器就绪
 [BOOT] [INFO] CHECK OK: 五阶段按固定顺序触发: [CONSTRUCT, PRE_INIT, INIT, POST_INIT, READY]
@@ -94,15 +97,15 @@
 [BOOT] [INFO] CHECK OK: 可取消事件取消后 NeoForge 总线 post 返回 false
 [BOOT] [INFO] --- 测试组 6：类隔离 ---
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate516719401590316459/one/src/probe/Shared.java
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate10114246470632414498/one/src/probe/Shared.java
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate516719401590316459/two/src/probe/Shared.java
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate10114246470632414498/two/src/probe/Shared.java
 [BOOT] [INFO] CHECK OK: 同名类分属不同模组加载器，不串类
 [BOOT] [INFO] CHECK OK: 第一个模组探针类标记正确: ONE
 [BOOT] [INFO] CHECK OK: 核心 API 类通过父加载器委派对模组可见
 [BOOT] [INFO] --- 测试组 10：weave 适配器接入 ---
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-weave8885370637332518728/src/probe/weave/TargetPojo.java
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-weave11158831139264377436/src/probe/weave/TargetPojo.java
 [BOOT] [INFO] 注册注入器: weave-adapter
 [BOOT] [INFO] CHECK OK: 适配器注册一条 interceptor 绑定
 [BOOT] [INFO] weave 适配器已挂载模组加载器: weave-fixture
@@ -157,6 +160,110 @@
 [BOOT] [INFO] CHECK OK: 可选依赖不进必需依赖图
 [BOOT] [INFO] CHECK OK: 必需依赖 ordering 解析正确: BEFORE
 [BOOT] [INFO] CHECK OK: 可选依赖缺省 ordering 记为 NONE: NONE
+[BOOT] [INFO] adapter=kotlin 解析入口: io.weloader.test.fixture.DemoInstanceMethodHolder::create
+[BOOT] [INFO] CHECK OK: 实例方法引用返回实例
+[BOOT] [INFO] adapter=kotlin 解析入口: io.weloader.test.fixture.DemoCompanionMember::value
+[BOOT] [INFO] CHECK OK: companion 成员引用
+[BOOT] [INFO] adapter=kotlin 解析入口: io.weloader.test.fixture.DemoFnHolder::handler
+[BOOT] [INFO] CHECK OK: 函数式代理类型
+[BOOT] [INFO] CHECK OK: 函数式代理回调
+[BOOT] [INFO] adapter=kotlin 解析入口: io.weloader.test.fixture.DemoAmbiguity::foo
+[BOOT] [INFO] CHECK OK: 歧义成员 抛 ModEntrypointException
+[BOOT] [INFO] CHECK OK: 非法句柄格式 抛 ModEntrypointException
+[BOOT] [INFO] adapter=kotlin 解析入口: io.nope.Missing::x
+[BOOT] [INFO] CHECK OK: 缺失入口类 抛 ModEntrypointException
+[BOOT] [INFO] CHECK OK: ObjectShare.put 首次返回旧值 null
+[BOOT] [INFO] CHECK OK: ObjectShare.get
+[BOOT] [INFO] CHECK OK: ObjectShare.putIfAbsent 已存在返回旧值
+[BOOT] [INFO] CHECK OK: ObjectShare.get 未覆盖
+[BOOT] [INFO] CHECK OK: ObjectShare.whenAvailable 回调
+[BOOT] [INFO] CHECK OK: ObjectShare.remove 返回旧值
+[BOOT] [INFO] CHECK OK: ObjectShare.get 移除后
+[BOOT] [INFO] CHECK OK: ObjectShare.null key 安全
+[BOOT] [INFO] CHECK OK: FabricLoader.getObjectShare 单例
+[BOOT] [INFO] CHECK OK: FabricLoader.isDevelopmentEnvironment 安全默认
+[BOOT] [INFO] CHECK OK: FabricLoader.getEnvironmentType 默认 CLIENT
+[BOOT] [INFO] CHECK OK: FabricLoader.getLaunchArguments 空数组
+[BOOT] [INFO] CHECK OK: FabricLoader.isModLoaded 未知
+[BOOT] [INFO] CHECK OK: FabricLoader.getModContainer 未知
+[BOOT] [INFO] CHECK OK: FabricLoader.getAllMods 空
+[BOOT] [INFO] CHECK OK: FabricMetadata.getType
+[BOOT] [INFO] CHECK OK: FabricMetadata.getProvides 数量
+[BOOT] [INFO] CHECK OK: FabricMetadata.getEnvironment CLIENT
+[BOOT] [INFO] CHECK OK: FabricMetadata.getContact homepage
+[BOOT] [INFO] CHECK OK: FabricMetadata.getContact 未知键空
+[BOOT] [INFO] CHECK OK: FabricMetadata.getLicense
+[BOOT] [INFO] CHECK OK: FabricMetadata.getIconPath
+[BOOT] [INFO] CHECK OK: FabricMetadata.getCustomValue
+[BOOT] [INFO] CHECK OK: FabricMetadata.getCustomValue 缺失
+[BOOT] [INFO] CHECK OK: FabricMetadata.containsCustomValue
+[BOOT] [INFO] CHECK OK: FabricMetadata.getDependencies 数量
+[BOOT] [INFO] CHECK OK: ModDependency.DEPENDS id
+[BOOT] [INFO] CHECK OK: ModDependency.DEPENDS isPositive
+[BOOT] [INFO] CHECK OK: ModDependency.DEPENDS isSoft
+[BOOT] [INFO] CHECK OK: ModDependency.SUGGESTS isSoft
+[BOOT] [INFO] CHECK OK: ModDependency.CONFLICTS isPositive
+[BOOT] [INFO] CHECK OK: Kind.parse 未知回落 DEPENDS
+[BOOT] [INFO] CHECK OK: CustomValue 数组 size
+[BOOT] [INFO] CHECK OK: CustomValue 数组元素
+[BOOT] [INFO] CHECK OK: CustomValue 越界 null
+[BOOT] [INFO] CHECK OK: CustomValue 对象 containsKey
+[BOOT] [INFO] CHECK OK: CustomValue 对象 get
+[BOOT] [INFO] CHECK OK: Version.parse 友好串
+[BOOT] [INFO] CHECK OK: EntrypointException.getKey
+[BOOT] [INFO] CHECK OK: NeoBus 优先级排序
+[BOOT] [INFO] CHECK OK: NeoBus 子类匹配父类监听
+[BOOT] [INFO] CHECK OK: SubscribeEvent 扫描方法命中
+[BOOT] [INFO] CHECK OK: ICancellableEvent 派发后被监听取消
+[BOOT] [INFO] CHECK OK: ICancellableEvent 已取消
+[BOOT] [INFO] CHECK OK: ICancellableEvent 取消后 post 返回 false
+[BOOT] [INFO] CHECK OK: 过滤器重载占位登记
+[BOOT] [INFO] CHECK OK: null 监听/订阅者不登记
+[BOOT] [INFO] CHECK OK: DeferredRegister.getEntries 数量
+[BOOT] [INFO] CHECK OK: DeferredHolder.getId
+[BOOT] [INFO] CHECK OK: DeferredHolder.isBound 未绑定
+[BOOT] [INFO] CHECK OK: DeferredHolder.get 供应商值
+[BOOT] [INFO] CHECK OK: DeferredHolder.asOptional 未绑定有值
+[BOOT] [INFO] CHECK OK: DeferredHolder beta 供应商值
+[BOOT] [INFO] CHECK OK: 重复注册抛 DuplicateRegistrationException
+[BOOT] [INFO] CHECK OK: 未绑定 value() 抛 IllegalStateException
+[BOOT] [INFO] CHECK OK: RegisterEvent 登记数量
+[BOOT] [INFO] CHECK OK: NewRegistryEvent 构建器数量
+[BOOT] [INFO] CHECK OK: RegistryBuilder.sync
+[BOOT] [INFO] CHECK OK: RegistryBuilder.keep
+[BOOT] [INFO] CHECK OK: RegistryBuilder.build B2 返回 null
+[BOOT] [INFO] CHECK OK: RegisterCapabilitiesEvent 物品能力登记
+[BOOT] [INFO] CHECK OK: TriState.of(true)=TRUE
+[BOOT] [INFO] CHECK OK: TriState.of(false)=FALSE
+[BOOT] [INFO] CHECK OK: TriState.of(null)=DEFAULT
+[BOOT] [INFO] CHECK OK: TRUE.get
+[BOOT] [INFO] CHECK OK: FALSE.get
+[BOOT] [INFO] CHECK OK: DEFAULT.getBoxed 为 null
+[BOOT] [INFO] CHECK OK: TRUE.getBoxed
+[BOOT] [INFO] CHECK OK: DEFAULT.orElse 回落
+[BOOT] [INFO] CHECK OK: TRUE.orElse 不回落
+[BOOT] [INFO] CHECK OK: TRUE.map 出值
+[BOOT] [INFO] CHECK OK: DEFAULT.map 空 Optional
+[BOOT] [INFO] CHECK OK: Identifier 命名空间
+[BOOT] [INFO] CHECK OK: Identifier 路径
+[BOOT] [INFO] CHECK OK: Identifier toString
+[BOOT] [INFO] CHECK OK: Identifier 默认命名空间
+[BOOT] [INFO] CHECK OK: Identifier 等值
+[BOOT] [INFO] CHECK OK: Event invoker 非空
+[BOOT] [INFO] CHECK OK: Event 两监听均被派发
+[BOOT] [INFO] CHECK OK: FAPI 物品设置门面可加载
+[BOOT] [INFO] CHECK OK: FAPI 网络门面可加载
+[BOOT] [INFO] CHECK OK: FAPI 战利品事件门面可加载
+[BOOT] [INFO] CHECK OK: FAPI 传输存储门面可加载
+[BOOT] [INFO] CHECK OK: Neo 事件实现 ICancellableEvent
+[BOOT] [INFO] CHECK OK: Neo 实体事件继承 EntityEvent
+[BOOT] [INFO] CHECK OK: Neo 服务端事件继承 ServerLifecycleEvent
+[BOOT] [INFO] CHECK OK: Neo 爆炸事件继承 Event
+[BOOT] [INFO] CHECK OK: Neo 生活事件继承 LivingEvent
+[BOOT] [INFO] CHECK OK: 非取消事件 post 返回 true
+[BOOT] [INFO] CHECK OK: 总线监听命中生成事件
+[BOOT] [INFO] CHECK OK: 可取消生成事件 post 返回 false
+[BOOT] [INFO] CHECK OK: 生成事件已被标记取消
 [BOOT] [INFO] --- 测试组 13：版本范围判定 ---
 [BOOT] [INFO] CHECK OK: ^ 基线版本满足
 [BOOT] [INFO] CHECK OK: ^ 同主版本更高次补丁满足
@@ -175,8 +282,8 @@
 [BOOT] [INFO] CHECK OK: 非法版本串给出可读原因
 [BOOT] [INFO] --- 测试组 14：坏模组隔离与加载报告 ---
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate-mods6782426218373176460/good-src/src/probe/GoodMod.java
-[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods6782426218373176460（游戏版本 1.20.1）
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate-mods10001437704844632338/good-src/src/probe/GoodMod.java
+[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods10001437704844632338（游戏版本 1.20.1）
 [DISCOVER] [ERROR] 模组解析失败，已跳过: bad-json，原因: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] 识别模组: good（WE，1.0.0）
 [DISCOVER] [WARN] 未识别为 WE / Fabric / NeoForge 模组，已跳过: good-src
@@ -200,14 +307,14 @@
 [BOOT] [INFO] CHECK OK: 坏 JSON 记录在 DISCOVER 阶段
 [BOOT] [INFO] CHECK OK: 错误计数等于跳过记录数: 2
 [BOOT] [INFO] 执行关闭钩子，释放模组资源
-[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods6782426218373176460（游戏版本 1.20.1）
+[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods10001437704844632338（游戏版本 1.20.1）
 [DISCOVER] [ERROR] 模组解析失败，已跳过: bad-json，原因: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] CHECK OK: 严格模式首个失败即中断: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] --- 测试组 7：畸形拒绝 ---
 [DISCOVER] [INFO] CHECK OK: 坏 JSON 抛出 ModParseException: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] CHECK OK: 缺 id 报错指向 id 字段: Fabric 模组缺少必填字段: id
 [DISCOVER] [INFO] CHECK OK: 缺 modId 报错指向 modId 字段: NeoForge 模组缺少必填字段: modId
-[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-malformed14779924327561243426/missingclass（游戏版本 1.20.1）
+[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-malformed2861411257524415778/missingclass（游戏版本 1.20.1）
 [DISCOVER] [INFO] 识别模组: missing-class-mod（WE，1.0.0）
 [DISCOVER] [INFO] 发现完成，共 1 个模组，跳过 0 个
 [DISCOVER] [INFO] 依赖解析完成，加载顺序: [missing-class-mod]
@@ -368,4 +475,4 @@
 [DISCOVER] [INFO] CHECK OK: zh_classical 未泄漏 key: list.empty
 [DISCOVER] [INFO] CHECK OK: zh_classical 未泄漏 key: list.noMatch
 [DISCOVER] [INFO] CHECK OK: 未知 key 防御不崩
-[DISCOVER] [INFO] ===== 测试结束: 270 项检查, 0 项失败 =====
+[DISCOVER] [INFO] ===== 测试结束: 369 项检查, 0 项失败 =====

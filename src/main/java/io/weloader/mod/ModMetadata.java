@@ -3,8 +3,10 @@ package io.weloader.mod;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 模组元数据：解析自 we.mod.json / fabric.mod.json / neoforge.mods.toml 或类注解。
@@ -30,6 +32,24 @@ public final class ModMetadata {
     private final Map<ModSide, List<String>> entrypointsBySide;
     private final List<EntrypointRef> entrypointRefs;
     private final Map<ModSide, List<EntrypointRef>> entrypointRefsBySide;
+    private final String type;
+    private final List<String> provides;
+    private final String environment;
+    private final Map<String, String> contact;
+    private final List<String> license;
+    private final String iconPath;
+    private final Map<String, Object> customValues;
+    private final Map<String, String> languageAdapters;
+    private final Map<String, String> suggests;
+    private final Map<String, String> conflicts;
+    private final Map<String, String> breaks;
+    private final String credits;
+    private final String updateJsonUrl;
+    private final String issueTrackerUrl;
+    private final List<String> mixins;
+    private final List<String> accessTransformers;
+    private final List<String> featureFlags;
+    private final List<String> enumExtensions;
 
     private ModMetadata(Builder b) {
         this.source = b.source;
@@ -49,6 +69,24 @@ public final class ModMetadata {
         this.entrypointRefsBySide = Collections.unmodifiableMap(new LinkedHashMap<>(b.entrypointRefsBySide));
         this.entrypointClasses = Collections.unmodifiableList(new ArrayList<>(b.entrypointClasses));
         this.entrypointsBySide = Collections.unmodifiableMap(new LinkedHashMap<>(b.entrypointsBySide));
+        this.type = b.type;
+        this.provides = Collections.unmodifiableList(new ArrayList<>(b.provides));
+        this.environment = b.environment;
+        this.contact = Collections.unmodifiableMap(new LinkedHashMap<>(b.contact));
+        this.license = Collections.unmodifiableList(new ArrayList<>(b.license));
+        this.iconPath = b.iconPath;
+        this.customValues = Collections.unmodifiableMap(new LinkedHashMap<>(b.customValues));
+        this.languageAdapters = Collections.unmodifiableMap(new LinkedHashMap<>(b.languageAdapters));
+        this.suggests = Collections.unmodifiableMap(new LinkedHashMap<>(b.suggests));
+        this.conflicts = Collections.unmodifiableMap(new LinkedHashMap<>(b.conflicts));
+        this.breaks = Collections.unmodifiableMap(new LinkedHashMap<>(b.breaks));
+        this.credits = b.credits;
+        this.updateJsonUrl = b.updateJsonUrl;
+        this.issueTrackerUrl = b.issueTrackerUrl;
+        this.mixins = Collections.unmodifiableList(new ArrayList<>(b.mixins));
+        this.accessTransformers = Collections.unmodifiableList(new ArrayList<>(b.accessTransformers));
+        this.featureFlags = Collections.unmodifiableList(new ArrayList<>(b.featureFlags));
+        this.enumExtensions = Collections.unmodifiableList(new ArrayList<>(b.enumExtensions));
     }
 
     /**
@@ -170,6 +208,132 @@ public final class ModMetadata {
         return entrypointRefsBySide;
     }
 
+    /**
+     * @return 模组类型标记（{@code fabric}/{@code builtin} 等），缺省空串
+     */
+    public String getType() {
+        return type == null ? "" : type;
+    }
+
+    /**
+     * @return 别名 id 列表
+     */
+    public List<String> getProvides() {
+        return provides;
+    }
+
+    /**
+     * @return 原始环境声明串（{@code client}/{@code server}/{@code *} 等），缺省空串
+     */
+    public String getEnvironment() {
+        return environment == null ? "" : environment;
+    }
+
+    /**
+     * @return 联系方式键值表
+     */
+    public Map<String, String> getContact() {
+        return contact;
+    }
+
+    /**
+     * @return 许可证列表
+     */
+    public List<String> getLicense() {
+        return license;
+    }
+
+    /**
+     * @return 图标相对路径；缺省 null
+     */
+    public String getIconPath() {
+        return iconPath;
+    }
+
+    /**
+     * @return 自定义元数据原始值表
+     */
+    public Map<String, Object> getCustomValues() {
+        return customValues;
+    }
+
+    /**
+     * @return 语言适配器声明：适配器名 → 实现类 FQN
+     */
+    public Map<String, String> getLanguageAdapters() {
+        return languageAdapters;
+    }
+
+    /**
+     * @return 建议依赖表：id → 版本范围
+     */
+    public Map<String, String> getSuggests() {
+        return suggests;
+    }
+
+    /**
+     * @return 冲突依赖表：id → 版本范围
+     */
+    public Map<String, String> getConflicts() {
+        return conflicts;
+    }
+
+    /**
+     * @return 破坏依赖表：id → 版本范围
+     */
+    public Map<String, String> getBreaks() {
+        return breaks;
+    }
+
+    /**
+     * @return 致谢/贡献者补充（NeoForge {@code credits}），缺省空串
+     */
+    public String getCredits() {
+        return credits == null ? "" : credits;
+    }
+
+    /**
+     * @return 更新检查 JSON 地址；缺省空串
+     */
+    public String getUpdateJsonUrl() {
+        return updateJsonUrl == null ? "" : updateJsonUrl;
+    }
+
+    /**
+     * @return 问题跟踪地址；缺省空串
+     */
+    public String getIssueTrackerUrl() {
+        return issueTrackerUrl == null ? "" : issueTrackerUrl;
+    }
+
+    /**
+     * @return Mixin 配置文件列表
+     */
+    public List<String> getMixins() {
+        return mixins;
+    }
+
+    /**
+     * @return 访问转换配置文件列表
+     */
+    public List<String> getAccessTransformers() {
+        return accessTransformers;
+    }
+
+    /**
+     * @return 特性旗标列表
+     */
+    public List<String> getFeatureFlags() {
+        return featureFlags;
+    }
+
+    /**
+     * @return 枚举扩展列表
+     */
+    public List<String> getEnumExtensions() {
+        return enumExtensions;
+    }
+
     @Override
     public String toString() {
         return "ModMetadata{id=" + id + ", source=" + source + ", version=" + version + ", side=" + side + "}";
@@ -197,6 +361,24 @@ public final class ModMetadata {
         private final Map<ModSide, List<String>> entrypointsBySide = new LinkedHashMap<>();
         private final List<EntrypointRef> entrypointRefs = new ArrayList<>();
         private final Map<ModSide, List<EntrypointRef>> entrypointRefsBySide = new LinkedHashMap<>();
+        private String type = "";
+        private final List<String> provides = new ArrayList<>();
+        private String environment = "";
+        private final Map<String, String> contact = new LinkedHashMap<>();
+        private final List<String> license = new ArrayList<>();
+        private String iconPath;
+        private final Map<String, Object> customValues = new LinkedHashMap<>();
+        private final Map<String, String> languageAdapters = new LinkedHashMap<>();
+        private final Map<String, String> suggests = new LinkedHashMap<>();
+        private final Map<String, String> conflicts = new LinkedHashMap<>();
+        private final Map<String, String> breaks = new LinkedHashMap<>();
+        private String credits = "";
+        private String updateJsonUrl = "";
+        private String issueTrackerUrl = "";
+        private final List<String> mixins = new ArrayList<>();
+        private final List<String> accessTransformers = new ArrayList<>();
+        private final List<String> featureFlags = new ArrayList<>();
+        private final List<String> enumExtensions = new ArrayList<>();
 
         /**
          * @param source 来源格式
@@ -387,7 +569,199 @@ public final class ModMetadata {
         }
 
         /**
-         * 构建不可变元数据。
+         * @param type 模组类型标记
+         * @return 构建器自身
+         */
+        public Builder type(String type) {
+            this.type = type == null ? "" : type;
+            return this;
+        }
+
+        /**
+         * @param provide 别名 id
+         * @return 构建器自身
+         */
+        public Builder provide(String provide) {
+            if (provide != null && !provide.isBlank()) {
+                this.provides.add(provide);
+            }
+            return this;
+        }
+
+        /**
+         * @param environment 原始环境声明串
+         * @return 构建器自身
+         */
+        public Builder environment(String environment) {
+            this.environment = environment == null ? "" : environment;
+            return this;
+        }
+
+        /**
+         * @param key   联系键
+         * @param value 联系值
+         * @return 构建器自身
+         */
+        public Builder contact(String key, String value) {
+            if (key != null && value != null) {
+                this.contact.put(key, value);
+            }
+            return this;
+        }
+
+        /**
+         * @param license 许可证名
+         * @return 构建器自身
+         */
+        public Builder license(String license) {
+            if (license != null && !license.isBlank()) {
+                this.license.add(license);
+            }
+            return this;
+        }
+
+        /**
+         * @param iconPath 图标相对路径
+         * @return 构建器自身
+         */
+        public Builder iconPath(String iconPath) {
+            this.iconPath = iconPath;
+            return this;
+        }
+
+        /**
+         * @param key   自定义键
+         * @param value 自定义原始值
+         * @return 构建器自身
+         */
+        public Builder customValue(String key, Object value) {
+            if (key != null) {
+                this.customValues.put(key, value);
+            }
+            return this;
+        }
+
+        /**
+         * @param adapter 适配器名
+         * @param clazz   适配器实现类 FQN
+         * @return 构建器自身
+         */
+        public Builder languageAdapter(String adapter, String clazz) {
+            if (adapter != null && clazz != null) {
+                this.languageAdapters.put(adapter, clazz);
+            }
+            return this;
+        }
+
+        /**
+         * 添加建议依赖。
+         *
+         * @param depId 依赖 id
+         * @param range 版本范围
+         * @return 构建器自身
+         */
+        public Builder suggest(String depId, String range) {
+            this.suggests.put(depId, range == null ? "*" : range);
+            return this;
+        }
+
+        /**
+         * 添加冲突依赖。
+         *
+         * @param depId 依赖 id
+         * @param range 版本范围
+         * @return 构建器自身
+         */
+        public Builder conflict(String depId, String range) {
+            this.conflicts.put(depId, range == null ? "*" : range);
+            return this;
+        }
+
+        /**
+         * 添加破坏依赖。
+         *
+         * @param depId 依赖 id
+         * @param range 版本范围
+         * @return 构建器自身
+         */
+        public Builder breakDependency(String depId, String range) {
+            this.breaks.put(depId, range == null ? "*" : range);
+            return this;
+        }
+
+        /**
+         * @param credits 致谢
+         * @return 构建器自身
+         */
+        public Builder credits(String credits) {
+            this.credits = credits == null ? "" : credits;
+            return this;
+        }
+
+        /**
+         * @param updateJsonUrl 更新检查地址
+         * @return 构建器自身
+         */
+        public Builder updateJsonUrl(String updateJsonUrl) {
+            this.updateJsonUrl = updateJsonUrl == null ? "" : updateJsonUrl;
+            return this;
+        }
+
+        /**
+         * @param issueTrackerUrl 问题跟踪地址
+         * @return 构建器自身
+         */
+        public Builder issueTrackerUrl(String issueTrackerUrl) {
+            this.issueTrackerUrl = issueTrackerUrl == null ? "" : issueTrackerUrl;
+            return this;
+        }
+
+        /**
+         * @param mixin Mixin 配置文件
+         * @return 构建器自身
+         */
+        public Builder mixin(String mixin) {
+            if (mixin != null && !mixin.isBlank()) {
+                this.mixins.add(mixin);
+            }
+            return this;
+        }
+
+        /**
+         * @param at 访问转换配置文件
+         * @return 构建器自身
+         */
+        public Builder accessTransformer(String at) {
+            if (at != null && !at.isBlank()) {
+                this.accessTransformers.add(at);
+            }
+            return this;
+        }
+
+        /**
+         * @param flag 特性旗标
+         * @return 构建器自身
+         */
+        public Builder featureFlag(String flag) {
+            if (flag != null && !flag.isBlank()) {
+                this.featureFlags.add(flag);
+            }
+            return this;
+        }
+
+        /**
+         * @param extension 枚举扩展
+         * @return 构建器自身
+         */
+        public Builder enumExtension(String extension) {
+            if (extension != null && !extension.isBlank()) {
+                this.enumExtensions.add(extension);
+            }
+            return this;
+        }
+
+        /**
+         * 构建不可元数据。
          *
          * @return 元数据实例
          */

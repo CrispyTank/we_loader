@@ -2,9 +2,19 @@ package io.weloader.core.compat.fabric;
 
 import net.fabricmc.loader.api.ModMetadata;
 import net.fabricmc.loader.api.Version;
+import net.fabricmc.loader.api.metadata.ContactInformation;
+import net.fabricmc.loader.api.metadata.CustomValue;
+import net.fabricmc.loader.api.metadata.ModDependency;
+import net.fabricmc.loader.api.metadata.ModEnvironment;
+import net.fabricmc.loader.api.metadata.Person;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -37,8 +47,8 @@ public final class FabricMetadata implements ModMetadata {
     }
 
     @Override
-    public List<String> getAuthors() {
-        return split(delegate.getAuthors());
+    public List<Person> getAuthors() {
+        return toPersons(delegate.getAuthors());
     }
 
     @Override
@@ -47,27 +57,87 @@ public final class FabricMetadata implements ModMetadata {
     }
 
     @Override
-    public List<String> getContributors() {
-        return split(delegate.getContributors());
+    public List<Person> getContributors() {
+        return toPersons(delegate.getContributors());
     }
 
     @Override
-    public List<String> getDepends() {
-        Set<String> ids = delegate.getDepends().keySet();
-        return new ArrayList<>(ids);
+    public String getType() {
+        return delegate.getType();
     }
 
-    private static List<String> split(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return new ArrayList<>();
+    @Override
+    public Collection<String> getProvides() {
+        return new ArrayList<>(delegate.getProvides());
+    }
+
+    @Override
+    public ModEnvironment getEnvironment() {
+        String env = delegate.getEnvironment();
+        if ("client".equalsIgnoreCase(env)) {
+            return ModEnvironment.CLIENT;
         }
-        List<String> out = new ArrayList<>();
-        for (String part : raw.split(",")) {
-            String trimmed = part.trim();
-            if (!trimmed.isEmpty()) {
-                out.add(trimmed);
-            }
+        if ("server".equalsIgnoreCase(env)) {
+            return ModEnvironment.SERVER;
+        }
+        return ModEnvironment.UNIVERSAL;
+    }
+
+    @Override
+    public Collection<ModDependency> getDependencies() {
+        List<ModDependency> deps = new ArrayList<>();
+        addDeps(deps, ModDependency.Kind.DEPENDS, delegate.getDepends());
+        addDeps(deps, ModDependency.Kind.RECOMMENDS, delegate.getOptionalDepends());
+        addDeps(deps, ModDependency.Kind.SUGGESTS, delegate.getSuggests());
+        addDeps(deps, ModDependency.Kind.CONFLICTS, delegate.getConflicts());
+        addDeps(deps, ModDependency.Kind.BREAKS, delegate.getBreaks());
+        return deps;
+    }
+
+    @Override
+    public ContactInformation getContact() {
+        return new ContactInformation(delegate.getContact());
+    }
+
+    @Override
+    public List<String> getLicense() {
+        return new ArrayList<>(delegate.getLicense());
+    }
+
+    @Override
+    public Optional<String> getIconPath(int size) {
+        String icon = delegate.getIconPath();
+        return icon == null || icon.isBlank() ? Optional.empty() : Optional.of(icon);
+    }
+
+    @Override
+    public Map<String, CustomValue> getCustomValues() {
+        Map<String, CustomValue> out = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> e : delegate.getCustomValues().entrySet()) {
+            out.put(e.getKey(), CustomValue.of(e.getValue()));
         }
         return out;
+    }
+
+    private static void addDeps(List<ModDependency> target, ModDependency.Kind kind,
+                               Map<String, String> ranges) {
+        for (Map.Entry<String, String> e : ranges.entrySet()) {
+            target.add(new ModDependency(kind, e.getKey(), List.of(), List.of()));
+        }
+    }
+
+    private static List<Person> toPersons(String raw) {
+        List<Person> persons = new ArrayList<>();
+        if (raw == null || raw.isBlank()) {
+            return persons;
+        }
+        Set<String> seen = new LinkedHashSet<>();
+        for (String part : raw.split(",")) {
+            String name = part.trim();
+            if (!name.isEmpty() && seen.add(name)) {
+                persons.add(new Person(name, ContactInformation.EMPTY));
+            }
+        }
+        return persons;
     }
 }

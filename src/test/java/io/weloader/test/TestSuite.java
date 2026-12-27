@@ -30,6 +30,7 @@ import io.weloader.ui.ModViewEntry;
 import io.weloader.core.resource.DirResourceAccessor;
 import io.weloader.exception.DependencyException;
 import io.weloader.exception.DuplicateRegistrationException;
+import io.weloader.exception.ModEntrypointException;
 import io.weloader.exception.ModParseException;
 import io.weloader.inject.InjectContext;
 import io.weloader.inject.InjectorRegistry;
@@ -37,14 +38,43 @@ import io.weloader.inject.WeaveInjector;
 import io.weloader.integrate.weave.WeaveAdapter;
 import io.weloader.exception.WeLoaderException;
 import io.weloader.core.compat.KotlinEntrypointResolver;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.fabric.api.event.EventFactory;
+import net.fabricmc.fabric.api.util.Identifier;
+import net.fabricmc.fabric.api.util.TriState;
+import net.fabricmc.loader.api.EntrypointException;
+import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.ObjectShare;
+import net.fabricmc.loader.api.Version;
+import net.fabricmc.loader.api.metadata.ContactInformation;
+import net.fabricmc.loader.api.metadata.CustomValue;
+import net.fabricmc.loader.api.metadata.ModDependency;
+import net.fabricmc.loader.api.metadata.ModEnvironment;
+import net.neoforged.bus.api.ICancellableEvent;
+import net.neoforged.bus.api.IFilter;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.capabilities.ICapabilityProvider;
+import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.NewRegistryEvent;
+import net.neoforged.neoforge.registries.RegisterEvent;
+import net.neoforged.neoforge.registries.RegistryBuilder;
+import net.neoforged.neoforge.registries.ResourceLocation;
 import io.weloader.mod.EntrypointRef;
 import io.weloader.mod.LoadStage;
 import io.weloader.mod.ModContainer;
 import io.weloader.mod.ModMetadata;
 import io.weloader.mod.ModSide;
 import io.weloader.mod.ModSource;
+import io.weloader.test.fixture.DemoAmbiguity;
 import io.weloader.test.fixture.DemoCompanion;
+import io.weloader.test.fixture.DemoCompanionMember;
 import io.weloader.test.fixture.DemoFieldHolder;
+import io.weloader.test.fixture.DemoFnHolder;
+import io.weloader.test.fixture.DemoFunctional;
+import io.weloader.test.fixture.DemoInstanceMethodHolder;
 import io.weloader.test.fixture.DemoMethodHolder;
 import io.weloader.test.fixture.DemoObject;
 import io.weloader.test.fixture.DemoPlain;
@@ -75,6 +105,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.jar.JarFile;
 
 import org.objectweb.asm.ClassWriter;
@@ -126,6 +157,11 @@ public final class TestSuite {
             testFabricMetadata();
             testKotlinEntrypointAdapter();
             testNeoForgeMetadata();
+            testKotlinAdapterV2();
+            testFabricFacadeV2();
+            testNeoBusV2();
+            testRegistryShells();
+            testB2Facades();
             testVersionRanges();
             testBadModIsolation();
             testMalformedRejection();
@@ -154,6 +190,20 @@ public final class TestSuite {
             failures++;
             FAILURE_MESSAGES.add(msg);
             Log.error("CHECK FAIL: " + msg);
+        }
+    }
+
+    /**
+     * 标签在前的三参断言重载：{@code check(label, expected, actual)}，按 {@link Objects#equals} 比较。
+     */
+    private static void check(String label, Object expected, Object actual) {
+        checks++;
+        if (java.util.Objects.equals(expected, actual)) {
+            Log.info("CHECK OK: " + label);
+        } else {
+            failures++;
+            FAILURE_MESSAGES.add(label + "，期望 " + expected + "，实际 " + actual);
+            Log.error("CHECK FAIL: " + label + "，期望 " + expected + "，实际 " + actual);
         }
     }
 
@@ -603,6 +653,365 @@ public final class TestSuite {
     /**
      * 测试 13：版本范围语法：^、~、比较符、区间、逗号 AND、非法版本。
      */
+    /**
+     * B1 Fabric Loader 门面补强：ObjectShare、元数据子类型、依赖类型、联系信息、自定义值、
+     * 环境类型与安全默认值，含负例（缺失键、未知容器、空键）。
+     */
+    private static void testFabricFacadeV2() {
+        ObjectShare share = new ObjectShare();
+        check("ObjectShare.put 首次返回旧值 null", null, share.put("mymod:k1", "v1"));
+        check("ObjectShare.get", "v1", share.get("mymod:k1"));
+        check("ObjectShare.putIfAbsent 已存在返回旧值", "v1", share.putIfAbsent("mymod:k1", "v2"));
+        check("ObjectShare.get 未覆盖", "v1", share.get("mymod:k1"));
+        Object[] awaited = new Object[1];
+        share.whenAvailable("mymod:k2", (k, v) -> awaited[0] = v);
+        share.put("mymod:k2", "v2");
+        check("ObjectShare.whenAvailable 回调", "v2", awaited[0]);
+        check("ObjectShare.remove 返回旧值", "v1", share.remove("mymod:k1"));
+        check("ObjectShare.get 移除后", null, share.get("mymod:k1"));
+        check("ObjectShare.null key 安全", null, share.get(null));
+        share.clear();
+
+        FabricLoader loader = FabricLoader.getInstance();
+        check("FabricLoader.getObjectShare 单例", true, loader.getObjectShare() != null);
+        check("FabricLoader.isDevelopmentEnvironment 安全默认", false, loader.isDevelopmentEnvironment());
+        check("FabricLoader.getEnvironmentType 默认 CLIENT", EnvType.CLIENT, loader.getEnvironmentType());
+        check("FabricLoader.getLaunchArguments 空数组", 0, loader.getLaunchArguments(false).length);
+        check("FabricLoader.isModLoaded 未知", false, loader.isModLoaded("does-not-exist"));
+        check("FabricLoader.getModContainer 未知", false, loader.getModContainer("does-not-exist").isPresent());
+        check("FabricLoader.getAllMods 空", 0, loader.getAllMods().size());
+
+        ModMetadata meta = new ModMetadata.Builder()
+                .id("facade-v2")
+                .name("Facade V2")
+                .version("2.0.0")
+                .type("fabric")
+                .provide("alias-one")
+                .environment("client")
+                .contact("homepage", "https://example.com")
+                .license("MIT")
+                .iconPath("assets/icon.png")
+                .customValue("custom", 42)
+                .depend("dep-a", "*")
+                .suggest("opt-a", ">=1.0")
+                .conflict("bad-a", "*")
+                .breakDependency("old-a", "<2.0")
+                .build();
+        FabricMetadata fabric = new FabricMetadata(meta);
+        check("FabricMetadata.getType", "fabric", fabric.getType());
+        check("FabricMetadata.getProvides 数量", 1, fabric.getProvides().size());
+        check("FabricMetadata.getEnvironment CLIENT", ModEnvironment.CLIENT, fabric.getEnvironment());
+        check("FabricMetadata.getContact homepage", "https://example.com", fabric.getContact().get(ContactInformation.HOMEPAGE).orElse(null));
+        check("FabricMetadata.getContact 未知键空", false, fabric.getContact().get("nope").isPresent());
+        check("FabricMetadata.getLicense", "MIT", fabric.getLicense().get(0));
+        check("FabricMetadata.getIconPath", "assets/icon.png", fabric.getIconPath(16).orElse(null));
+        check("FabricMetadata.getCustomValue", 42, fabric.getCustomValue("custom").getAsNumber().intValue());
+        check("FabricMetadata.getCustomValue 缺失", null, fabric.getCustomValue("missing"));
+        check("FabricMetadata.containsCustomValue", true, fabric.containsCustomValue("custom"));
+        check("FabricMetadata.getDependencies 数量", 4, fabric.getDependencies().size());
+
+        ModDependency depends = firstDep(fabric, ModDependency.Kind.DEPENDS);
+        check("ModDependency.DEPENDS id", "dep-a", depends.getModId());
+        check("ModDependency.DEPENDS isPositive", true, depends.getKind().isPositive());
+        check("ModDependency.DEPENDS isSoft", false, depends.getKind().isSoft());
+        ModDependency suggests = firstDep(fabric, ModDependency.Kind.SUGGESTS);
+        check("ModDependency.SUGGESTS isSoft", true, suggests.getKind().isSoft());
+        ModDependency conflicts = firstDep(fabric, ModDependency.Kind.CONFLICTS);
+        check("ModDependency.CONFLICTS isPositive", false, conflicts.getKind().isPositive());
+        check("Kind.parse 未知回落 DEPENDS", ModDependency.Kind.DEPENDS, ModDependency.Kind.parse("xyz"));
+
+        CustomValue cv = CustomValue.of(List.of("a", "b"));
+        check("CustomValue 数组 size", 2, cv.size());
+        check("CustomValue 数组元素", "a", cv.get(0).getAsString());
+        check("CustomValue 越界 null", null, cv.get(9));
+        CustomValue obj = CustomValue.of(Map.of("k", "v"));
+        check("CustomValue 对象 containsKey", true, obj.containsKey("k"));
+        check("CustomValue 对象 get", "v", obj.get("k").getAsString());
+
+        Version parsed;
+        try {
+            parsed = Version.parse("1.2.3");
+        } catch (net.fabricmc.loader.util.version.VersionParsingException e) {
+            throw new AssertionError("Version.parse 不应抛异常", e);
+        }
+        check("Version.parse 友好串", "1.2.3", parsed.getFriendlyString());
+        EntrypointException entryEx = new EntrypointException("boom", "main");
+        check("EntrypointException.getKey", "main", entryEx.getKey());
+    }
+
+    private static ModDependency firstDep(FabricMetadata fabric, ModDependency.Kind kind) {
+        for (ModDependency dep : fabric.getDependencies()) {
+            if (dep.getKind() == kind) {
+                return dep;
+            }
+        }
+        throw new AssertionError("缺少依赖类型: " + kind);
+    }
+
+    /**
+     * B1 Kotlin/FLK 适配器补强：句柄格式校验、同名歧义、实例方法、companion 成员、
+     * 函数式接口代理；负例（非法句柄、缺失类、歧义成员）。
+     */
+    private static void testKotlinAdapterV2() {
+        ClassLoader loader = TestSuite.class.getClassLoader();
+
+        // 实例方法引用：回落默认适配器构造实例，再绑定非静态方法
+        KotlinEntrypointResolver.Resolved instanceMethod = KotlinEntrypointResolver.resolve(
+                loader, EntrypointRef.of("kotlin", DemoInstanceMethodHolder.class.getName() + "::create"), "v2");
+        check("实例方法引用返回实例", true, instanceMethod.instance() instanceof DemoInstanceMethodHolder);
+
+        // companion 对象成员引用
+        KotlinEntrypointResolver.Resolved companion = KotlinEntrypointResolver.resolve(
+                loader, EntrypointRef.of("kotlin", DemoCompanionMember.class.getName() + "::value"), "v2");
+        check("companion 成员引用", "companion-member", companion.instance());
+
+        // 函数式接口句柄代理
+        KotlinEntrypointResolver.Resolved proxy = KotlinEntrypointResolver.resolve(
+                loader,
+                EntrypointRef.of("kotlin", DemoFnHolder.class.getName() + "::handler"),
+                "v2",
+                DemoFunctional.class);
+        check("函数式代理类型", true, proxy.instance() instanceof DemoFunctional);
+        check("函数式代理回调", "proxy-ok", ((DemoFunctional) proxy.instance()).run());
+
+        // 负例：字段与方法同名歧义
+        expectEntrypointError("歧义成员",
+                EntrypointRef.of("kotlin", DemoAmbiguity.class.getName() + "::foo"));
+
+        // 负例：非法句柄（多个 ::）
+        expectEntrypointError("非法句柄格式",
+                EntrypointRef.of("kotlin", "io.weloader.test.fixture.DemoAmbiguity::foo::bar"));
+
+        // 负例：缺失类
+        expectEntrypointError("缺失入口类",
+                EntrypointRef.of("kotlin", "io.nope.Missing::x"));
+    }
+
+    private static void expectEntrypointError(String label, EntrypointRef ref) {
+        try {
+            KotlinEntrypointResolver.resolve(TestSuite.class.getClassLoader(), ref, "v2");
+            check(label + " 应抛异常", false, true);
+        } catch (ModEntrypointException e) {
+            check(label + " 抛 ModEntrypointException", true, true);
+        }
+    }
+
+    /**
+     * B1 总线补强：优先级排序、子类/超类型匹配、@SubscribeEvent 扫描、可取消事件、
+     * 过滤器重载占位；负例（null 监听/订阅者）。
+     */
+    private static void testNeoBusV2() {
+        NeoBus bus = new NeoBus();
+        List<String> order = new ArrayList<>();
+        bus.addListener(NeoBusBaseEvent.class, net.neoforged.bus.api.EventPriority.LOW, e -> order.add("low"));
+        bus.addListener(NeoBusBaseEvent.class, net.neoforged.bus.api.EventPriority.HIGHEST, e -> order.add("highest"));
+        bus.addListener(NeoBusBaseEvent.class, net.neoforged.bus.api.EventPriority.NORMAL, e -> order.add("normal"));
+        bus.post(new NeoBusBaseEvent());
+        check("NeoBus 优先级排序", List.of("highest", "normal", "low"), new ArrayList<>(order));
+
+        // 子类事件派发到父类监听
+        NeoBus parentBus = new NeoBus();
+        List<String> subtypeHits = new ArrayList<>();
+        parentBus.addListener(NeoBusBaseEvent.class, e -> subtypeHits.add("parent"));
+        parentBus.post(new NeoBusSubEvent());
+        check("NeoBus 子类匹配父类监听", 1, subtypeHits.size());
+
+        // @SubscribeEvent 方法扫描
+        NeoBus scanBus = new NeoBus();
+        ScanSubscriber subscriber = new ScanSubscriber();
+        scanBus.addListener(subscriber);
+        scanBus.post(new NeoBusBaseEvent());
+        check("SubscribeEvent 扫描方法命中", 1, subscriber.hits);
+
+        // 可取消事件（门面 ICancellableEvent）
+        NeoBus cancelBus = new NeoBus();
+        CancellableFixture event = new CancellableFixture();
+        cancelBus.addListener(CancellableFixture.class, e -> e.setCanceled(true));
+        check("ICancellableEvent 派发后被监听取消", false, cancelBus.post(event));
+        check("ICancellableEvent 已取消", true, event.isCanceled());
+        check("ICancellableEvent 取消后 post 返回 false", false, cancelBus.post(event));
+
+        // 过滤器重载占位：不抛错，登记一条监听
+        NeoBus filterBus = new NeoBus();
+        IFilter<NeoBusBaseEvent> filter = e -> true;
+        filterBus.addListener(NeoBusBaseEvent.class, net.neoforged.bus.api.EventPriority.NORMAL,
+                e -> { }, filter);
+        check("过滤器重载占位登记", 1, filterBus.listenerCount());
+
+        // 负例：null 监听/订阅者不登记
+        NeoBus nullBus = new NeoBus();
+        nullBus.addListener(NeoBusBaseEvent.class, (net.neoforged.bus.api.IEventListener<NeoBusBaseEvent>) null);
+        nullBus.addListener(null, null);
+        nullBus.addListener((Object) null);
+        check("null 监听/订阅者不登记", 0, nullBus.listenerCount());
+    }
+
+    /**
+     * B1 注册表/能力壳：DeferredRegister 登记与重复注册、句柄未绑定安全默认、
+     * 注册事件与能力事件内存位；负例（未绑定 value() 抛隔离异常、重复注册）。
+     */
+    private static void testRegistryShells() {
+        DeferredRegister<String> register = DeferredRegister.create("mymod", "test:registry");
+        DeferredHolder<String, String> alpha = register.register("alpha", () -> "A");
+        DeferredHolder<String, String> beta = register.register("beta", () -> "B");
+        check("DeferredRegister.getEntries 数量", 2, register.getEntries().size());
+        check("DeferredHolder.getId", "mymod:alpha", alpha.getId().toString());
+        check("DeferredHolder.isBound 未绑定", false, alpha.isBound());
+        check("DeferredHolder.get 供应商值", "A", alpha.get());
+        check("DeferredHolder.asOptional 未绑定有值", "A", alpha.asOptional().orElse(null));
+        check("DeferredHolder beta 供应商值", "B", beta.get());
+
+        try {
+            register.register("alpha", () -> "DUP");
+            check("重复注册应抛异常", false, true);
+        } catch (DuplicateRegistrationException expected) {
+            check("重复注册抛 DuplicateRegistrationException", true, true);
+        }
+
+        try {
+            alpha.value();
+            check("未绑定 value() 应抛隔离异常", false, true);
+        } catch (IllegalStateException expected) {
+            check("未绑定 value() 抛 IllegalStateException", true, true);
+        }
+
+        RegisterEvent registerEvent = new RegisterEvent();
+        ResourceLocation regId = new ResourceLocation("mymod", "items");
+        registerEvent.register(regId, new ResourceLocation("mymod", "sword"), () -> "sword");
+        check("RegisterEvent 登记数量", 1, registerEvent.getEntries().size());
+
+        NewRegistryEvent newRegistry = new NewRegistryEvent();
+        RegistryBuilder builder = new RegistryBuilder(regId).sync(true).keep(true);
+        newRegistry.create(builder);
+        check("NewRegistryEvent 构建器数量", 1, newRegistry.getBuilders().size());
+        check("RegistryBuilder.sync", true, builder.isSync());
+        check("RegistryBuilder.keep", true, builder.isKeep());
+        check("RegistryBuilder.build B2 返回 null", null, builder.build());
+
+        RegisterCapabilitiesEvent caps = new RegisterCapabilitiesEvent();
+        ICapabilityProvider<Object, Object, String> provider = (o, c) -> "cap";
+        caps.registerItem(new Object(), null, provider);
+        check("RegisterCapabilitiesEvent 物品能力登记", 1, caps.getItemProviders().size());
+    }
+
+    /**
+     * B2 门面无头可测切片：TriState / Identifier / EventFactory 注册派发，以及生成的
+     * NeoForge 事件壳基类链、可取消标记与总线派发/取消传播。MC 运行时切片均为 BLOCKED-on-real-MC。
+     */
+    private static void testB2Facades() throws Exception {
+        // TriState 纯数据模型
+        check("TriState.of(true)=TRUE", TriState.TRUE, TriState.of(true));
+        check("TriState.of(false)=FALSE", TriState.FALSE, TriState.of(false));
+        check("TriState.of(null)=DEFAULT", TriState.DEFAULT, TriState.of((Boolean) null));
+        check("TRUE.get", true, TriState.TRUE.get());
+        check("FALSE.get", false, TriState.FALSE.get());
+        check("DEFAULT.getBoxed 为 null", null, TriState.DEFAULT.getBoxed());
+        check("TRUE.getBoxed", true, TriState.TRUE.getBoxed());
+        check("DEFAULT.orElse 回落", true, TriState.DEFAULT.orElse(true));
+        check("TRUE.orElse 不回落", true, TriState.TRUE.orElse(false));
+        check("TRUE.map 出值", Optional.of("yes"), TriState.TRUE.map(b -> "yes"));
+        check("DEFAULT.map 空 Optional", Optional.empty(), TriState.DEFAULT.map(b -> "yes"));
+
+        // Identifier 纯标识模型
+        Identifier id = new Identifier("mymod:sword");
+        check("Identifier 命名空间", "mymod", id.getNamespace());
+        check("Identifier 路径", "sword", id.getPath());
+        check("Identifier toString", "mymod:sword", id.toString());
+        check("Identifier 默认命名空间", "minecraft", new Identifier("apple").getNamespace());
+        check("Identifier 等值", true, id.equals(new Identifier("mymod", "sword")));
+
+        // EventFactory 数组式注册与 invoker 聚合
+        List<String> hits = new ArrayList<>();
+        RecordingCallback l1 = arg -> hits.add("l1:" + arg);
+        RecordingCallback l2 = arg -> hits.add("l2:" + arg);
+        Event<RecordingCallback> event = EventFactory.createArrayBacked(RecordingCallback.class,
+                listeners -> arg -> {
+                    for (RecordingCallback l : listeners) {
+                        l.call(arg);
+                    }
+                });
+        event.register(l1);
+        event.register(l2);
+        check("Event invoker 非空", true, event.invoker() != null);
+        event.invoker().call("x");
+        check("Event 两监听均被派发", 2, hits.size());
+
+        // FAPI 现役模块门面壳可加载（存在性，MC 绑定行为 BLOCKED-on-real-MC）
+        check("FAPI 物品设置门面可加载", true,
+                Class.forName("net.fabricmc.fabric.api.item.v1.FabricItemSettings") != null);
+        check("FAPI 网络门面可加载", true,
+                Class.forName("net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking") != null);
+        check("FAPI 战利品事件门面可加载", true,
+                Class.forName("net.fabricmc.fabric.api.loot.v2.LootTableEvents") != null);
+        check("FAPI 传输存储门面可加载", true,
+                Class.forName("net.fabricmc.fabric.api.transfer.v1.storage.Storage") != null);
+
+        // NeoForge 生成事件壳：基类链与可取消标记（反射，不触达 MC 运行时）
+        Class<?> pe = Class.forName("net.neoforged.neoforge.event.entity.ProjectileImpactEvent");
+        check("Neo 事件实现 ICancellableEvent", true, ICancellableEvent.class.isAssignableFrom(pe));
+        check("Neo 实体事件继承 EntityEvent", "EntityEvent", pe.getSuperclass().getSimpleName());
+        Class<?> ss = Class.forName("net.neoforged.neoforge.event.server.ServerStartedEvent");
+        check("Neo 服务端事件继承 ServerLifecycleEvent", "ServerLifecycleEvent", ss.getSuperclass().getSimpleName());
+        Class<?> ex = Class.forName("net.neoforged.neoforge.event.level.ExplosionEvent");
+        check("Neo 爆炸事件继承 Event", "Event", ex.getSuperclass().getSimpleName());
+        Class<?> lt = Class.forName("net.neoforged.neoforge.event.entity.living.LivingDeathEvent");
+        check("Neo 生活事件继承 LivingEvent", "LivingEvent", lt.getSuperclass().getSimpleName());
+
+        // NeoBus 派发到生成事件类型
+        NeoBus b2 = new NeoBus();
+        List<String> neoHits = new ArrayList<>();
+        b2.addListener(pe, e -> neoHits.add("hit"));
+        Object peInstance = pe.getDeclaredConstructor().newInstance();
+        check("非取消事件 post 返回 true", true, b2.post(peInstance));
+        check("总线监听命中生成事件", 1, neoHits.size());
+
+        // 可取消生成事件的取消标志传播
+        NeoBus b3 = new NeoBus();
+        b3.addListener(pe, e -> ((ICancellableEvent) e).setCanceled(true));
+        Object peCancel = pe.getDeclaredConstructor().newInstance();
+        check("可取消生成事件 post 返回 false", false, b3.post(peCancel));
+        check("生成事件已被标记取消", true, ((ICancellableEvent) peCancel).isCanceled());
+    }
+
+    /** B2 EventFactory 测试用回调函数式接口。 */
+    @FunctionalInterface
+    private interface RecordingCallback {
+        void call(Object arg);
+    }
+
+    /** 总线扫描夹具：标注 {@link SubscribeEvent} 的单参方法。 */
+    private static final class ScanSubscriber {
+        private int hits;
+
+        @SubscribeEvent
+        private void onEvent(NeoBusBaseEvent event) {
+            hits++;
+        }
+    }
+
+    /** 总线测试基事件。 */
+    private static class NeoBusBaseEvent {
+    }
+
+    /** 总线测试子事件。 */
+    private static final class NeoBusSubEvent extends NeoBusBaseEvent {
+    }
+
+    /** 可取消事件夹具。 */
+    private static final class CancellableFixture implements ICancellableEvent {
+        private boolean canceled;
+
+        @Override
+        public boolean isCanceled() {
+            return canceled;
+        }
+
+        @Override
+        public void setCanceled(boolean canceled) {
+            this.canceled = canceled;
+        }
+    }
+
     private static void testVersionRanges() {
         Log.info("--- 测试组 13：版本范围判定 ---");
         check(VersionRange.matches("^1.2.3", "1.2.3"), "^ 基线版本满足");

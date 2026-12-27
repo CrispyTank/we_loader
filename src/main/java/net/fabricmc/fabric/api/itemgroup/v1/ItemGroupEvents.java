@@ -1,0 +1,26 @@
+package net.fabricmc.fabric.api.itemgroup.v1;
+
+import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.fabric.api.util.Identifier;
+import net.fabricmc.fabric.api.util.TriState;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.Optional;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import java.util.function.Function;
+import java.util.function.BiFunction;
+
+/** B2 兼容门面，对应上游 net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents。BLOCKED-on-real-MC：绑定 MC 运行时的回调/求值在无头环境未验证；方法签名骨架自研，MC 对象以 Object/泛型占位。 */
+public class ItemGroupEvents {
+    public static final Event<Object> MODIFY_ENTRIES_ALL = null;
+    /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
+    public interface ModifyEntries {
+        void modifyEntries(Object entries);
+    }
+    /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
+    public interface ModifyEntriesAll {
+        void modifyEntries(Object group, Object entries);
+    }
+}

@@ -57,7 +57,7 @@
 
 - **随产物分发**：自有 MIT 代码 + vendored weave（Weave Custom License / `LicenseRef-Weave-Custom`）+ ASM（BSD-3-Clause）+ Kotlin stdlib/coroutines 运行时（Apache-2.0）；再分发须保留对应版权声明、许可声明与免责条款。
 - **适配层边界**：`io.weloader.integrate.weave.WeaveAdapter` 等 WE 侧适配层是独立编写的胶水层，不是 weave 源码的派生作品；vendored weave 类随主 jar 分发时沿用其自研许可。
-- **仅参考、不分发**：Fabric Loader 与 NeoForge 代码均未进入主 jar 或源码包；构建后扫描复核不存在 `net/fabricmc`、`net/neoforged`、`net/minecraftforge` 条目。
+- **仅参考、不分发**：Fabric Loader / Fabric API 与 NeoForge 的上游 jar / `.class` / 源码均未进入主 jar 或源码包；构建后扫描复核：`net/minecraftforge/**` 一律禁止，`net/fabricmc/**`、`net/neoforged/**` 仅允许 WE 自研门面白名单前缀（见 THIRD_PARTY_NOTICES 第 4 节），白名单外的上游包名/构件即判失败。
 - **兼容层独立编写**：元数据格式解析与入口映射为本项目独立实现，不复制、不派生上游源码。
 - **LGPL 传染性边界**：未包含任何 NeoForge 代码，LGPL copyleft 义务不延伸到本项目；将来若引入 NeoForge 派生代码，须单独隔离并按 LGPL-2.1-only 履行源码提供、再许可与声明义务。
 - **Apache 边界**：Apache-2.0 专利授权与署名义务仅在实际包含 Apache 组件代码时适用；当前产物不含其代码，该义务不触发。
