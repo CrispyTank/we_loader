@@ -1,5 +1,6 @@
 package io.weloader.core.compat.neoforge;
 
+import io.weloader.api.event.CancelableEvent;
 import net.neoforged.bus.api.IEventListener;
 import net.neoforged.bus.api.IEventBus;
 
@@ -9,7 +10,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 单模组 FML 事件总线实现。按事件类型保存监听，派发时精确匹配类型。
+ * 单模组 FML 事件总线实现。按事件类型保存监听，派发时精确匹配类型；
+ * 可取消事件委托 WE 核心 {@link CancelableEvent} 语义，派发后回传取消状态。
  */
 public final class NeoBus implements IEventBus {
 
@@ -26,21 +28,24 @@ public final class NeoBus implements IEventBus {
     }
 
     @Override
-    public void post(Object event) {
+    public boolean post(Object event) {
         if (event == null) {
-            return;
+            return true;
         }
         List<IEventListener<Object>> list = listeners.get(event.getClass());
-        if (list == null) {
-            return;
-        }
-        for (IEventListener<Object> listener : list) {
-            try {
-                listener.invoke(event);
-            } catch (Throwable t) {
-                io.weloader.util.Log.error("NeoForge 总线监听执行失败，已隔离: " + t.getMessage());
+        if (list != null) {
+            for (IEventListener<Object> listener : list) {
+                try {
+                    listener.invoke(event);
+                } catch (Throwable t) {
+                    io.weloader.util.Log.error("NeoForge 总线监听执行失败，已隔离: " + t.getMessage());
+                }
             }
         }
+        if (event instanceof CancelableEvent cancelable) {
+            return !cancelable.isCanceled();
+        }
+        return true;
     }
 
     /**

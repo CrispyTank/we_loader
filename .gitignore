@@ -19,3 +19,6 @@ logs/
 .DS_Store
 *.tmp
 *.log
+
+# 本地发布凭据（不入库）
+ACCESS.local.env

@@ -1,10 +1,16 @@
 package io.weloader.core;
 
 import io.weloader.api.annotation.Entrypoint;
+import io.weloader.api.config.ModConfig;
 import io.weloader.api.context.ModContext;
 import io.weloader.api.context.ModLogger;
 import io.weloader.api.event.EventBus;
 import io.weloader.api.event.LifecycleEvent;
+import io.weloader.api.event.ModConstructEvent;
+import io.weloader.api.event.ModInitEvent;
+import io.weloader.api.event.ModReadyEvent;
+import io.weloader.api.event.ResourceReloadEvent;
+import io.weloader.api.registry.ContentRegistry;
 import io.weloader.api.registry.Registry;
 import io.weloader.classloader.ModClassLoader;
 import io.weloader.compat.fabric.FabricMetadataParser;
@@ -12,6 +18,7 @@ import io.weloader.compat.neoforge.NeoForgeMetadataParser;
 import io.weloader.compat.we.WeNativeMetadataParser;
 import io.weloader.core.compat.CompatRegistry;
 import io.weloader.core.compat.KotlinEntrypointResolver;
+import io.weloader.core.compat.fabric.FabricEntrypointDispatcher;
 import io.weloader.core.compat.neoforge.NeoBusRegistry;
 import io.weloader.core.resource.DirResourceAccessor;
 import net.fabricmc.fabric.api.client.lifecycle.v1.ClientLifecycleEvents;
@@ -400,7 +407,8 @@ public final class ModLoader {
 
         ModLogger logger = new ModLoggerImpl(supplemented.getId());
         ModContext context = new ModContext(supplemented.getId(), supplemented.getName(),
-                supplemented.getVersion(), logger, bus, new Registry<>());
+                supplemented.getVersion(), logger, bus, new Registry<>(),
+                new ContentRegistry(), new ModConfig(supplemented.getId()));
         container.setContext(context);
 
         bus.subscribe(instance);
@@ -507,6 +515,7 @@ public final class ModLoader {
             Log.setStage(stageTag(stage));
             Log.info("进入生命周期阶段: " + stage);
             bus.post(new LifecycleEvent(stage));
+            postStageLifecycle(stage);
             injectorRegistry.dispatchStage(stage);
             for (Runtime runtime : runtimes) {
                 ModContainer container = runtime.container;
@@ -562,6 +571,36 @@ public final class ModLoader {
         }
     }
 
+    private void postStageLifecycle(LoadStage stage) {
+        ModSide side = resolveSide();
+        switch (stage) {
+            case CONSTRUCT:
+                bus.post(new ModConstructEvent(side));
+                break;
+            case INIT:
+                bus.post(new ModInitEvent(side));
+                break;
+            case POST_INIT:
+                bus.post(new ResourceReloadEvent("lifecycle"));
+                break;
+            case READY:
+                bus.post(new ModReadyEvent(side));
+                break;
+            default:
+                break;
+        }
+    }
+
+    private ModSide resolveSide() {
+        for (Runtime runtime : runtimes) {
+            if (runtime.container.getState() != ModState.FAILED) {
+                ModSide side = runtime.container.getMetadata().getSide();
+                return side == null ? ModSide.MAIN : side;
+            }
+        }
+        return ModSide.MAIN;
+    }
+
     private void dispatchCompatStage(LoadStage stage) {
         if (stage == LoadStage.INIT) {
             for (Runtime runtime : runtimes) {
@@ -570,6 +609,7 @@ public final class ModLoader {
                     continue;
                 }
                 String id = container.getMetadata().getId();
+                FabricEntrypointDispatcher.dispatch(container);
                 Log.info("FMLCommonSetupEvent 派发: " + id);
                 NeoBusRegistry.busFor(id).post(new FMLCommonSetupEvent());
             }

@@ -5,33 +5,40 @@ import io.weloader.util.Log;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 极简事件总线。
+ * 事件总线。
  *
  * <p>订阅：把对象实例上所有 {@link EventHandler} 方法登记进来；
- * 派发：按注册顺序依次调用订阅者；单个订阅者抛错被捕获记录，不影响其余订阅者。</p>
+ * 派发：按优先级从高到低调用订阅者，同优先级保持注册顺序；单个订阅者抛错被捕获
+ * 记录，不影响其余订阅者（异常隔离语义不变）。</p>
  */
 public class EventBus {
 
     private static final class Subscriber {
         private final Object instance;
         private final Method method;
+        private final int priority;
+        private final int index;
 
-        private Subscriber(Object instance, Method method) {
+        private Subscriber(Object instance, Method method, int priority, int index) {
             this.instance = instance;
             this.method = method;
+            this.priority = EventPriority.clamp(priority);
+            this.index = index;
         }
     }
 
     private final List<Subscriber> subscribers = new ArrayList<>();
     private final Map<Class<?>, Boolean> subscribed = new ConcurrentHashMap<>();
+    private int sequence = 0;
 
     /**
-     * 扫描实例上的 {@link EventHandler} 方法并订阅。
+     * 扫描实例上的 {@link EventHandler} 方法并订阅，优先级取注解 {@code priority}。
      *
      * @param instance 模组对象实例
      */
@@ -50,12 +57,15 @@ public class EventBus {
                 continue;
             }
             method.setAccessible(true);
-            subscribers.add(new Subscriber(instance, method));
+            int priority = method.getAnnotation(EventHandler.class).priority();
+            synchronized (subscribers) {
+                subscribers.add(new Subscriber(instance, method, priority, sequence++));
+            }
         }
     }
 
     /**
-     * 发布事件，按注册顺序派发给所有匹配的订阅者。
+     * 发布事件，按优先级（高→低）派发给类型匹配的订阅者；同优先级保持注册顺序。
      *
      * @param event 事件对象
      */
@@ -67,6 +77,8 @@ public class EventBus {
         synchronized (subscribers) {
             snapshot = new ArrayList<>(subscribers);
         }
+        snapshot.sort(Comparator.comparingInt((Subscriber s) -> s.priority).reversed()
+                .thenComparingInt(s -> s.index));
         for (Subscriber subscriber : snapshot) {
             Class<?> paramType = subscriber.method.getParameterTypes()[0];
             if (!paramType.isInstance(event)) {

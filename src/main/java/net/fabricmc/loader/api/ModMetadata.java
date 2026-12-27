@@ -39,4 +39,9 @@ public interface ModMetadata {
      * @return 贡献者列表
      */
     List<String> getContributors();
+
+    /**
+     * @return 必需依赖模组 id 列表（仅记录元数据，不做版本范围解析）
+     */
+    List<String> getDepends();
 }

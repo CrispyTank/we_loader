@@ -5,8 +5,9 @@
 | 包 | 可见性 | 说明 |
 | --- | --- | --- |
 | `io.weloader.api.annotation` | 模组可见 | 注解：`@Mod`、`@Entrypoint`、`@EventHandler` |
-| `io.weloader.api.event` | 模组可见 | 事件总线与事件：`EventBus`、`Event`、`LifecycleEvent`、`RegistryEvent` |
-| `io.weloader.api.registry` | 模组可见 | `Registry<T>` |
+| `io.weloader.api.event` | 模组可见 | 事件总线与事件：`EventBus`、`Event`、`CancelableEvent`、`EventPriority`、`LifecycleEvent`、`RegistryEvent`、`ModConstructEvent`/`ModInitEvent`/`ModReadyEvent`、`ResourceReloadEvent` |
+| `io.weloader.api.registry` | 模组可见 | `Registry<T>` 与内容描述符：`ContentRegistry`、`ContentCategory`、`ContentDescriptor`、`ItemDescriptor`、`BlockDescriptor`、`EntityTypeDescriptor` |
+| `io.weloader.api.config` | 模组可见 | 配置门面：`ModConfig`、`ConfigValue<T>` |
 | `io.weloader.api.context` | 模组可见 | `ModContext`、`ModLogger` |
 | `io.weloader.core` | 内部 | 加载器引擎，不对模组暴露 |
 | `io.weloader.compat` | 内部 | 格式兼容层 |
@@ -38,18 +39,21 @@
 
 ### `@EventHandler`
 
-标注事件订阅方法，参数为 `Event` 子类。
+标注事件订阅方法，参数为 `Event` 子类。`priority` 可选，默认 `NORMAL`（`HIGHEST`/`HIGH`/`NORMAL`/`LOW`/`LOWEST`），数值越大越先派发。
 
 ## 上下文 `ModContext`
 
 | 方法 | 返回类型 | 说明 |
 | --- | --- | --- |
 | `getModId()` | `String` | 模组 id |
+| `getNamespace()` | `String` | 模组命名空间（同模组 id） |
 | `getName()` | `String` | 显示名 |
 | `getVersion()` | `String` | 版本号 |
 | `getLogger()` | `ModLogger` | 日志门面 |
 | `getBus()` | `EventBus` | 全局事件总线 |
-| `getRegistry()` | `Registry<Object>` | 模组私有注册表 |
+| `getRegistry()` | `Registry<Object>` | 通用模组私有注册表 |
+| `getContentRegistry()` | `ContentRegistry` | 内容描述符注册表（待世界挂接） |
+| `getConfig()` | `ModConfig` | 内存态配置门面（待配置文件挂接） |
 
 ## 事件
 
@@ -65,13 +69,42 @@
 
 - `getRegistryName()` → 注册表名称（可为 null）。
 
+### `CancelableEvent`
+
+可取消事件基类：`isCanceled()` / `cancel()` / `setCanceled(boolean)`。
+
+### 生命周期事件
+
+- `ModConstructEvent` / `ModInitEvent` / `ModReadyEvent`：均为 `ModLifecycleEvent` 子类，`getStage()` 返回 `LoadStage`，`getSide()` 返回 `ModSide`。
+- `ResourceReloadEvent`：继承 `CancelableEvent`，`getReason()` 返回重载原因。
+
 ### `EventBus`
 
 | 方法 | 说明 |
 | --- | --- |
-| `subscribe(Object instance)` | 扫描实例上的 `@EventHandler` 方法并订阅 |
-| `post(Event event)` | 按注册顺序派发，订阅者异常隔离 |
+| `subscribe(Object instance)` | 扫描实例上的 `@EventHandler` 方法并订阅（取注解优先级） |
+| `post(Event event)` | 按优先级（高→低）派发，订阅者异常隔离 |
 | `subscriberCount()` | 当前订阅者数量（探针用） |
+
+## 内容描述符注册表 `ContentRegistry`
+
+| 方法 | 说明 |
+| --- | --- |
+| `register(ContentDescriptor)` | 登记；同类别重复 id 抛 `DuplicateRegistrationException` |
+| `get(ContentCategory, id)` | 按类别 + id 取回，不存在返回 null |
+| `list(ContentCategory)` | 指定类别描述符列表（注册顺序） |
+| `contains(ContentCategory, id)` | 是否已登记 |
+| `all()` | 全部描述符不可变列表 |
+
+描述符：`ItemDescriptor`（`ITEM`）、`BlockDescriptor`（`BLOCK`）、`EntityTypeDescriptor`（`ENTITY_TYPE`）、`ContentDescriptor`（基类，`property(key,value)` 自定义属性）。
+
+## 配置门面 `ModConfig`
+
+| 方法 | 说明 |
+| --- | --- |
+| `defineString/defineInt/defineBoolean(key, default)` | 定义带默认值配置项 |
+| `getString/getInt/getBoolean(key, default)` | 读取；缺键/类型不符回退默认 |
+| `getNamespace()` | 配置命名空间（模组 id） |
 
 ## 注册表 `Registry<T>`
 

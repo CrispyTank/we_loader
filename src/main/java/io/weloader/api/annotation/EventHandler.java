@@ -1,5 +1,7 @@
 package io.weloader.api.annotation;
 
+import io.weloader.api.event.EventPriority;
+
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -12,4 +14,9 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.METHOD)
 public @interface EventHandler {
+
+    /**
+     * @return 订阅优先级，默认 {@link EventPriority#NORMAL}；数值越大越先派发
+     */
+    int priority() default EventPriority.NORMAL;
 }

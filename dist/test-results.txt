@@ -38,11 +38,16 @@
 [INIT] [INFO] 进入生命周期阶段: PRE_INIT
 [INIT] [INFO] 进入生命周期阶段: INIT
 [INIT] [INFO] 入口方法回调: fabric-format-example#onInitialize
-[fabric-kotlin] FabricLoader 取容器成功: id=fabric-format-example name=Fabric 格式示例模组 version=1.0.0 authors=[WE Loader Team] loaded=true env=PRODUCTION
+[fabric-kotlin] FabricLoader 取容器成功: id=fabric-format-example name=Fabric 格式示例模组 version=1.0.0 authors=[WE Loader Team] depends=[fabric-language-kotlin] loaded=true env=PRODUCTION
 [INIT] [INFO] 入口方法回调: neoforge-format-example#onInit
 [neoforge] ModList 取容器成功: id=neoforge-format-example name=NeoForge 格式示例模组 version=1.0.0 loaded=true
 [INIT] [INFO] 入口方法回调: we-native-example#onInit
 [INIT] [INFO] [we-native-example] 原生示例模组入口被调用: we-native-example
+[INIT] [INFO] [we-native-example] 配置: greeting=hello max-items=16 enabled=true
+[INIT] [INFO] [we-native-example] 已登记内容描述符: 1 物品, 1 方块
+[INIT] [INFO] [we-native-example] 可取消事件订阅顺序=[high, low] canceled=true
+[INIT] [INFO] Fabric 客户端入口门面回调派发: fabric-format-example
+[fabric-kotlin] onInitializeClient 客户端入口回调被触发
 [INIT] [INFO] FMLCommonSetupEvent 派发: fabric-format-example
 [INIT] [INFO] FMLCommonSetupEvent 派发: neoforge-format-example
 [neoforge] FMLCommonSetupEvent 事件订阅被触发
@@ -54,7 +59,9 @@
 [BOOT] [INFO] 全部生命周期阶段完成，加载器就绪
 [BOOT] [INFO] CHECK OK: 五阶段按固定顺序触发: [CONSTRUCT, PRE_INIT, INIT, POST_INIT, READY]
 [BOOT] [INFO] CHECK OK: WE 原生示例模组初始化回调被实际调用
+[BOOT] [INFO] CHECK OK: WE 原生示例模组登记物品/方块描述符
 [BOOT] [INFO] CHECK OK: Fabric 示例 main 入口被兼容层调用
+[BOOT] [INFO] CHECK OK: Fabric 示例客户端侧入口门面回调被派发
 [BOOT] [INFO] CHECK OK: NeoForge 示例主类初始化方法被兼容层调用
 [BOOT] [INFO] CHECK OK: NeoForge 示例 FML 总线事件被派发
 [BOOT] [INFO] CHECK OK: Fabric 客户端启动完成事件被派发
@@ -63,17 +70,39 @@
 [BOOT] [ERROR] 事件订阅者执行失败，已隔离: io.weloader.test.TestSuite$BadSubscriber#onEvent，原因: null
 [BOOT] [INFO] CHECK OK: 订阅者抛异常后其余订阅者仍被调用: [first, second]
 [BOOT] [INFO] CHECK OK: 事件按注册顺序派发
+[BOOT] [INFO] --- 测试组：原生内容描述符注册表 ---
+[BOOT] [INFO] CHECK OK: 物品描述符按类别+id 取回
+[BOOT] [INFO] CHECK OK: 方块描述符归类正确
+[BOOT] [INFO] CHECK OK: contains 判定物品描述符
+[BOOT] [INFO] CHECK OK: 全部描述符数量为 2
+[BOOT] [INFO] CHECK OK: 同类别重复 id 抛 DuplicateRegistrationException
+[BOOT] [INFO] --- 测试组：原生配置门面 ---
+[BOOT] [INFO] CHECK OK: 字符串配置读取
+[BOOT] [INFO] CHECK OK: 整数配置读取
+[BOOT] [INFO] CHECK OK: 布尔配置读取
+[BOOT] [INFO] CHECK OK: 缺键字符串回退默认
+[BOOT] [INFO] CHECK OK: 缺键整数回退默认
+[BOOT] [INFO] CHECK OK: 缺键布尔回退默认
+[BOOT] [INFO] CHECK OK: 类型不符回退整数默认
+[BOOT] [INFO] --- 测试组：事件优先级与可取消 ---
+[BOOT] [INFO] CHECK OK: 高优先级先于低优先级派发: [high, low]
+[BOOT] [INFO] CHECK OK: 高优先级订阅者标注取消后标志传播
+[BOOT] [INFO] --- 测试组：兼容门面元数据与总线 ---
+[BOOT] [INFO] CHECK OK: Fabric 门面暴露必需依赖 id 列表
+[BOOT] [INFO] CHECK OK: 未取消事件 NeoForge 总线 post 返回 true
+[BOOT] [INFO] CHECK OK: NeoForge 总线监听被派发
+[BOOT] [INFO] CHECK OK: 可取消事件取消后 NeoForge 总线 post 返回 false
 [BOOT] [INFO] --- 测试组 6：类隔离 ---
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate11119611405157106859/one/src/probe/Shared.java
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate1373404193658449295/one/src/probe/Shared.java
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate11119611405157106859/two/src/probe/Shared.java
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate1373404193658449295/two/src/probe/Shared.java
 [BOOT] [INFO] CHECK OK: 同名类分属不同模组加载器，不串类
 [BOOT] [INFO] CHECK OK: 第一个模组探针类标记正确: ONE
 [BOOT] [INFO] CHECK OK: 核心 API 类通过父加载器委派对模组可见
 [BOOT] [INFO] --- 测试组 10：weave 适配器接入 ---
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-weave12604361358547794709/src/probe/weave/TargetPojo.java
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-weave13185412026253724768/src/probe/weave/TargetPojo.java
 [BOOT] [INFO] 注册注入器: weave-adapter
 [BOOT] [INFO] CHECK OK: 适配器注册一条 interceptor 绑定
 [BOOT] [INFO] weave 适配器已挂载模组加载器: weave-fixture
@@ -146,8 +175,8 @@
 [BOOT] [INFO] CHECK OK: 非法版本串给出可读原因
 [BOOT] [INFO] --- 测试组 14：坏模组隔离与加载报告 ---
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate-mods14138368856618851506/good-src/src/probe/GoodMod.java
-[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods14138368856618851506（游戏版本 1.20.1）
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate-mods10102535977559142382/good-src/src/probe/GoodMod.java
+[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods10102535977559142382（游戏版本 1.20.1）
 [DISCOVER] [ERROR] 模组解析失败，已跳过: bad-json，原因: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] 识别模组: good（WE，1.0.0）
 [DISCOVER] [WARN] 未识别为 WE / Fabric / NeoForge 模组，已跳过: good-src
@@ -171,14 +200,14 @@
 [BOOT] [INFO] CHECK OK: 坏 JSON 记录在 DISCOVER 阶段
 [BOOT] [INFO] CHECK OK: 错误计数等于跳过记录数: 2
 [BOOT] [INFO] 执行关闭钩子，释放模组资源
-[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods14138368856618851506（游戏版本 1.20.1）
+[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods10102535977559142382（游戏版本 1.20.1）
 [DISCOVER] [ERROR] 模组解析失败，已跳过: bad-json，原因: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] CHECK OK: 严格模式首个失败即中断: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] --- 测试组 7：畸形拒绝 ---
 [DISCOVER] [INFO] CHECK OK: 坏 JSON 抛出 ModParseException: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] CHECK OK: 缺 id 报错指向 id 字段: Fabric 模组缺少必填字段: id
 [DISCOVER] [INFO] CHECK OK: 缺 modId 报错指向 modId 字段: NeoForge 模组缺少必填字段: modId
-[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-malformed12476597858154882558/missingclass（游戏版本 1.20.1）
+[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-malformed2689715451241116843/missingclass（游戏版本 1.20.1）
 [DISCOVER] [INFO] 识别模组: missing-class-mod（WE，1.0.0）
 [DISCOVER] [INFO] 发现完成，共 1 个模组，跳过 0 个
 [DISCOVER] [INFO] 依赖解析完成，加载顺序: [missing-class-mod]
@@ -324,4 +353,4 @@
 [DISCOVER] [INFO] CHECK OK: zh_classical 未泄漏 key: list.empty
 [DISCOVER] [INFO] CHECK OK: zh_classical 未泄漏 key: list.noMatch
 [DISCOVER] [INFO] CHECK OK: 未知 key 防御不崩
-[DISCOVER] [INFO] ===== 测试结束: 234 项检查, 0 项失败 =====
+[DISCOVER] [INFO] ===== 测试结束: 254 项检查, 0 项失败 =====

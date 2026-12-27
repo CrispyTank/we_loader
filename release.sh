@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# 发布脚本：用 ACCESS.local.env 的 GITHUB_TOKEN 经 GitHub REST API 创建 Release 并挂可运行件。
+# 离线构建不依赖本步骤；wiki/source 包留在 dist/，不挂 Release。
+# 用法：./release.sh
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+cd "$ROOT"
+
+REPO="CrispyTank/we_loader"
+VERSION="2.0.0"
+TAG="v${VERSION}"
+JAR="dist/we-loader-${VERSION}.jar"
+DIST_ZIP="dist/WE-Loader-${VERSION}-dist.zip"
+
+[ -f ACCESS.local.env ] || { echo "FAIL: 缺少 ACCESS.local.env"; exit 1; }
+set -a
+# shellcheck disable=SC1091
+. ./ACCESS.local.env
+set +a
+[ -n "${GITHUB_TOKEN:-}" ] || { echo "FAIL: GITHUB_TOKEN 未设置"; exit 1; }
+
+for f in "$JAR" "$DIST_ZIP"; do
+  [ -f "$f" ] || { echo "FAIL: 缺少可运行件 $f"; exit 1; }
+done
+
+API="https://api.github.com"
+AUTH=(-H "Authorization: Bearer ${GITHUB_TOKEN}" -H "Accept: application/vnd.github+json")
+
+echo "==> 检查 Release ${TAG}"
+EXISTING=$(curl -s "${AUTH[@]}" "$API/repos/$REPO/releases/tags/$TAG" || true)
+RELEASE_ID=$(echo "$EXISTING" | python3 -c "import sys,json;
+try:
+  d=json.load(sys.stdin); print(d.get('id',''))
+except Exception:
+  print('')")
+
+BODY="WE Loader ${VERSION} 构建产物。
+
+## 本批变更
+- 原生开发 API 加厚：类型化内容描述符注册表（物品/方块/实体类型，自建模型、待世界挂接）、内存态配置门面、可取消事件与订阅优先级、侧别/构造/初始化/就绪/资源重载生命周期事件。
+- Fabric 门面：三侧入口回调（main/client/server）、依赖元数据暴露。
+- NeoForge 门面：总线取消语义映射、生命周期事件与 FML 上下文。
+- 内置测试 254 项检查 0 失败。
+
+## 安装方式
+将 \`we-loader-${VERSION}.jar\` 与 \`WE-Loader-${VERSION}-dist.zip\` 中 versions 目录按启动器（HMCL 类）模组加载器布局放置；详见 wiki 包与 README。"
+
+if [ -z "$RELEASE_ID" ]; then
+  echo "==> 创建 Release ${TAG}"
+  PAYLOAD=$(python3 -c "import json,sys;
+print(json.dumps({'tag_name':'$TAG','name':'WE Loader $VERSION','body':'''$BODY''','target_commitish':'main','draft':False,'prerelease':False}))")
+  RESP=$(curl -s "${AUTH[@]}" -X POST "$API/repos/$REPO/releases" -d "$PAYLOAD")
+  RELEASE_ID=$(echo "$RESP" | python3 -c "import sys,json; print(json.load(sys.stdin).get('id',''))")
+  [ -n "$RELEASE_ID" ] || { echo "FAIL: 创建 Release 失败: $RESP"; exit 1; }
+else
+  echo "==> Release ${TAG} 已存在 (id=$RELEASE_ID)，追加/覆盖资产"
+fi
+
+upload_asset() {
+  local file="$1"
+  local name
+  name="$(basename "$file")"
+  local size
+  size="$(stat -c%s "$file")"
+  echo "==> 上传资产 $name (${size} bytes)"
+  # 若同名资产已存在则先删除
+  ASSET_ID=$(curl -s "${AUTH[@]}" "$API/repos/$REPO/releases/$RELEASE_ID/assets" \
+    | python3 -c "import sys,json;
+name='$name'
+for a in json.load(sys.stdin):
+  if a['name']==name: print(a['id']); break")
+  if [ -n "${ASSET_ID:-}" ]; then
+    curl -s "${AUTH[@]}" -X DELETE "$API/repos/$REPO/releases/assets/$ASSET_ID" >/dev/null
+  fi
+  curl -s "${AUTH[@]}" -X POST \
+    -H "Content-Type: application/octet-stream" \
+    --data-binary "@$file" \
+    "$API/repos/$REPO/releases/$RELEASE_ID/assets?name=$name" \
+    | python3 -c "import sys,json; d=json.load(sys.stdin); print('   asset:', d.get('name'), d.get('size'), 'bytes')"
+}
+
+upload_asset "$JAR"
+upload_asset "$DIST_ZIP"
+
+echo "==> Release URL:"
+curl -s "${AUTH[@]}" "$API/repos/$REPO/releases/$RELEASE_ID" \
+  | python3 -c "import sys,json; print(json.load(sys.stdin).get('html_url',''))"

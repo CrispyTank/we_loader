@@ -1,14 +1,23 @@
 package io.weloader.test;
 
 import io.weloader.api.annotation.EventHandler;
+import io.weloader.api.config.ModConfig;
+import io.weloader.api.event.CancelableEvent;
 import io.weloader.api.event.EventBus;
+import io.weloader.api.event.EventPriority;
 import io.weloader.api.event.RegistryEvent;
+import io.weloader.api.registry.ContentCategory;
+import io.weloader.api.registry.ContentRegistry;
+import io.weloader.api.registry.ItemDescriptor;
+import io.weloader.api.registry.BlockDescriptor;
 import io.weloader.classloader.ModClassLoader;
 import io.weloader.compat.fabric.FabricMetadataParser;
 import io.weloader.compat.neoforge.NeoForgeMetadataParser;
 import io.weloader.compat.we.WeNativeMetadataParser;
 import io.weloader.core.LoadReport;
 import io.weloader.core.ModLoader;
+import io.weloader.core.compat.fabric.FabricMetadata;
+import io.weloader.core.compat.neoforge.NeoBus;
 import io.weloader.bootstrap.AgentRuntime;
 import io.weloader.inject.jvm.LoadingOverlayClassFileTransformer;
 import io.weloader.inject.jvm.TitleScreenClassFileTransformer;
@@ -21,6 +30,7 @@ import io.weloader.ui.ModMenuViewModel;
 import io.weloader.ui.ModViewEntry;
 import io.weloader.core.resource.DirResourceAccessor;
 import io.weloader.exception.DependencyException;
+import io.weloader.exception.DuplicateRegistrationException;
 import io.weloader.exception.ModParseException;
 import io.weloader.inject.InjectContext;
 import io.weloader.inject.InjectorRegistry;
@@ -105,6 +115,10 @@ public final class TestSuite {
             testDependencyResolution();
             testLifecycleAndCompatSmoke();
             testEventBus();
+            testNativeApiRegistry();
+            testNativeApiConfig();
+            testEventPriorityAndCancel();
+            testFacadeMetadataAndBus();
             testClassIsolation();
             testWeaveAdapter();
             testFabricMetadata();
@@ -238,8 +252,12 @@ public final class TestSuite {
         List<String> entries = Log.getEntries();
         check(entries.stream().anyMatch(l -> l.contains("原生示例模组入口被调用")),
                 "WE 原生示例模组初始化回调被实际调用");
+        check(entries.stream().anyMatch(l -> l.contains("已登记内容描述符")),
+                "WE 原生示例模组登记物品/方块描述符");
         check(entries.stream().anyMatch(l -> l.contains("fabric-format-example#onInitialize")),
                 "Fabric 示例 main 入口被兼容层调用");
+        check(entries.stream().anyMatch(l -> l.contains("Fabric 客户端入口门面回调派发")),
+                "Fabric 示例客户端侧入口门面回调被派发");
         check(entries.stream().anyMatch(l -> l.contains("neoforge-format-example#onInit")),
                 "NeoForge 示例主类初始化方法被兼容层调用");
         check(entries.stream().anyMatch(l -> l.contains("FMLCommonSetupEvent 派发: neoforge-format-example")),
@@ -267,6 +285,92 @@ public final class TestSuite {
         check(order.contains("first") && order.contains("second"),
                 "订阅者抛异常后其余订阅者仍被调用: " + order);
         check(order.indexOf("first") < order.indexOf("second"), "事件按注册顺序派发");
+    }
+
+    /**
+     * 测试：WE 原生内容描述符注册表（物品/方块归类、取回、重复注册报错）。
+     */
+    private static void testNativeApiRegistry() {
+        Log.info("--- 测试组：原生内容描述符注册表 ---");
+        ContentRegistry registry = new ContentRegistry();
+        ItemDescriptor item = new ItemDescriptor("wel:ruby", "红宝石", "示例物品");
+        BlockDescriptor block = new BlockDescriptor("wel:ruby_block", "红宝石方块", "示例方块");
+        registry.register(item);
+        registry.register(block);
+
+        check(registry.get(ContentCategory.ITEM, "wel:ruby") == item, "物品描述符按类别+id 取回");
+        check(registry.list(ContentCategory.BLOCK).size() == 1, "方块描述符归类正确");
+        check(registry.contains(ContentCategory.ITEM, "wel:ruby"), "contains 判定物品描述符");
+        check(registry.all().size() == 2, "全部描述符数量为 2");
+
+        boolean duplicate = false;
+        try {
+            registry.register(new ItemDescriptor("wel:ruby", "重复红宝石", ""));
+        } catch (DuplicateRegistrationException e) {
+            duplicate = true;
+        }
+        check(duplicate, "同类别重复 id 抛 DuplicateRegistrationException");
+    }
+
+    /**
+     * 测试：WE 原生配置门面（定义/读取/缺键与类型不符回退默认）。
+     */
+    private static void testNativeApiConfig() {
+        Log.info("--- 测试组：原生配置门面 ---");
+        ModConfig config = new ModConfig("demo");
+        config.defineString("greeting", "hello");
+        config.defineInt("max", 16);
+        config.defineBoolean("on", true);
+
+        check("hello".equals(config.getString("greeting", "?")), "字符串配置读取");
+        check(config.getInt("max", 0) == 16, "整数配置读取");
+        check(config.getBoolean("on", false), "布尔配置读取");
+        check("fallback".equals(config.getString("missing", "fallback")), "缺键字符串回退默认");
+        check(config.getInt("missing", 7) == 7, "缺键整数回退默认");
+        check(!config.getBoolean("missing", false), "缺键布尔回退默认");
+
+        config.defineString("mixed", "x");
+        check(config.getInt("mixed", 3) == 3, "类型不符回退整数默认");
+    }
+
+    /**
+     * 测试：事件订阅优先级排序、可取消标志传播与异常隔离。
+     */
+    private static void testEventPriorityAndCancel() {
+        Log.info("--- 测试组：事件优先级与可取消 ---");
+        EventBus bus = new EventBus();
+        List<String> order = new ArrayList<>();
+        bus.subscribe(new HighPrioritySubscriber(order));
+        bus.subscribe(new LowPrioritySubscriber(order));
+
+        TestPriorityEvent event = new TestPriorityEvent();
+        bus.post(event);
+
+        check(order.equals(Arrays.asList("high", "low")), "高优先级先于低优先级派发: " + order);
+        check(event.isCanceled(), "高优先级订阅者标注取消后标志传播");
+    }
+
+    /**
+     * 测试：Fabric 门面依赖元数据暴露与 NeoForge 总线取消语义映射。
+     */
+    private static void testFacadeMetadataAndBus() {
+        Log.info("--- 测试组：兼容门面元数据与总线 ---");
+        io.weloader.mod.ModMetadata mm = new io.weloader.mod.ModMetadata.Builder()
+                .source(ModSource.FABRIC).id("x").name("X").version("1.0.0")
+                .depend("dep-a", "*").build();
+        FabricMetadata fabricMeta = new FabricMetadata(mm);
+        check(fabricMeta.getDepends().contains("dep-a"), "Fabric 门面暴露必需依赖 id 列表");
+
+        NeoBus neoBus = new NeoBus();
+        List<String> invoked = new ArrayList<>();
+        neoBus.addListener(TestPriorityEvent.class, e -> invoked.add("neo"));
+        TestPriorityEvent event = new TestPriorityEvent();
+        boolean active = neoBus.post(event);
+        check(active, "未取消事件 NeoForge 总线 post 返回 true");
+        check(invoked.contains("neo"), "NeoForge 总线监听被派发");
+        event.cancel();
+        boolean canceled = neoBus.post(event);
+        check(!canceled, "可取消事件取消后 NeoForge 总线 post 返回 false");
     }
 
     /**
@@ -919,6 +1023,39 @@ public final class TestSuite {
         @EventHandler
         public void onEvent(RegistryEvent event) {
             throw new IllegalStateException("boom");
+        }
+    }
+
+    /** 测试用可取消优先级事件。 */
+    static final class TestPriorityEvent extends CancelableEvent {
+    }
+
+    /** 高优先级订阅者：先派发并标注取消。 */
+    static final class HighPrioritySubscriber {
+        private final List<String> order;
+
+        HighPrioritySubscriber(List<String> order) {
+            this.order = order;
+        }
+
+        @EventHandler(priority = EventPriority.HIGHEST)
+        public void onEvent(TestPriorityEvent event) {
+            order.add("high");
+            event.cancel();
+        }
+    }
+
+    /** 低优先级订阅者：后派发。 */
+    static final class LowPrioritySubscriber {
+        private final List<String> order;
+
+        LowPrioritySubscriber(List<String> order) {
+            this.order = order;
+        }
+
+        @EventHandler(priority = EventPriority.LOWEST)
+        public void onEvent(TestPriorityEvent event) {
+            order.add("low");
         }
     }
 

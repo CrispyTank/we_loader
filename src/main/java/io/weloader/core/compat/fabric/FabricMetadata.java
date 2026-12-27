@@ -5,6 +5,7 @@ import net.fabricmc.loader.api.Version;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Fabric 元数据门面实现，包装内部 {@link io.weloader.mod.ModMetadata}。
@@ -48,6 +49,12 @@ public final class FabricMetadata implements ModMetadata {
     @Override
     public List<String> getContributors() {
         return split(delegate.getContributors());
+    }
+
+    @Override
+    public List<String> getDepends() {
+        Set<String> ids = delegate.getDepends().keySet();
+        return new ArrayList<>(ids);
     }
 
     private static List<String> split(String raw) {
