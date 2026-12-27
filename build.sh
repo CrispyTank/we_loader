@@ -184,7 +184,7 @@ echo "[8/8] 组装分发包、维基压缩包与源码压缩包"
 ( cd "$DIST" && zip -r -q "WE-Loader-2.0.0-dist.zip" versions )
 ( cd wiki && zip -r -q "$ROOT/$DIST/we-loader-wiki-2.0.0.zip" . )
 ( cd "$ROOT" && zip -r -q "$DIST/we-loader-2.0.0-source.zip" \
-    src examples vendor wiki LICENSES build.sh README.md LICENSE SECURITY-ASSESSMENT.md THIRD_PARTY_NOTICES.md \
+    src examples vendor wiki LICENSES build.sh release.sh README.md LICENSE SECURITY-ASSESSMENT.md THIRD_PARTY_NOTICES.md \
     -x 'build/*' -x 'dist/*' )
 
 echo "[8b/8] 复核源码包不含 Forge 上游仓库源码 / 上游第三方二进制（自研 shim 源码除外）"
