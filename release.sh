@@ -7,7 +7,7 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
 REPO="CrispyTank/we_loader"
-VERSION="2.0.1"
+VERSION="2.0.2"
 TAG="v${VERSION}"
 JAR="dist/we-loader-${VERSION}.jar"
 DIST_ZIP="dist/WE-Loader-${VERSION}-dist.zip"
@@ -34,15 +34,16 @@ try:
 except Exception:
   print('')")
 
-BODY="WE Loader ${VERSION}（补丁版）修复启动器版本清单 classpath 与主类接入。
+BODY="WE Loader ${VERSION}（补丁版）修复 PCL2 把本地库条目当远程 maven 下载导致的 404。
 
 ## 本批变更
-- 修复 PCL2/HMCL 找不到主类：版本清单改为 agent 形态——mainClass 沿用原版 \`net.minecraft.client.main.Main\`，加载器 jar 以版本自身 jar + libraries 本地条目进入 classpath，并经 \`-javaagent:\${version_directory}/<加载器jar>=\${version_directory}/mods\` 挂载。
-- 加载器引导在 JVM premain 阶段完成，随后 MC Main 作为主类继续运行；不再让加载器自身主类在引导后退出。
-- 补清单门禁/单测：mainClass 与 agent 形态一致、libraries/参数引用的 jar 均落在版本目录、主 jar 清单具备 Premain/Agent-Class。
+- 加载器 jar 预置到分发包 \`libraries/io/weloader/we-loader/${VERSION}/\` 本地镜像，PCL2 本地命中即跳过下载；libraries 条目不再携带远程 URL。
+- agent 参数改用 PCL2 识别的占位符 \`\${libraries_directory}\` / \`\${pure_directory}\`（旧版 \`\${version_directory}\` 未被识别会原样保留）。
+- mainClass 沿用原版 \`net.minecraft.client.main.Main\`，加载器经 \`-javaagent\` 在 premain 阶段挂载，MC Main 随后继续运行。
+- 补门禁/单测：artifact.path 指向的 jar 存在于本地镜像、无远程 URL、占位符合法、主 jar 清单 Premain/Agent-Class 齐全。
 
 ## 安装方式
-解压 \`WE-Loader-${VERSION}-dist.zip\`，把 \`versions/WE-Loader-${VERSION}\` 整个目录放入启动器游戏根 \`versions/\`，前置 1.20.1 原版资产与 JDK 17；详见 wiki 包与 README。"
+解压 \`WE-Loader-${VERSION}-dist.zip\`，把其中的 \`versions/\` 与 \`libraries/\` 两个目录一并覆盖到启动器游戏根目录（.minecraft），前置 1.20.1 原版资产与 JDK 17；详见 wiki 包与 README。"
 
 if [ -z "$RELEASE_ID" ]; then
   echo "==> 创建 Release ${TAG}"

@@ -8,11 +8,13 @@ JH="$JAVA_HOME/bin"
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
-PRODUCT_VERSION=2.0.1
+PRODUCT_VERSION=2.0.2
 DIST=dist
 MAIN_JAR=we-loader-${PRODUCT_VERSION}.jar
 VERSION_DIR=versions/WE-Loader-${PRODUCT_VERSION}
-SELF_JAR=WE-Loader-${PRODUCT_VERSION}.jar   # 版本自身 jar（PCL2/HMCL 自动加入 classpath）
+# 加载器 jar 在分发包内的 maven 镜像路径（相对 libraries/ 根）；PCL2 按 libraries/<path> 本地命中，不联网下载。
+LIB_PATH=io/weloader/we-loader/${PRODUCT_VERSION}/we-loader-${PRODUCT_VERSION}.jar
+LIB_DIR="$DIST/libraries/$(dirname "$LIB_PATH")"
 MANIFEST_JSON=WE-Loader-${PRODUCT_VERSION}.json
 MODS_DIR="$DIST/$VERSION_DIR/mods"
 ASM_JAR="vendor/weave/libs/asm-9.7.jar"
@@ -22,7 +24,7 @@ KOTLIN_COROUTINES="$KOTLIN_LIB/kotlinx-coroutines-core-jvm-1.6.4.jar"
 KOTLIN_COMPILER_CP="$(ls "$KOTLIN_LIB"/*.jar | tr '\n' ':')"
 
 rm -rf build dist
-mkdir -p build/classes build/test-classes build/examples "$DIST/$VERSION_DIR/mods"
+mkdir -p build/classes build/test-classes build/examples "$MODS_DIR" "$LIB_DIR"
 
 # ---- [0/8] 获取 weave 源码：上游固定提交优先，vendor 镜像离线兜底 ----
 UPSTREAM_FILE="vendor/weave/UPSTREAM.txt"
@@ -139,12 +141,12 @@ Premain-Class: io.weloader.bootstrap.AgentEntry
 Agent-Class: io.weloader.bootstrap.AgentEntry
 EOF
 "$JH/jar" cfm "$DIST/$MAIN_JAR" build/manifest.mf -C build/classes .
-# 版本目录内只放一份「版本自身 jar」SELF_JAR：既是 PCL2/HMCL 自动加入 classpath 的版本 jar，
-# 也是 -javaagent 目标。清单 libraries/参数引用的文件名必须与此一一对应。
-cp "$DIST/$MAIN_JAR" "$DIST/$VERSION_DIR/$SELF_JAR"
-SELF_ABS="$DIST/$VERSION_DIR/$SELF_JAR"
-SELF_SHA1=$(sha1sum "$SELF_ABS" | cut -d' ' -f1)
-SELF_SIZE=$(stat -c%s "$SELF_ABS")
+# 分发包按 .minecraft 根目录镜像：加载器 jar 预置到 libraries/<maven 路径>，
+# PCL2 本地命中即跳过下载（取证：ModMinecraft.vb:1712-1713 本地路径；ModNet.vb:1496 本地存在且校验通过则不联网）。
+cp "$DIST/$MAIN_JAR" "$DIST/libraries/$LIB_PATH"
+LIB_ABS="$DIST/libraries/$LIB_PATH"
+LIB_SHA1=$(sha1sum "$LIB_ABS" | cut -d' ' -f1)
+LIB_SIZE=$(stat -c%s "$LIB_ABS")
 
 echo "[5b/8] 复核主 jar 不含上游 Fabric / NeoForge / Forge 第三方分发（自研 shim 白名单除外）"
 UPSTREAM_HITS=$("$JH/jar" tf "$DIST/$MAIN_JAR" | grep -E '^(net/fabricmc|net/neoforged|net/minecraftforge)/' || true)
@@ -157,7 +159,7 @@ if [ -n "$FORBIDDEN" ]; then
   exit 1
 fi
 
-echo "[6/8] 生成版本清单 JSON（agent 形态：mainClass 沿用原版 Main，加载器经 -javaagent 挂载）"
+echo "[6/8] 生成版本清单 JSON（agent 形态：mainClass 沿用原版 Main，加载器经 -javaagent 挂载；本地 libraries 镜像，无远程下载 URL）"
 cat > "$DIST/$VERSION_DIR/$MANIFEST_JSON" <<EOF
 {
   "id": "WE-Loader-${PRODUCT_VERSION}",
@@ -168,17 +170,16 @@ cat > "$DIST/$VERSION_DIR/$MANIFEST_JSON" <<EOF
       "name": "io.weloader:we-loader:${PRODUCT_VERSION}",
       "downloads": {
         "artifact": {
-          "path": "${SELF_JAR}",
-          "url": "",
-          "sha1": "${SELF_SHA1}",
-          "size": ${SELF_SIZE}
+          "path": "${LIB_PATH}",
+          "sha1": "${LIB_SHA1}",
+          "size": ${LIB_SIZE}
         }
       }
     }
   ],
   "arguments": {
     "game": [],
-    "jvm": ["-javaagent:\${version_directory}/${SELF_JAR}=\${version_directory}/mods"]
+    "jvm": ["-javaagent:\${libraries_directory}/${LIB_PATH}=\${pure_directory}/mods"]
   },
   "mods": ["we-native-example.jar", "fabric-format-example.jar", "neoforge-format-example.jar"]
 }
@@ -201,7 +202,7 @@ echo "[8/8] 组装分发包、维基压缩包与源码压缩包"
 ( cd "$ROOT" && zip -r -q "$DIST/WE-Loader-${PRODUCT_VERSION}-dist.zip" \
     LICENSE LICENSES THIRD_PARTY_NOTICES.md vendor/weave/LICENSE vendor/weave/UPSTREAM.txt \
     -x 'build/*' -x 'dist/*' )
-( cd "$DIST" && zip -r -q "WE-Loader-${PRODUCT_VERSION}-dist.zip" versions )
+( cd "$DIST" && zip -r -q "WE-Loader-${PRODUCT_VERSION}-dist.zip" versions libraries )
 ( cd wiki && zip -r -q "$ROOT/$DIST/we-loader-wiki-${PRODUCT_VERSION}.zip" . )
 ( cd "$ROOT" && zip -r -q "$DIST/we-loader-${PRODUCT_VERSION}-source.zip" \
     src examples vendor wiki LICENSES build.sh release.sh README.md LICENSE SECURITY-ASSESSMENT.md THIRD_PARTY_NOTICES.md \

@@ -96,12 +96,13 @@ public final class TestSuite {
     private static final List<String> FAILURE_MESSAGES = new ArrayList<>();
 
     private static final Path MODS_DIR = Paths.get(
-            System.getProperty("weloader.mods.dir", "dist/versions/WE-Loader-2.0.1/mods"));
+            System.getProperty("weloader.mods.dir", "dist/versions/WE-Loader-2.0.2/mods"));
     private static final Path MANIFEST_FILE = Paths.get(
-            System.getProperty("weloader.manifest", "dist/versions/WE-Loader-2.0.1/WE-Loader-2.0.1.json"));
+            System.getProperty("weloader.manifest", "dist/versions/WE-Loader-2.0.2/WE-Loader-2.0.2.json"));
+    private static final Path LIB_ROOT = Paths.get("dist/libraries");
 
     /** 加载器主 jar（Release 资产名，位于 dist/ 根）。 */
-    private static final Path MAIN_JAR = Paths.get("dist/we-loader-2.0.1.jar");
+    private static final Path MAIN_JAR = Paths.get("dist/we-loader-2.0.2.jar");
 
     private TestSuite() {
     }
@@ -728,46 +729,52 @@ public final class TestSuite {
     }
 
     /**
-     * 测试 9：分发包版本清单 JSON 字段完整，且与 agent 接入形态一致。
+     * 测试 9：分发包版本清单 JSON 字段完整，且与 agent 接入形态一致（PCL2 本地 libraries 镜像，无远程下载嫌疑）。
      *
-     * <p>agent 形态契约：mainClass 沿用原版 {@code net.minecraft.client.main.Main}（不指向加载器自身主类），
-     * 加载器 jar 经版本自身 jar + libraries 本地条目进入 classpath，并由 {@code -javaagent} jvm 参数挂载；
-     * 清单引用的每个 jar 都必须在版本目录实际存在。</p>
+     * <p>agent 形态契约：mainClass 沿用原版 {@code net.minecraft.client.main.Main}（不指向加载器自身主类）；
+     * 加载器 jar 预置在分发包 {@code libraries/<maven 路径>} 本地镜像，PCL2 本地命中即跳过下载；
+     * libraries 条目不携带任何远程下载 URL；agent 参数仅使用 PCL2 识别的占位符
+     * {@code ${libraries_directory}} / {@code ${pure_directory}}。清单引用的每个 jar 必须在分发包内存在。</p>
      *
      * @throws Exception 清单读取失败
      */
     @SuppressWarnings("unchecked")
     private static void testManifest() throws Exception {
-        Log.info("--- 测试组 9：分发包清单（agent 形态） ---");
+        Log.info("--- 测试组 9：分发包清单（agent 形态 / 本地 libraries 镜像） ---");
         check(Files.exists(MANIFEST_FILE), "版本清单文件存在: " + MANIFEST_FILE);
         if (!Files.exists(MANIFEST_FILE)) {
             return;
         }
-        Path versionDir = MANIFEST_FILE.getParent();
         Object root = Json.parse(Files.readString(MANIFEST_FILE, StandardCharsets.UTF_8));
         check(root instanceof Map, "清单根节点为对象");
         Map<String, Object> m = (Map<String, Object>) root;
-        check("WE-Loader-2.0.1".equals(m.get("id")), "清单 id 字段完整");
+        check("WE-Loader-2.0.2".equals(m.get("id")), "清单 id 字段完整");
         check("1.20.1".equals(m.get("inheritsFrom")), "清单 inheritsFrom 指向 1.20.1");
         check("net.minecraft.client.main.Main".equals(m.get("mainClass")),
                 "清单 mainClass 沿用原版 Main（agent 形态）: " + m.get("mainClass"));
         check(!"io.weloader.bootstrap.LoaderLauncher".equals(m.get("mainClass")),
                 "清单 mainClass 不指向加载器自身主类");
 
-        // libraries 本地条目引用的 jar 必须落在版本目录
+        // libraries 本地镜像条目：artifact.path 指向的 jar 必须在分发包 libraries/ 下存在，且不得携带远程 URL
         Object libs = m.get("libraries");
         check(libs instanceof List && !((List<Object>) libs).isEmpty(), "清单 libraries 非空");
         if (libs instanceof List) {
             for (Object lib : (List<Object>) libs) {
                 Map<String, Object> lm = (Map<String, Object>) lib;
+                check(!lm.containsKey("url") || String.valueOf(lm.get("url")).isEmpty(),
+                        "library 根节点无远程下载 URL: " + lm.get("name"));
                 Map<String, Object> downloads = (Map<String, Object>) lm.get("downloads");
                 Map<String, Object> artifact = (Map<String, Object>) downloads.get("artifact");
+                check(!artifact.containsKey("url") || String.valueOf(artifact.get("url")).isEmpty(),
+                        "artifact 无远程下载 URL");
                 String path = String.valueOf(artifact.get("path"));
-                check(Files.exists(versionDir.resolve(path)), "library 引用 jar 存在于版本目录: " + path);
+                check(!path.contains(".."), "artifact.path 不越界: " + path);
+                Path mirror = LIB_ROOT.resolve(path);
+                check(Files.exists(mirror), "library jar 存在于分发包 libraries 镜像: " + path);
             }
         }
 
-        // jvm 参数中的 -javaagent 引用的 jar 必须落在版本目录
+        // jvm 参数中的 -javaagent 引用本地 libraries jar，且只用 PCL2 识别的占位符
         Map<String, Object> arguments = (Map<String, Object>) m.get("arguments");
         List<Object> jvmArgs = (List<Object>) arguments.get("jvm");
         check(jvmArgs instanceof List && !jvmArgs.isEmpty(), "清单 jvm 参数非空");
@@ -777,10 +784,13 @@ public final class TestSuite {
                 String a = String.valueOf(arg);
                 if (a.startsWith("-javaagent:")) {
                     agentArgFound = true;
+                    check(!a.contains("${version_directory}"), "agent 参数不使用未识别占位符 ${version_directory}");
+                    check(a.contains("${libraries_directory}"), "agent jar 路径用 ${libraries_directory}");
+                    check(a.contains("${pure_directory}"), "mods 目录用 ${pure_directory}");
                     String jarPart = a.substring("-javaagent:".length());
-                    String jarName = jarPart.substring(jarPart.indexOf('/') + 1, jarPart.indexOf('='));
-                    check(Files.exists(versionDir.resolve(jarName)),
-                            "-javaagent 引用 jar 存在于版本目录: " + jarName);
+                    String jarPath = jarPart.substring(jarPart.indexOf('/') + 1, jarPart.indexOf('='));
+                    check(Files.exists(LIB_ROOT.resolve(jarPath)),
+                            "-javaagent 引用 jar 存在于 libraries 镜像: " + jarPath);
                 }
             }
         }
