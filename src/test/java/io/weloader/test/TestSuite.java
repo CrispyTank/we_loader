@@ -841,7 +841,7 @@ public final class TestSuite {
         String asmSha1 = kv.getOrDefault("ASM_SHA1", "");
         check(commit.matches("[0-9a-f]{40}"), "COMMIT 为 40 位十六进制: " + commit);
         check(asmSha1.matches("[0-9a-f]{40}"), "ASM_SHA1 为 40 位十六进制: " + asmSha1);
-        check("9fd209ab6d579b433ca907108d97165cc2a83c53".equals(commit), "COMMIT 等于契约固定提交");
+        check("b9c10da85d777715c17005960afc640c000168a0".equals(commit), "COMMIT 等于契约固定提交");
         check("073d7b3086e14beb604ced229c302feff6449723".equals(asmSha1), "ASM_SHA1 等于契约值");
 
         Path sourceFile = Paths.get("build/weave-source.txt");
@@ -866,12 +866,16 @@ public final class TestSuite {
         Path jar = MAIN_JAR;
         check(Files.exists(jar), "主 jar 存在");
         boolean hasWeaveFramework = false;
+        boolean hasW21Transformers = false;
         if (Files.exists(jar)) {
             try (JarFile jf = new JarFile(jar.toFile())) {
                 hasWeaveFramework = jf.getJarEntry("weave/core/WeaveFramework.class") != null;
+                hasW21Transformers = jf.getJarEntry("weave/internal/CallSiteInterceptorTransformer.class") != null
+                        && jf.getJarEntry("weave/internal/CombinedHeadTransformer.class") != null;
             }
         }
         check(hasWeaveFramework, "主 jar 含 weave/core/WeaveFramework.class（weave 源码参与编译并入主 jar）");
+        check(hasW21Transformers, "主 jar 含 W-2.1 新增 CallSite/CombinedHead 转换器（vendor 镜像已对齐 b9c10da）");
     }
 
     /**

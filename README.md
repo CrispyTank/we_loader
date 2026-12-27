@@ -10,7 +10,7 @@
 - **原生开发 API 加厚**：类型化内容描述符注册表（物品/方块/实体类型，自建模型、待世界挂接）、内存态配置门面、可取消事件与订阅优先级、侧别/构造/初始化/就绪/资源重载生命周期事件；上下文暴露类型化注册表、配置与命名空间。兼容门面补齐 Fabric 三侧入口回调（main/client/server）、依赖元数据暴露，NeoForge 总线取消语义映射。
 - **内置 MOD 菜单 + 真实字节码植入**：Agent 形态保存 JVM `Instrumentation`，注册 JVM 层 `ClassFileTransformer`，在标题屏初始化方法头部织入静态 hook 调用；hook 经反射 + Proxy 在标题屏叠加入口按钮，点开进入 Mod Menu 风格双区面板（搜索框 + 可滚动列表 + 右详情 + 完成按钮），展示名称/版本/作者/简介/来源标签；界面文案随游戏语言解析，内置 `en_us` / `zh_cn` / `zh_classical` 并缺译回落 `en_us`。视图模型与 i18n 层为纯 Java 实现，不引用 MC 类型。
 - **版本描述层（多版本适配）**：注入层不再硬编码 1.20.1 混淆名，类/字段/方法混淆名按语义键存入 `VersionProfile`，运行时由 `gameVersion` 经 `VersionProfiles` 解析；未收录版本走 warning + no-op 降级，不猜混淆名、不抛到 MC 主线程。已无头实测复核 **1.20.1 基线**、**1.20.2 / 1.20.3 / 1.20.4** 与 **1.20.5 / 1.20.6 / 1.21 / 1.21.1**（Java21）；其余版本状态见 `wiki/12-多版本支持矩阵.md`（1.21.2+ `innerBlit`/`ResourceLocation` 签名漂移待适配，26.x 无官方映射，均如实标注）。
-- **离屏测试全绿**：内置测试套件共 **254 项检查全部通过**（既有用例不回归 + 原生注册表/配置/优先级/取消事件、门面元数据与总线取消映射探针，结果见 `dist/test-results.txt`）。
+- **离屏测试全绿**：内置测试套件共 **269 项检查全部通过**（既有用例不回归 + 原生注册表/配置/优先级/取消事件、门面元数据与总线取消映射探针，结果见 `dist/test-results.txt`）。
 - **真机探针状态（边界如实标注）**：在真实 MC 客户端 JVM 内启动过加载器。1.20.1 基线：日志确认 transformer 命中真实 `euw` 类、hook 挂载入口按钮并列出 3 个已加载模组；无头 E2E 截图可确认标题屏入口按钮、点开后的双区面板（搜索框/可滚动列表/右详情/完成按钮）可见，经 X11 坐标实测点击入口按钮打开面板、点条目切换详情、输入关键词过滤（含无匹配提示）、点完成关闭回标题屏。1.20.2–1.21.1（8 版）：无头启动到主标题屏，Mods 入口按钮渲染、两个 transformer 织入命中、图标纹理注册、3 个示例模组加载，无 hook 异常；面板点击受无头输入限制未在这些版本二次复核。标题屏在资源重载后会被框架二次 `init()`（先 `clearWidgets` 清空三表再重建 vanilla 挂件），hook 按当前渲染列表成员身份幂等重挂；关闭面板时从渲染/挂件/旁白三表按身份移除我方挂件，重开生成全新面板，不残留旧实例与文字。
 
 ## 目录布局
@@ -66,7 +66,7 @@ we-loader/
 
 `build.sh` 执行流程：
 
-0. **获取 weave 源码（上游固定提交优先，镜像离线兜底）**：默认从上游仓库 https://github.com/CrispyTank/weave （`main` 分支，固定提交 `9fd209ab6d579b433ca907108d97165cc2a83c53`）匿名浅克隆并校验 HEAD SHA；不一致打 WARN（非严格模式不阻断，`WE_LOADER_STRICT=1` 时阻断）。克隆/网络失败，或设置 `WE_LOADER_OFFLINE=1` 强制离线时，回退复制本地 `vendor/weave/src` 离线镜像，日志打 `WARN: 使用 vendored 镜像（上游不可达）`。获取结果写入 `build/weave-source.txt`（`SOURCE=upstream|fallback`、`COMMIT`、`FETCHED_DATE`）。上游出处记录见 `vendor/weave/UPSTREAM.txt`；克隆下来的 `.git`、`.gitignore` 不进入编译输入与产物，编译输入仅取 weave `src/main/java`。
+0. **获取 weave 源码（上游固定提交优先，镜像离线兜底）**：默认从上游仓库 https://github.com/CrispyTank/weave （`main` 分支，固定提交 `b9c10da85d777715c17005960afc640c000168a0`）匿名浅克隆并校验 HEAD SHA；不一致打 WARN（非严格模式不阻断，`WE_LOADER_STRICT=1` 时阻断）。克隆/网络失败，或设置 `WE_LOADER_OFFLINE=1` 强制离线时，回退复制本地 `vendor/weave/src` 离线镜像，日志打 `WARN: 使用 vendored 镜像（上游不可达）`。获取结果写入 `build/weave-source.txt`（`SOURCE=upstream|fallback`、`COMMIT`、`FETCHED_DATE`）。上游出处记录见 `vendor/weave/UPSTREAM.txt`；克隆下来的 `.git`、`.gitignore` 不进入编译输入与产物，编译输入仅取 weave `src/main/java`。
 1. 用 JDK 17 同时编译 WE 源码与获取到的 weave `src/main/java` 核心源码（`--release 17 -Xlint:all`，类路径含本地 vendored ASM jar，零警告）；
 2. 把 ASM 9.7 字节码解压合并（shade）进产物类路径，排除 `module-info.class` 与上游 `META-INF/MANIFEST.MF`；
 3. 编译测试套件；

@@ -4,6 +4,7 @@ build/
 
 # dist 工作副本（分发包以 dist/*.zip 为准）
 dist/versions/
+dist/libraries/
 # 源码交付包（重复提交源码，不入库）
 dist/we-loader-1.0.0-source.zip
 
