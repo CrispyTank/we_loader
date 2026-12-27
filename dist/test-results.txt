@@ -53,15 +53,15 @@
 [BOOT] [INFO] CHECK OK: 事件按注册顺序派发
 [BOOT] [INFO] --- 测试组 6：类隔离 ---
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate6965345382316709948/one/src/probe/Shared.java
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate8000202924270640983/one/src/probe/Shared.java
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate6965345382316709948/two/src/probe/Shared.java
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate8000202924270640983/two/src/probe/Shared.java
 [BOOT] [INFO] CHECK OK: 同名类分属不同模组加载器，不串类
 [BOOT] [INFO] CHECK OK: 第一个模组探针类标记正确: ONE
 [BOOT] [INFO] CHECK OK: 核心 API 类通过父加载器委派对模组可见
 [BOOT] [INFO] --- 测试组 10：weave 适配器接入 ---
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-weave16363775043445870867/src/probe/weave/TargetPojo.java
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-weave14866948459106723452/src/probe/weave/TargetPojo.java
 [BOOT] [INFO] 注册注入器: weave-adapter
 [BOOT] [INFO] CHECK OK: 适配器注册一条 interceptor 绑定
 [BOOT] [INFO] weave 适配器已挂载模组加载器: weave-fixture
@@ -121,8 +121,8 @@
 [BOOT] [INFO] CHECK OK: 非法版本串给出可读原因
 [BOOT] [INFO] --- 测试组 14：坏模组隔离与加载报告 ---
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate-mods6837598475549886640/good-src/src/probe/GoodMod.java
-[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods6837598475549886640（游戏版本 1.20.1）
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate-mods14269068892023039672/good-src/src/probe/GoodMod.java
+[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods14269068892023039672（游戏版本 1.20.1）
 [DISCOVER] [ERROR] 模组解析失败，已跳过: bad-json，原因: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] 识别模组: good（WE，1.0.0）
 [DISCOVER] [WARN] 未识别为 WE / Fabric / NeoForge 模组，已跳过: good-src
@@ -144,14 +144,14 @@
 [BOOT] [INFO] CHECK OK: 坏 JSON 记录在 DISCOVER 阶段
 [BOOT] [INFO] CHECK OK: 错误计数等于跳过记录数: 2
 [BOOT] [INFO] 执行关闭钩子，释放模组资源
-[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods6837598475549886640（游戏版本 1.20.1）
+[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods14269068892023039672（游戏版本 1.20.1）
 [DISCOVER] [ERROR] 模组解析失败，已跳过: bad-json，原因: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] CHECK OK: 严格模式首个失败即中断: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] --- 测试组 7：畸形拒绝 ---
 [DISCOVER] [INFO] CHECK OK: 坏 JSON 抛出 ModParseException: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] CHECK OK: 缺 id 报错指向 id 字段: Fabric 模组缺少必填字段: id
 [DISCOVER] [INFO] CHECK OK: 缺 modId 报错指向 modId 字段: NeoForge 模组缺少必填字段: modId
-[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-malformed17616157336121137878/missingclass（游戏版本 1.20.1）
+[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-malformed9440092417066070172/missingclass（游戏版本 1.20.1）
 [DISCOVER] [INFO] 识别模组: missing-class-mod（WE，1.0.0）
 [DISCOVER] [INFO] 发现完成，共 1 个模组，跳过 0 个
 [DISCOVER] [INFO] 依赖解析完成，加载顺序: [missing-class-mod]
@@ -210,6 +210,10 @@
 [DISCOVER] [INFO] CHECK OK: 匹配器命中标题屏 euw
 [DISCOVER] [INFO] CHECK OK: 匹配器不命中 Screen euq
 [DISCOVER] [INFO] CHECK OK: 匹配器不命中具名 MC 类
+[DISCOVER] [INFO] CHECK OK: Agent 运行时已创建并持有启动加载屏 transformer
+[DISCOVER] [INFO] CHECK OK: 加载屏匹配器命中 eud
+[DISCOVER] [INFO] CHECK OK: 加载屏匹配器不命中进度屏 euo
+[DISCOVER] [INFO] CHECK OK: 加载屏匹配器不命中标题屏 euw
 [DISCOVER] [INFO] 字节码植入命中标题屏: euw（86 → 183 字节）
 [DISCOVER] [INFO] CHECK OK: 命中目标返回非空转换字节
 [DISCOVER] [INFO] CHECK OK: 命中目标记录一条留痕，实际 1
@@ -218,4 +222,41 @@
 [DISCOVER] [INFO] CHECK OK: 转换前后长度非零
 [DISCOVER] [INFO] CHECK OK: 无关类直通返回 null（不改写）
 [DISCOVER] [INFO] CHECK OK: 无关类不记录为命中
-[DISCOVER] [INFO] ===== 测试结束: 145 项检查, 0 项失败 =====
+[DISCOVER] [INFO] CHECK OK: en_us 入口文案
+[DISCOVER] [INFO] CHECK OK: zh_cn 入口文案
+[DISCOVER] [INFO] CHECK OK: zh_classical 入口文案
+[DISCOVER] [INFO] CHECK OK: zh_classical 完成文案
+[DISCOVER] [INFO] CHECK OK: fr_fr 回落 en_us
+[DISCOVER] [INFO] CHECK OK: 未知 locale 无 key 泄漏
+[DISCOVER] [INFO] CHECK OK: null locale 回落 en_us
+[DISCOVER] [INFO] CHECK OK: locale 大小写/连字符归一
+[DISCOVER] [INFO] CHECK OK: 标题计数占位符已填充
+[DISCOVER] [INFO] CHECK OK: en_us 未泄漏 key: menu.entry
+[DISCOVER] [INFO] CHECK OK: en_us 未泄漏 key: menu.title
+[DISCOVER] [INFO] CHECK OK: en_us 未泄漏 key: menu.done
+[DISCOVER] [INFO] CHECK OK: en_us 未泄漏 key: label.version
+[DISCOVER] [INFO] CHECK OK: en_us 未泄漏 key: label.author
+[DISCOVER] [INFO] CHECK OK: en_us 未泄漏 key: label.source
+[DISCOVER] [INFO] CHECK OK: en_us 未泄漏 key: search.placeholder
+[DISCOVER] [INFO] CHECK OK: en_us 未泄漏 key: list.empty
+[DISCOVER] [INFO] CHECK OK: en_us 未泄漏 key: list.noMatch
+[DISCOVER] [INFO] CHECK OK: zh_cn 未泄漏 key: menu.entry
+[DISCOVER] [INFO] CHECK OK: zh_cn 未泄漏 key: menu.title
+[DISCOVER] [INFO] CHECK OK: zh_cn 未泄漏 key: menu.done
+[DISCOVER] [INFO] CHECK OK: zh_cn 未泄漏 key: label.version
+[DISCOVER] [INFO] CHECK OK: zh_cn 未泄漏 key: label.author
+[DISCOVER] [INFO] CHECK OK: zh_cn 未泄漏 key: label.source
+[DISCOVER] [INFO] CHECK OK: zh_cn 未泄漏 key: search.placeholder
+[DISCOVER] [INFO] CHECK OK: zh_cn 未泄漏 key: list.empty
+[DISCOVER] [INFO] CHECK OK: zh_cn 未泄漏 key: list.noMatch
+[DISCOVER] [INFO] CHECK OK: zh_classical 未泄漏 key: menu.entry
+[DISCOVER] [INFO] CHECK OK: zh_classical 未泄漏 key: menu.title
+[DISCOVER] [INFO] CHECK OK: zh_classical 未泄漏 key: menu.done
+[DISCOVER] [INFO] CHECK OK: zh_classical 未泄漏 key: label.version
+[DISCOVER] [INFO] CHECK OK: zh_classical 未泄漏 key: label.author
+[DISCOVER] [INFO] CHECK OK: zh_classical 未泄漏 key: label.source
+[DISCOVER] [INFO] CHECK OK: zh_classical 未泄漏 key: search.placeholder
+[DISCOVER] [INFO] CHECK OK: zh_classical 未泄漏 key: list.empty
+[DISCOVER] [INFO] CHECK OK: zh_classical 未泄漏 key: list.noMatch
+[DISCOVER] [INFO] CHECK OK: 未知 key 防御不崩
+[DISCOVER] [INFO] ===== 测试结束: 186 项检查, 0 项失败 =====

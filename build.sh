@@ -83,6 +83,11 @@ find src/main/java "$WEAVE_SRC/src/main/java" -name '*.java' > build/main-source
 "$JH/javac" --release 17 -Xlint:all -encoding UTF-8 -cp "$ASM_JAR" \
   -d build/classes @build/main-sources.txt
 
+# 打包主 jar 前把 main/resources 静态资源（图标纹理等）并入产物类路径
+if [ -d src/main/resources ]; then
+  cp -r src/main/resources/. build/classes/
+fi
+
 echo "[2/8] 合并（shade）ASM 9.7 字节码到产物类路径（排除 module-info 与上游 manifest）"
 unzip -o -q "$ASM_JAR" -d build/classes
 rm -f build/classes/module-info.class

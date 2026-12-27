@@ -1,5 +1,6 @@
 package io.weloader.bootstrap;
 
+import io.weloader.inject.jvm.LoadingOverlayClassFileTransformer;
 import io.weloader.inject.jvm.TitleScreenClassFileTransformer;
 
 import java.lang.instrument.Instrumentation;
@@ -14,6 +15,7 @@ public final class AgentRuntime {
 
     private static volatile Instrumentation instrumentation;
     private static volatile TitleScreenClassFileTransformer transformer;
+    private static volatile LoadingOverlayClassFileTransformer overlayTransformer;
 
     private AgentRuntime() {
     }
@@ -28,8 +30,12 @@ public final class AgentRuntime {
         if (transformer == null) {
             transformer = new TitleScreenClassFileTransformer();
         }
+        if (overlayTransformer == null) {
+            overlayTransformer = new LoadingOverlayClassFileTransformer();
+        }
         if (inst != null) {
             inst.addTransformer(transformer, false);
+            inst.addTransformer(overlayTransformer, false);
         }
     }
 
@@ -45,5 +51,12 @@ public final class AgentRuntime {
      */
     public static TitleScreenClassFileTransformer getTransformer() {
         return transformer;
+    }
+
+    /**
+     * @return 已注册的启动加载屏 transformer；未挂载时为 {@code null}
+     */
+    public static LoadingOverlayClassFileTransformer getOverlayTransformer() {
+        return overlayTransformer;
     }
 }

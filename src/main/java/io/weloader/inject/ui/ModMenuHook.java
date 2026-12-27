@@ -1,6 +1,7 @@
 package io.weloader.inject.ui;
 
 import io.weloader.core.ActiveLoaderHolder;
+import io.weloader.ui.ModMenuI18n;
 import io.weloader.ui.ModMenuViewModel;
 import io.weloader.ui.ModViewEntry;
 import io.weloader.util.Log;
@@ -63,7 +64,7 @@ public final class ModMenuHook {
             try {
                 List<?> n = renderables(screenRef);
                 if (ours.isEmpty() || !n.contains(ours.get(0))) {
-                    Object button = buildButton(10, 10, 120, 20, "模组",
+                    Object button = buildButton(10, 10, 120, 20, i18n(screenRef, "menu.entry"),
                             entryPressProxy(screenRef));
                     addWidget(screenRef, button);
                     ours.add(button);
@@ -90,6 +91,12 @@ public final class ModMenuHook {
     private static void openPanel(Object screenRef) {
         synchronized (PANELS) {
             try {
+                // 已关闭的旧面板直接丢弃，避免残留旧状态；重开生成全新面板。
+                ModMenuPanel existing = PANELS.get(screenRef);
+                if (existing != null && !existing.isOpen()) {
+                    PANELS.remove(screenRef);
+                    existing = null;
+                }
                 List<ModViewEntry> entries = ModMenuViewModel.build(ActiveLoaderHolder.getContainers());
                 ModMenuPanel panel = PANELS.computeIfAbsent(screenRef,
                         k -> ModMenuPanel.of(k, entries));
@@ -99,6 +106,37 @@ public final class ModMenuHook {
             } catch (Throwable t) {
                 Log.error("模组面板打开失败: " + rootCause(t));
             }
+        }
+    }
+
+    /** 面板关闭后由面板回调，从持有表摘除，确保重开不累积旧实例。 */
+    static void releasePanel(Object screenRef) {
+        synchronized (PANELS) {
+            PANELS.remove(screenRef);
+        }
+    }
+
+    private static String i18n(Object screenRef, String key) {
+        String locale = currentLocale(screenRef);
+        return ModMenuI18n.resolve(locale, key);
+    }
+
+    private static String currentLocale(Object screenRef) {
+        try {
+            Object mc = readField(Class.forName(SCREEN), screenRef, "f");
+            if (mc == null) {
+                return ModMenuI18n.FALLBACK;
+            }
+            Object lang = readField(mc.getClass(), mc, "am");
+            if (lang == null) {
+                return ModMenuI18n.FALLBACK;
+            }
+            Method locale = lang.getClass().getDeclaredMethod("a");
+            locale.setAccessible(true);
+            Object code = locale.invoke(lang);
+            return code == null ? ModMenuI18n.FALLBACK : String.valueOf(code);
+        } catch (Throwable t) {
+            return ModMenuI18n.FALLBACK;
         }
     }
 

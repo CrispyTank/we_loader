@@ -10,8 +10,10 @@ import io.weloader.compat.we.WeNativeMetadataParser;
 import io.weloader.core.LoadReport;
 import io.weloader.core.ModLoader;
 import io.weloader.bootstrap.AgentRuntime;
+import io.weloader.inject.jvm.LoadingOverlayClassFileTransformer;
 import io.weloader.inject.jvm.TitleScreenClassFileTransformer;
 import io.weloader.inject.jvm.TransformObservation;
+import io.weloader.ui.ModMenuI18n;
 import io.weloader.ui.ModMenuViewModel;
 import io.weloader.ui.ModViewEntry;
 import io.weloader.core.resource.DirResourceAccessor;
@@ -103,6 +105,7 @@ public final class TestSuite {
             testManifest();
             testUpstreamProvenance();
             testModMenuProbes();
+            testModMenuI18n();
         } catch (Exception e) {
             check(false, "测试套件未预期异常: " + e.getMessage());
             Log.error(e.toString());
@@ -647,6 +650,29 @@ public final class TestSuite {
      *
      * @throws Exception 读取模组目录或合成类失败
      */
+    private static void testModMenuI18n() {
+        check("Mods".equals(ModMenuI18n.resolve("en_us", "menu.entry")), "en_us 入口文案");
+        check("模组".equals(ModMenuI18n.resolve("zh_cn", "menu.entry")), "zh_cn 入口文案");
+        check("模組".equals(ModMenuI18n.resolve("zh_classical", "menu.entry")), "zh_classical 入口文案");
+        check("畢".equals(ModMenuI18n.resolve("zh_classical", "menu.done")), "zh_classical 完成文案");
+        // 未知语言（fr_fr）回落 en_us，不泄漏 key
+        check("Mods".equals(ModMenuI18n.resolve("fr_fr", "menu.entry")), "fr_fr 回落 en_us");
+        check(!"menu.entry".equals(ModMenuI18n.resolve("fr_fr", "menu.entry")), "未知 locale 无 key 泄漏");
+        check("Mods".equals(ModMenuI18n.resolve(null, "menu.entry")), "null locale 回落 en_us");
+        check("Mods".equals(ModMenuI18n.resolve("PT_BR", "menu.entry")), "locale 大小写/连字符归一");
+        // 占位符参数填充
+        String title = ModMenuI18n.resolve("zh_cn", "menu.title", 3);
+        check(title.contains("3") && !title.contains("%d"), "标题计数占位符已填充");
+        // 三内置 bundle 覆盖同一套 key
+        for (String locale : new String[]{"en_us", "zh_cn", "zh_classical"}) {
+            for (String key : ModMenuI18n.bundledKeys().keySet()) {
+                check(!ModMenuI18n.resolve(locale, key).equals(key), locale + " 未泄漏 key: " + key);
+            }
+        }
+        // 未知 key 防御：返回 key 名且不抛异常
+        check("nope.missing".equals(ModMenuI18n.resolve("en_us", "nope.missing")), "未知 key 防御不崩");
+    }
+
     private static void testModMenuProbes() throws Exception {
         Log.info("--- 测试组 16：MOD 菜单视图模型与字节码植入探针 ---");
 
@@ -697,6 +723,12 @@ public final class TestSuite {
         check(!TitleScreenClassFileTransformer.matches("euq"), "匹配器不命中 Screen euq");
         check(!TitleScreenClassFileTransformer.matches("net/minecraft/client/gui/screens/TitleScreen"),
                 "匹配器不命中具名 MC 类");
+
+        // 启动加载屏 transformer：仅命中 eud，排除资源重载进度屏 euo 与标题屏 euw。
+        check(AgentRuntime.getOverlayTransformer() != null, "Agent 运行时已创建并持有启动加载屏 transformer");
+        check(LoadingOverlayClassFileTransformer.matches("eud"), "加载屏匹配器命中 eud");
+        check(!LoadingOverlayClassFileTransformer.matches("euo"), "加载屏匹配器不命中进度屏 euo");
+        check(!LoadingOverlayClassFileTransformer.matches("euw"), "加载屏匹配器不命中标题屏 euw");
 
         TitleScreenClassFileTransformer transformer = AgentRuntime.getTransformer();
         byte[] syntheticTarget = syntheticClassBytes("euw", "euq", "b");

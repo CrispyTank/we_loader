@@ -44,7 +44,7 @@ public final class ModMenuViewModel {
                     blank(meta.getName()),
                     blank(meta.getVersion()),
                     blank(meta.getAuthors()),
-                    blank(meta.getDescription()),
+                    cleanText(meta.getDescription()),
                     sourceLabel(meta.getSource())));
         }
         return Collections.unmodifiableList(entries);
@@ -69,5 +69,26 @@ public final class ModMenuViewModel {
 
     private static String blank(String value) {
         return value == null || value.isBlank() ? BLANK : value.trim();
+    }
+
+    /**
+     * 剥离 MC 段样式码（{@code §} 后接一个字符），避免示例/第三方模组简介里的颜色/斜体码
+     * 污染面板排版；其余字符原样保留。
+     */
+    private static String cleanText(String value) {
+        String text = blank(value);
+        if (BLANK.equals(text)) {
+            return BLANK;
+        }
+        StringBuilder out = new StringBuilder(text.length());
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '§' && i + 1 < text.length()) {
+                i++;
+                continue;
+            }
+            out.append(c);
+        }
+        return out.toString().trim();
     }
 }

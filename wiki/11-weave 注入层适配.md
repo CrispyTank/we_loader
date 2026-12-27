@@ -9,7 +9,7 @@ WE Loader 1.0 通过适配层接入 vendored weave w1.0 框架（包名 `weave.*
 - 类加载转换接缝：`io.weloader.classloader.ClassByteTransformer`
 - 框架门面：`weave.core.WeaveFramework`
 
-1.0 阶段适配器与挂载链路已打通并由测试覆盖；真实 `euw` 类已在 MC JVM 内被改写并加载；标题屏双区面板已在无头环境实测打开、条目切换与关闭。不挂接真实游戏 jar 与 mappings，不自动解析模组 jar 内的 weave 描述符。另有一条独立于 weave 适配器的 JVM 层 transformer，用于标题屏 MOD 菜单植入（见 11.8）。
+1.0 阶段适配器与挂载链路已打通并由测试覆盖；真实 `euw` 类已在 MC JVM 内被改写并加载；标题屏双区面板已在无头环境实测打开、条目切换、搜索过滤与关闭。不挂接真实游戏 jar 与 mappings，不自动解析模组 jar 内的 weave 描述符。另有一条独立于 weave 适配器的 JVM 层 transformer，用于标题屏 MOD 菜单植入（见 11.8）。
 
 ## 11.2 适配器与 SPI 对照
 
@@ -154,13 +154,28 @@ adapter.registerInvoker("invoker-id", matcher, MixinPhase.AFTER_TARGET, 0,
 - 字节码匹配：目标 internal name `euw`（TitleScreen）；定位方法 `b` `()V`，在方法体 HEAD 织入 `aload_0` + `INVOKESTATIC io/weloader/inject/ui/ModMenuHook#onTitleScreenInit(Ljava/lang/Object;)V`。其余类直通返回原字节。
 - ASM 管线：复用 vendored ASM 9.7，`ClassReader` + `ClassWriter(COMPUTE_MAXS)`；`.git`/`.gitignore` 不进入编译输入与产物。
 - 留痕探针：每次 transformer 调用记录目标 internal name；命中时记录转换前后字节长度、`modified` 布尔与时间戳（`TransformObservation`）；未命中类不记为命中。
-- 钩子反射：`io.weloader.inject.ui.ModMenuHook` 经反射引用 1.20.1 混淆类（Screen `euq`、Button `epi`、OnPress `epi$c`、narration `epi$b`、Component `sw`/`tj`）；OnPress 用 `java.lang.reflect.Proxy` 生成 `epi$c` 实现，避免跨加载器直接 implements；构造器 protected 经 `setAccessible` 调用，narration 取静态字段 `epi.x`。
-- 面板实现：加载器类跑在 agent/系统类加载器，不能继承 MC 类；一个 Proxy 同时实现 `eqh`（渲染）与 `eqt`（点击命中）并叠加 `euq` 渲染表，自绘背景/列表/详情/选中高亮，完成按钮复用 vanilla `epi`；条目点击由 Proxy 命中测试切换右侧详情。
-- 列表数据：点击后经 `ActiveLoaderHolder` 取活跃 loader 的真实 `ModContainer` 列表，由视图模型 `io.weloader.ui.ModMenuViewModel` 归一为只读 `ModViewEntry`；不硬编码示例名。
+- 钩子反射：`io.weloader.inject.ui.ModMenuHook` 经反射引用 1.20.1 混淆类（Screen `euq`、Button `epi`、OnPress `epi$c`、narration `epi$b`、Component `sw`/`tj`、EditBox `epr`、LanguageManager `fwb`）；OnPress 用 `java.lang.reflect.Proxy` 生成 `epi$c` 实现，避免跨加载器直接 implements；构造器 protected 经 `setAccessible` 调用，narration 取静态字段 `epi.x`。
+- 面板实现：加载器类跑在 agent/系统类加载器，不能继承 MC 类；一个 Proxy 同时实现 `eqh`（渲染）/ `eqt`（点击、滚轮命中）/ `esn`（旁白）并叠加 `euq` 渲染表，自绘背景/列表/详情/选中高亮/滚动条，搜索框复用 vanilla `epr`，完成按钮复用 vanilla `epi`；条目点击由 Proxy 命中测试切换右侧详情，滚轮按位移滚动并裁剪视口外条目。
+- 列表数据：点击后经 `ActiveLoaderHolder` 取活跃 loader 的真实 `ModContainer` 列表，由视图模型 `io.weloader.ui.ModMenuViewModel` 归一为只读 `ModViewEntry`；不硬编码示例名；简介先剥离 `§` 样式码。
+- 文案本地化：`io.weloader.ui.ModMenuI18n` 纯 Java 解析层，内置 `en_us` / `zh_cn` / `zh_classical`；运行时反射从 `Options → LanguageManager` 读取当前语言码，缺译回落 `en_us`，不泄漏 key、不崩溃。
+- 关闭清理：完成按钮触发后，面板从 `euq` 的 `n`（渲染表）/ `k`（挂件表）/ `l`（旁白表）按身份移除我方挂件，并从面板持有表摘除；重开生成全新面板，不累积旧实例。
+- 原版标语处理：标题屏 `euw` 持有 SplashRenderer 字段 `m`（非 final，`render` 对其有 null 判空，标语在 `init()` 时由 SplashManager 取一次、不每帧重建）。面板打开时反射暂存该字段引用并置空，关闭后原样还原；打开期间各帧不再透出随机标语，关闭后标语正常恢复。
+
+## 11.9 JVM 层启动加载屏图标植入（独立链路）
+
+除标题屏 MOD 菜单链路外，Agent 形态注册第二条 JVM 层 transformer，在游戏刚启动的 Mojang/启动加载屏右下角绘制 WE Loader 立方体图标：
+
+- 运行时装配：`AgentRuntime` 在 `premain`/`agentmain` 同时创建并注册 `TitleScreenClassFileTransformer` 与 `LoadingOverlayClassFileTransformer`；`Instrumentation` 为 null 时跳过（测试路径）。
+- 字节码匹配：目标 internal name `eud`（LoadingOverlay）；定位 render 方法 `a(Leox;IIF)V`，在每条 `RETURN` 前织入静态调用 `io/weloader/inject/ui/LoadingIconHook#onRender(Ljava/lang/Object;Ljava/lang/Object;IIF)V`。`ProgressScreen`（`euo`）同名 render 签名，但匹配范围不命中；单测断言 `eud` 命中、`euo`/`euw` 排除。
+- ASM 管线：`ClassWriter` 用 `COMPUTE_FRAMES`，自定义 `getCommonSuperClass` 统一返回 `java/lang/Object`（不加载 MC 类），规避尾部插桩分支栈帧缺新指令导致的 `VerifyError: Bad local variable type`。
+- 钩子反射：`LoadingIconHook` 经反射引用 1.20.1 混淆类——`enn`（Minecraft，取公开取值器 `X()` 拿 textureManager）、`fuw`（TextureManager，`register(acq,fug)`）、`fui`（DynamicTexture）、`ehk`（NativeImage，静态 `a(InputStream)` 解码）、`acq`（ResourceLocation）、`fug`（AbstractTexture）、`eox`（GuiGraphics）。纹理命名空间 `weloader`、路径 `icon`；纹理懒加载注册，重复 render 幂等复用。
+- 绘制：右下角 32px、距右/下边缘各 10px，透明底 PNG，不加底色块、不描边；blit 走 `eox` 最深层 innerBlit（描述符 `(Lacq;IIIIIFFFF)V`，参数 `(loc,left,right,top,bottom,z,u0,u1,v0,v1)`），UV 取整张贴图 0..1，不依赖上层重载对 256×256 的假设。
+- 资源打包：`src/main/resources/assets/weloader/textures/icon.png`（256×256）与 `icon-32.png`（32×32，GL 上传用）随主 jar 打包；`build.sh` 在 javac 后把 `src/main/resources` 拷入编译目录再打主 jar。
+- 边界：图标仅出现在启动加载屏 `eud`；资源重载进度屏 `euo`、模组菜单面板、标题屏 `euw` 均不出现，hook 代码无对 `euo` 的引用。无头真机截图确认加载屏右下角可见、标题屏与面板无图标；`euo` 仅 F3+T/资源包重载出现，本无头链路键盘事件未送达，未取到该屏真机截图，排除依据为匹配范围单测与代码审查。
 
 ### 能力边界与遗留缺陷
 
 - 面板只能叠加在标题屏当前 Screen 上：`euq` 为 abstract class，本轮不新建独立 Screen / 原生列表子类；
-- 未做搜索框、原生滚动列表与真实图标素材（图标为纯色占位槽）；选中高亮由 Proxy 自绘，未走原生焦点导航；
+- 面板列表条目未接入真实图标素材（条目图标为纯色占位槽）；选中高亮由 Proxy 自绘，未走原生焦点导航；滚轮滚动已实现，条目超出可视高度时出现滚动条轨道/滑块；
 - 仅保留加载期 transformer 路径；已加载类的 `retransformClasses` 补挂未实现（代码注释已说明）；
-- hook 内全部反射失败/异常被 catch 并走日志隔离，不抛到 MC 主线程；混淆映射按 1.20.1 实测书写。无头环境已实测面板打开、条目切换详情、完成关闭回标题屏，三态截图留存。
+- hook 内全部反射失败/异常被 catch 并走日志隔离，不抛到 MC 主线程；混淆映射按 1.20.1 实测书写。无头环境已实测面板打开、条目切换详情、搜索过滤（含无匹配提示）、完成关闭回标题屏，各态截图留存。
