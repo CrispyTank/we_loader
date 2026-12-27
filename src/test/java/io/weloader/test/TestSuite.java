@@ -96,9 +96,12 @@ public final class TestSuite {
     private static final List<String> FAILURE_MESSAGES = new ArrayList<>();
 
     private static final Path MODS_DIR = Paths.get(
-            System.getProperty("weloader.mods.dir", "dist/versions/WE-Loader-2.0.0/mods"));
+            System.getProperty("weloader.mods.dir", "dist/versions/WE-Loader-2.0.1/mods"));
     private static final Path MANIFEST_FILE = Paths.get(
-            System.getProperty("weloader.manifest", "dist/versions/WE-Loader-2.0.0/WE-Loader-2.0.0.json"));
+            System.getProperty("weloader.manifest", "dist/versions/WE-Loader-2.0.1/WE-Loader-2.0.1.json"));
+
+    /** 加载器主 jar（Release 资产名，位于 dist/ 根）。 */
+    private static final Path MAIN_JAR = Paths.get("dist/we-loader-2.0.1.jar");
 
     private TestSuite() {
     }
@@ -725,28 +728,82 @@ public final class TestSuite {
     }
 
     /**
-     * 测试 9：分发包版本清单 JSON 字段完整。
+     * 测试 9：分发包版本清单 JSON 字段完整，且与 agent 接入形态一致。
+     *
+     * <p>agent 形态契约：mainClass 沿用原版 {@code net.minecraft.client.main.Main}（不指向加载器自身主类），
+     * 加载器 jar 经版本自身 jar + libraries 本地条目进入 classpath，并由 {@code -javaagent} jvm 参数挂载；
+     * 清单引用的每个 jar 都必须在版本目录实际存在。</p>
      *
      * @throws Exception 清单读取失败
      */
     @SuppressWarnings("unchecked")
     private static void testManifest() throws Exception {
-        Log.info("--- 测试组 9：分发包清单 ---");
+        Log.info("--- 测试组 9：分发包清单（agent 形态） ---");
         check(Files.exists(MANIFEST_FILE), "版本清单文件存在: " + MANIFEST_FILE);
         if (!Files.exists(MANIFEST_FILE)) {
             return;
         }
+        Path versionDir = MANIFEST_FILE.getParent();
         Object root = Json.parse(Files.readString(MANIFEST_FILE, StandardCharsets.UTF_8));
         check(root instanceof Map, "清单根节点为对象");
         Map<String, Object> m = (Map<String, Object>) root;
-        check("WE-Loader-2.0.0".equals(m.get("id")), "清单 id 字段完整");
+        check("WE-Loader-2.0.1".equals(m.get("id")), "清单 id 字段完整");
         check("1.20.1".equals(m.get("inheritsFrom")), "清单 inheritsFrom 指向 1.20.1");
-        check(String.valueOf(m.get("mainClass")).contains("LoaderLauncher"), "清单 mainClass 字段完整");
-        check(m.get("libraries") instanceof List, "清单 libraries 字段存在");
-        check(m.get("arguments") instanceof Map, "清单 arguments 字段存在");
+        check("net.minecraft.client.main.Main".equals(m.get("mainClass")),
+                "清单 mainClass 沿用原版 Main（agent 形态）: " + m.get("mainClass"));
+        check(!"io.weloader.bootstrap.LoaderLauncher".equals(m.get("mainClass")),
+                "清单 mainClass 不指向加载器自身主类");
+
+        // libraries 本地条目引用的 jar 必须落在版本目录
+        Object libs = m.get("libraries");
+        check(libs instanceof List && !((List<Object>) libs).isEmpty(), "清单 libraries 非空");
+        if (libs instanceof List) {
+            for (Object lib : (List<Object>) libs) {
+                Map<String, Object> lm = (Map<String, Object>) lib;
+                Map<String, Object> downloads = (Map<String, Object>) lm.get("downloads");
+                Map<String, Object> artifact = (Map<String, Object>) downloads.get("artifact");
+                String path = String.valueOf(artifact.get("path"));
+                check(Files.exists(versionDir.resolve(path)), "library 引用 jar 存在于版本目录: " + path);
+            }
+        }
+
+        // jvm 参数中的 -javaagent 引用的 jar 必须落在版本目录
+        Map<String, Object> arguments = (Map<String, Object>) m.get("arguments");
+        List<Object> jvmArgs = (List<Object>) arguments.get("jvm");
+        check(jvmArgs instanceof List && !jvmArgs.isEmpty(), "清单 jvm 参数非空");
+        boolean agentArgFound = false;
+        if (jvmArgs instanceof List) {
+            for (Object arg : jvmArgs) {
+                String a = String.valueOf(arg);
+                if (a.startsWith("-javaagent:")) {
+                    agentArgFound = true;
+                    String jarPart = a.substring("-javaagent:".length());
+                    String jarName = jarPart.substring(jarPart.indexOf('/') + 1, jarPart.indexOf('='));
+                    check(Files.exists(versionDir.resolve(jarName)),
+                            "-javaagent 引用 jar 存在于版本目录: " + jarName);
+                }
+            }
+        }
+        check(agentArgFound, "清单 jvm 参数包含 -javaagent 挂载条目");
+
         Object mods = m.get("mods");
         check(mods instanceof List && ((List<Object>) mods).size() == 3,
                 "清单 mods 引用三个示例模组: " + mods);
+
+        // 主 jar 清单：保留独立 Main-Class（java -jar 手动形态），同时具备 agent Premain/Agent-Class
+        check(Files.exists(MAIN_JAR), "主 jar 存在: " + MAIN_JAR);
+        if (Files.exists(MAIN_JAR)) {
+            try (JarFile jf = new JarFile(MAIN_JAR.toFile());
+                 java.io.InputStream mis = jf.getInputStream(jf.getJarEntry("META-INF/MANIFEST.MF"))) {
+                java.util.jar.Manifest mf = new java.util.jar.Manifest(mis);
+                check("io.weloader.bootstrap.LoaderLauncher"
+                        .equals(mf.getMainAttributes().getValue("Main-Class")), "主 jar Main-Class 保留独立入口");
+                check("io.weloader.bootstrap.AgentEntry"
+                        .equals(mf.getMainAttributes().getValue("Premain-Class")), "主 jar Premain-Class 指向 AgentEntry");
+                check("io.weloader.bootstrap.AgentEntry"
+                        .equals(mf.getMainAttributes().getValue("Agent-Class")), "主 jar Agent-Class 指向 AgentEntry");
+            }
+        }
     }
 
     /**
@@ -796,7 +853,7 @@ public final class TestSuite {
                 "SOURCE 为 upstream 或 fallback: " + source);
         check(!sourceCommit.isEmpty(), "来源 COMMIT 非空: " + sourceCommit);
 
-        Path jar = Paths.get("dist/we-loader-2.0.0.jar");
+        Path jar = MAIN_JAR;
         check(Files.exists(jar), "主 jar 存在");
         boolean hasWeaveFramework = false;
         if (Files.exists(jar)) {

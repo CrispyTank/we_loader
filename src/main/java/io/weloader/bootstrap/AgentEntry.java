@@ -6,7 +6,7 @@ import java.lang.instrument.Instrumentation;
 import java.nio.file.Paths;
 
 /**
- * Java Agent 入口形态：配合 {@code -javaagent:we-loader-2.0.0.jar=mods目录} 使用。
+ * Java Agent 入口形态：配合 {@code -javaagent:we-loader-2.0.1.jar=mods目录} 使用。
  *
  * <p>Agent 参数即模组目录路径；缺省为 {@code ./mods}。Agent 形态保存 Instrumentation
  * 并注册标题屏字节码 transformer，随后完成加载器引导。</p>

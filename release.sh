@@ -7,7 +7,7 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
 REPO="CrispyTank/we_loader"
-VERSION="2.0.0"
+VERSION="2.0.1"
 TAG="v${VERSION}"
 JAR="dist/we-loader-${VERSION}.jar"
 DIST_ZIP="dist/WE-Loader-${VERSION}-dist.zip"
@@ -34,16 +34,15 @@ try:
 except Exception:
   print('')")
 
-BODY="WE Loader ${VERSION} 构建产物。
+BODY="WE Loader ${VERSION}（补丁版）修复启动器版本清单 classpath 与主类接入。
 
 ## 本批变更
-- 原生开发 API 加厚：类型化内容描述符注册表（物品/方块/实体类型，自建模型、待世界挂接）、内存态配置门面、可取消事件与订阅优先级、侧别/构造/初始化/就绪/资源重载生命周期事件。
-- Fabric 门面：三侧入口回调（main/client/server）、依赖元数据暴露。
-- NeoForge 门面：总线取消语义映射、生命周期事件与 FML 上下文。
-- 内置测试 254 项检查 0 失败。
+- 修复 PCL2/HMCL 找不到主类：版本清单改为 agent 形态——mainClass 沿用原版 \`net.minecraft.client.main.Main\`，加载器 jar 以版本自身 jar + libraries 本地条目进入 classpath，并经 \`-javaagent:\${version_directory}/<加载器jar>=\${version_directory}/mods\` 挂载。
+- 加载器引导在 JVM premain 阶段完成，随后 MC Main 作为主类继续运行；不再让加载器自身主类在引导后退出。
+- 补清单门禁/单测：mainClass 与 agent 形态一致、libraries/参数引用的 jar 均落在版本目录、主 jar 清单具备 Premain/Agent-Class。
 
 ## 安装方式
-将 \`we-loader-${VERSION}.jar\` 与 \`WE-Loader-${VERSION}-dist.zip\` 中 versions 目录按启动器（HMCL 类）模组加载器布局放置；详见 wiki 包与 README。"
+解压 \`WE-Loader-${VERSION}-dist.zip\`，把 \`versions/WE-Loader-${VERSION}\` 整个目录放入启动器游戏根 \`versions/\`，前置 1.20.1 原版资产与 JDK 17；详见 wiki 包与 README。"
 
 if [ -z "$RELEASE_ID" ]; then
   echo "==> 创建 Release ${TAG}"

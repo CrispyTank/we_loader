@@ -8,9 +8,12 @@ JH="$JAVA_HOME/bin"
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
-MAIN_JAR=we-loader-2.0.0.jar
+PRODUCT_VERSION=2.0.1
 DIST=dist
-VERSION_DIR=versions/WE-Loader-2.0.0
+MAIN_JAR=we-loader-${PRODUCT_VERSION}.jar
+VERSION_DIR=versions/WE-Loader-${PRODUCT_VERSION}
+SELF_JAR=WE-Loader-${PRODUCT_VERSION}.jar   # 版本自身 jar（PCL2/HMCL 自动加入 classpath）
+MANIFEST_JSON=WE-Loader-${PRODUCT_VERSION}.json
 MODS_DIR="$DIST/$VERSION_DIR/mods"
 ASM_JAR="vendor/weave/libs/asm-9.7.jar"
 KOTLIN_LIB="vendor/kotlin/lib"
@@ -136,7 +139,12 @@ Premain-Class: io.weloader.bootstrap.AgentEntry
 Agent-Class: io.weloader.bootstrap.AgentEntry
 EOF
 "$JH/jar" cfm "$DIST/$MAIN_JAR" build/manifest.mf -C build/classes .
-cp "$DIST/$MAIN_JAR" "$DIST/$VERSION_DIR/$MAIN_JAR"
+# 版本目录内只放一份「版本自身 jar」SELF_JAR：既是 PCL2/HMCL 自动加入 classpath 的版本 jar，
+# 也是 -javaagent 目标。清单 libraries/参数引用的文件名必须与此一一对应。
+cp "$DIST/$MAIN_JAR" "$DIST/$VERSION_DIR/$SELF_JAR"
+SELF_ABS="$DIST/$VERSION_DIR/$SELF_JAR"
+SELF_SHA1=$(sha1sum "$SELF_ABS" | cut -d' ' -f1)
+SELF_SIZE=$(stat -c%s "$SELF_ABS")
 
 echo "[5b/8] 复核主 jar 不含上游 Fabric / NeoForge / Forge 第三方分发（自研 shim 白名单除外）"
 UPSTREAM_HITS=$("$JH/jar" tf "$DIST/$MAIN_JAR" | grep -E '^(net/fabricmc|net/neoforged|net/minecraftforge)/' || true)
@@ -149,16 +157,28 @@ if [ -n "$FORBIDDEN" ]; then
   exit 1
 fi
 
-echo "[6/8] 生成版本清单 JSON"
-cat > "$DIST/$VERSION_DIR/WE-Loader-2.0.0.json" <<EOF
+echo "[6/8] 生成版本清单 JSON（agent 形态：mainClass 沿用原版 Main，加载器经 -javaagent 挂载）"
+cat > "$DIST/$VERSION_DIR/$MANIFEST_JSON" <<EOF
 {
-  "id": "WE-Loader-2.0.0",
+  "id": "WE-Loader-${PRODUCT_VERSION}",
   "inheritsFrom": "1.20.1",
-  "mainClass": "io.weloader.bootstrap.LoaderLauncher",
-  "libraries": [],
+  "mainClass": "net.minecraft.client.main.Main",
+  "libraries": [
+    {
+      "name": "io.weloader:we-loader:${PRODUCT_VERSION}",
+      "downloads": {
+        "artifact": {
+          "path": "${SELF_JAR}",
+          "url": "",
+          "sha1": "${SELF_SHA1}",
+          "size": ${SELF_SIZE}
+        }
+      }
+    }
+  ],
   "arguments": {
-    "game": ["--mods", "\${version_directory}/mods"],
-    "jvm": []
+    "game": [],
+    "jvm": ["-javaagent:\${version_directory}/${SELF_JAR}=\${version_directory}/mods"]
   },
   "mods": ["we-native-example.jar", "fabric-format-example.jar", "neoforge-format-example.jar"]
 }
@@ -168,7 +188,7 @@ echo "[7/8] 运行测试套件，结果落盘 dist/test-results.txt"
 set +e
 "$JH/java" -cp build/classes:build/test-classes \
   -Dweloader.mods.dir="$ROOT/$MODS_DIR" \
-  -Dweloader.manifest="$ROOT/$DIST/$VERSION_DIR/WE-Loader-2.0.0.json" \
+  -Dweloader.manifest="$ROOT/$DIST/$VERSION_DIR/$MANIFEST_JSON" \
   io.weloader.test.TestSuite > "$DIST/test-results.txt" 2>&1
 TEST_CODE=$?
 set -e
@@ -178,23 +198,23 @@ if [ "$TEST_CODE" -ne 0 ]; then
 fi
 
 echo "[8/8] 组装分发包、维基压缩包与源码压缩包"
-( cd "$ROOT" && zip -r -q "$DIST/WE-Loader-2.0.0-dist.zip" \
+( cd "$ROOT" && zip -r -q "$DIST/WE-Loader-${PRODUCT_VERSION}-dist.zip" \
     LICENSE LICENSES THIRD_PARTY_NOTICES.md vendor/weave/LICENSE vendor/weave/UPSTREAM.txt \
     -x 'build/*' -x 'dist/*' )
-( cd "$DIST" && zip -r -q "WE-Loader-2.0.0-dist.zip" versions )
-( cd wiki && zip -r -q "$ROOT/$DIST/we-loader-wiki-2.0.0.zip" . )
-( cd "$ROOT" && zip -r -q "$DIST/we-loader-2.0.0-source.zip" \
+( cd "$DIST" && zip -r -q "WE-Loader-${PRODUCT_VERSION}-dist.zip" versions )
+( cd wiki && zip -r -q "$ROOT/$DIST/we-loader-wiki-${PRODUCT_VERSION}.zip" . )
+( cd "$ROOT" && zip -r -q "$DIST/we-loader-${PRODUCT_VERSION}-source.zip" \
     src examples vendor wiki LICENSES build.sh release.sh README.md LICENSE SECURITY-ASSESSMENT.md THIRD_PARTY_NOTICES.md \
     -x 'build/*' -x 'dist/*' )
 
 echo "[8b/8] 复核源码包不含 Forge 上游仓库源码 / 上游第三方二进制（自研 shim 源码除外）"
-SRC_FORGE=$(unzip -l "$DIST/we-loader-2.0.0-source.zip" | grep -E 'net/minecraftforge/' || true)
+SRC_FORGE=$(unzip -l "$DIST/we-loader-${PRODUCT_VERSION}-source.zip" | grep -E 'net/minecraftforge/' || true)
 if [ -n "$SRC_FORGE" ]; then
   echo "FAIL: 源码包出现 Forge 上游源码：" >&2
   echo "$SRC_FORGE" >&2
   exit 1
 fi
-SRC_BINARY=$(unzip -l "$DIST/we-loader-2.0.0-source.zip" | grep -E '(net/fabricmc|net/neoforged).*\.(jar|class)$' || true)
+SRC_BINARY=$(unzip -l "$DIST/we-loader-${PRODUCT_VERSION}-source.zip" | grep -E '(net/fabricmc|net/neoforged).*\.(jar|class)$' || true)
 if [ -n "$SRC_BINARY" ]; then
   echo "FAIL: 源码包出现上游二进制（jar/class）：" >&2
   echo "$SRC_BINARY" >&2
