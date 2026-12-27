@@ -2,7 +2,7 @@
 
 ## 11.1 定位与现状
 
-WE Loader 1.0 通过适配层接入 vendored weave w1.0 框架（包名 `weave.*`）。适配器实现 WE Loader 注入器 SPI，把框架管线、门禁与绑定注册桥接到模组类加载链路：
+WE Loader 2.0 通过适配层接入 vendored weave w1.0 框架（包名 `weave.*`）。适配器实现 WE Loader 注入器 SPI，把框架管线、门禁与绑定注册桥接到模组类加载链路：
 
 - 适配器类：`io.weloader.integrate.weave.WeaveAdapter`
 - SPI 接口：`io.weloader.inject.WeaveInjector`

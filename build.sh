@@ -8,9 +8,9 @@ JH="$JAVA_HOME/bin"
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
-MAIN_JAR=we-loader-1.0.0.jar
+MAIN_JAR=we-loader-2.0.0.jar
 DIST=dist
-VERSION_DIR=versions/WE-Loader-1.0.0
+VERSION_DIR=versions/WE-Loader-2.0.0
 MODS_DIR="$DIST/$VERSION_DIR/mods"
 ASM_JAR="vendor/weave/libs/asm-9.7.jar"
 
@@ -128,9 +128,9 @@ if [ -n "$LEAK_HITS" ]; then
 fi
 
 echo "[6/8] 生成版本清单 JSON"
-cat > "$DIST/$VERSION_DIR/WE-Loader-1.0.0.json" <<EOF
+cat > "$DIST/$VERSION_DIR/WE-Loader-2.0.0.json" <<EOF
 {
-  "id": "WE-Loader-1.0.0",
+  "id": "WE-Loader-2.0.0",
   "inheritsFrom": "1.20.1",
   "mainClass": "io.weloader.bootstrap.LoaderLauncher",
   "libraries": [],
@@ -146,7 +146,7 @@ echo "[7/8] 运行测试套件，结果落盘 dist/test-results.txt"
 set +e
 "$JH/java" -cp build/classes:build/test-classes \
   -Dweloader.mods.dir="$ROOT/$MODS_DIR" \
-  -Dweloader.manifest="$ROOT/$DIST/$VERSION_DIR/WE-Loader-1.0.0.json" \
+  -Dweloader.manifest="$ROOT/$DIST/$VERSION_DIR/WE-Loader-2.0.0.json" \
   io.weloader.test.TestSuite > "$DIST/test-results.txt" 2>&1
 TEST_CODE=$?
 set -e
@@ -156,17 +156,17 @@ if [ "$TEST_CODE" -ne 0 ]; then
 fi
 
 echo "[8/8] 组装分发包、维基压缩包与源码压缩包"
-( cd "$ROOT" && zip -r -q "$DIST/WE-Loader-1.0.0-dist.zip" \
+( cd "$ROOT" && zip -r -q "$DIST/WE-Loader-2.0.0-dist.zip" \
     LICENSE LICENSES THIRD_PARTY_NOTICES.md vendor/weave/LICENSE vendor/weave/UPSTREAM.txt \
     -x 'build/*' -x 'dist/*' )
-( cd "$DIST" && zip -r -q "WE-Loader-1.0.0-dist.zip" versions )
-( cd wiki && zip -r -q "$ROOT/$DIST/we-loader-wiki-1.0.0.zip" . )
-( cd "$ROOT" && zip -r -q "$DIST/we-loader-1.0.0-source.zip" \
+( cd "$DIST" && zip -r -q "WE-Loader-2.0.0-dist.zip" versions )
+( cd wiki && zip -r -q "$ROOT/$DIST/we-loader-wiki-2.0.0.zip" . )
+( cd "$ROOT" && zip -r -q "$DIST/we-loader-2.0.0-source.zip" \
     src examples vendor wiki LICENSES build.sh README.md LICENSE SECURITY-ASSESSMENT.md THIRD_PARTY_NOTICES.md \
     -x 'build/*' -x 'dist/*' )
 
 echo "[8b/8] 复核源码包不含 Fabric / NeoForge / Forge 上游仓库源码"
-SRC_LEAK=$(unzip -l "$DIST/we-loader-1.0.0-source.zip" | grep -E '(net/fabricmc|net/neoforged|net/minecraftforge)/' || true)
+SRC_LEAK=$(unzip -l "$DIST/we-loader-2.0.0-source.zip" | grep -E '(net/fabricmc|net/neoforged|net/minecraftforge)/' || true)
 if [ -n "$SRC_LEAK" ]; then
   echo "FAIL: 源码包出现上游仓库源码：" >&2
   echo "$SRC_LEAK" >&2

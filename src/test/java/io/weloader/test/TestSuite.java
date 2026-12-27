@@ -13,6 +13,9 @@ import io.weloader.bootstrap.AgentRuntime;
 import io.weloader.inject.jvm.LoadingOverlayClassFileTransformer;
 import io.weloader.inject.jvm.TitleScreenClassFileTransformer;
 import io.weloader.inject.jvm.TransformObservation;
+import io.weloader.inject.profile.ObfKeys;
+import io.weloader.inject.profile.VersionProfile;
+import io.weloader.inject.profile.VersionProfiles;
 import io.weloader.ui.ModMenuI18n;
 import io.weloader.ui.ModMenuViewModel;
 import io.weloader.ui.ModViewEntry;
@@ -64,7 +67,7 @@ import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 
 /**
- * WE Loader 1.0 内置断言测试套件（main 驱动，不依赖 JUnit）。
+ * WE Loader 2.0 内置断言测试套件（main 驱动，不依赖 JUnit）。
  *
  * <p>覆盖契约 §3 的 9 类测试：发现、元数据解析、依赖排序、生命周期、事件总线、
  * 类隔离、畸形拒绝、兼容层冒烟、分发包清单。失败累计后以非零退出码结束。</p>
@@ -76,9 +79,9 @@ public final class TestSuite {
     private static final List<String> FAILURE_MESSAGES = new ArrayList<>();
 
     private static final Path MODS_DIR = Paths.get(
-            System.getProperty("weloader.mods.dir", "dist/versions/WE-Loader-1.0.0/mods"));
+            System.getProperty("weloader.mods.dir", "dist/versions/WE-Loader-2.0.0/mods"));
     private static final Path MANIFEST_FILE = Paths.get(
-            System.getProperty("weloader.manifest", "dist/versions/WE-Loader-1.0.0/WE-Loader-1.0.0.json"));
+            System.getProperty("weloader.manifest", "dist/versions/WE-Loader-2.0.0/WE-Loader-2.0.0.json"));
 
     private TestSuite() {
     }
@@ -89,7 +92,7 @@ public final class TestSuite {
      * @param args 命令行参数（未使用）
      */
     public static void main(String[] args) {
-        Log.info("===== WE Loader 1.0 测试套件开始 =====");
+        Log.info("===== WE Loader 2.0 测试套件开始 =====");
         try {
             testDiscoveryAndMetadata();
             testDependencyResolution();
@@ -577,7 +580,7 @@ public final class TestSuite {
         Object root = Json.parse(Files.readString(MANIFEST_FILE, StandardCharsets.UTF_8));
         check(root instanceof Map, "清单根节点为对象");
         Map<String, Object> m = (Map<String, Object>) root;
-        check("WE-Loader-1.0.0".equals(m.get("id")), "清单 id 字段完整");
+        check("WE-Loader-2.0.0".equals(m.get("id")), "清单 id 字段完整");
         check("1.20.1".equals(m.get("inheritsFrom")), "清单 inheritsFrom 指向 1.20.1");
         check(String.valueOf(m.get("mainClass")).contains("LoaderLauncher"), "清单 mainClass 字段完整");
         check(m.get("libraries") instanceof List, "清单 libraries 字段存在");
@@ -634,7 +637,7 @@ public final class TestSuite {
                 "SOURCE 为 upstream 或 fallback: " + source);
         check(!sourceCommit.isEmpty(), "来源 COMMIT 非空: " + sourceCommit);
 
-        Path jar = Paths.get("dist/we-loader-1.0.0.jar");
+        Path jar = Paths.get("dist/we-loader-2.0.0.jar");
         check(Files.exists(jar), "主 jar 存在");
         boolean hasWeaveFramework = false;
         if (Files.exists(jar)) {
@@ -729,6 +732,19 @@ public final class TestSuite {
         check(LoadingOverlayClassFileTransformer.matches("eud"), "加载屏匹配器命中 eud");
         check(!LoadingOverlayClassFileTransformer.matches("euo"), "加载屏匹配器不命中进度屏 euo");
         check(!LoadingOverlayClassFileTransformer.matches("euw"), "加载屏匹配器不命中标题屏 euw");
+
+        // 版本描述层：1.20.1 基线可解析；未收录版本返回 unsupported 空描述，不抛异常、不猜混淆名。
+        VersionProfile base = VersionProfiles.forVersion("1.20.1");
+        check(base.supported(), "1.20.1 描述已收录");
+        check("euw".equals(base.cls(ObfKeys.TITLE_SCREEN)), "基线标题屏混淆名 euw");
+        check("eud".equals(base.cls(ObfKeys.LOADING_OVERLAY)), "基线加载屏混淆名 eud");
+        check("euo".equals(base.cls(ObfKeys.PROGRESS_SCREEN)), "基线进度屏混淆名 euo");
+        VersionProfile future = VersionProfiles.forVersion("1.21.4");
+        check(!future.supported(), "1.21.4 暂未收录，标记 unsupported");
+        check(future.cls(ObfKeys.SCREEN) == null, "未收录版本类名返回 null");
+        VersionProfile modern = VersionProfiles.forVersion("26.4.1");
+        check(!modern.supported(), "26.4.1 无官方映射，标记 unsupported");
+        check(modern.cls(ObfKeys.TITLE_SCREEN) == null, "26.x 类名返回 null");
 
         TitleScreenClassFileTransformer transformer = AgentRuntime.getTransformer();
         byte[] syntheticTarget = syntheticClassBytes("euw", "euq", "b");

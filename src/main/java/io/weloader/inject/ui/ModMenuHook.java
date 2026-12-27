@@ -1,6 +1,9 @@
 package io.weloader.inject.ui;
 
 import io.weloader.core.ActiveLoaderHolder;
+import io.weloader.inject.profile.ObfKeys;
+import io.weloader.inject.profile.VersionProfile;
+import io.weloader.inject.profile.VersionProfiles;
 import io.weloader.ui.ModMenuI18n;
 import io.weloader.ui.ModMenuViewModel;
 import io.weloader.ui.ModViewEntry;
@@ -27,14 +30,6 @@ import java.util.Map;
  */
 public final class ModMenuHook {
 
-    private static final String BUTTON = "epi";
-    private static final String ON_PRESS = "epi$c";
-    private static final String NARRATION = "epi$b";
-    private static final String COMPONENT = "sw";
-    private static final String SCREEN = "euq";
-    private static final String WIDGET_LISTENER = "eqt";
-    private static final String ADD_WIDGET = "d";
-
     /** 按屏实例记录入口按钮，用于二次 init 后幂等重挂。 */
     private static final Map<Object, List<Object>> SCREEN_WIDGETS = new IdentityHashMap<>();
 
@@ -48,6 +43,18 @@ public final class ModMenuHook {
     private static final String E2E_OPEN_MENU = "weloader.e2e.openMenu";
 
     private ModMenuHook() {
+    }
+
+    private static VersionProfile profile() {
+        return VersionProfiles.active();
+    }
+
+    private static Class<?> loadClass(String clsKey) throws ClassNotFoundException {
+        String obf = profile().cls(clsKey);
+        if (obf == null) {
+            throw new ClassNotFoundException("版本描述缺失类: " + clsKey);
+        }
+        return Class.forName(obf);
     }
 
     /**
@@ -123,15 +130,16 @@ public final class ModMenuHook {
 
     private static String currentLocale(Object screenRef) {
         try {
-            Object mc = readField(Class.forName(SCREEN), screenRef, "f");
+            Object mc = readField(loadClass(ObfKeys.SCREEN), screenRef,
+                    profile().fld(ObfKeys.FIELD_SCREEN_MC));
             if (mc == null) {
                 return ModMenuI18n.FALLBACK;
             }
-            Object lang = readField(mc.getClass(), mc, "am");
+            Object lang = readField(mc.getClass(), mc, profile().fld(ObfKeys.FIELD_MC_LANGUAGE));
             if (lang == null) {
                 return ModMenuI18n.FALLBACK;
             }
-            Method locale = lang.getClass().getDeclaredMethod("a");
+            Method locale = lang.getClass().getDeclaredMethod(profile().mtd(ObfKeys.METHOD_LANG_LOCALE));
             locale.setAccessible(true);
             Object code = locale.invoke(lang);
             return code == null ? ModMenuI18n.FALLBACK : String.valueOf(code);
@@ -143,7 +151,7 @@ public final class ModMenuHook {
     private static Object entryPressProxy(Object screenRef) {
         Class<?> onPressCls;
         try {
-            onPressCls = Class.forName(ON_PRESS);
+            onPressCls = loadClass(ObfKeys.BUTTON_ON_PRESS);
         } catch (Throwable e) {
             Log.error("onPress 接口解析失败: " + e.getClass().getSimpleName() + ": " + e.getMessage());
             return null;
@@ -179,26 +187,26 @@ public final class ModMenuHook {
 
     private static Object buildButton(int x, int y, int width, int height, String labelText,
                                       Object onPress) throws ReflectiveOperationException {
-        Class<?> buttonCls = Class.forName(BUTTON);
-        Class<?> onPressCls = Class.forName(ON_PRESS);
-        Class<?> narrationCls = Class.forName(NARRATION);
+        Class<?> buttonCls = loadClass(ObfKeys.BUTTON);
+        Class<?> onPressCls = loadClass(ObfKeys.BUTTON_ON_PRESS);
+        Class<?> narrationCls = loadClass(ObfKeys.BUTTON_NARRATION);
         Object narration = defaultNarration(buttonCls);
         Object label = componentLiteral(labelText);
         Constructor<?> ctor = buttonCls.getDeclaredConstructor(int.class, int.class, int.class, int.class,
-                Class.forName(COMPONENT), onPressCls, narrationCls);
+                loadClass(ObfKeys.COMPONENT), onPressCls, narrationCls);
         ctor.setAccessible(true);
         return ctor.newInstance(x, y, width, height, label, onPress, narration);
     }
 
     private static Object componentLiteral(String text) throws ReflectiveOperationException {
-        Class<?> componentCls = Class.forName(COMPONENT);
-        Method literal = componentCls.getDeclaredMethod("b", String.class);
+        Class<?> componentCls = loadClass(ObfKeys.COMPONENT);
+        Method literal = componentCls.getDeclaredMethod(profile().mtd(ObfKeys.METHOD_COMPONENT_LITERAL), String.class);
         literal.setAccessible(true);
         return literal.invoke(null, text);
     }
 
     private static Object defaultNarration(Class<?> buttonCls) throws ReflectiveOperationException {
-        Field field = buttonCls.getDeclaredField("x");
+        Field field = buttonCls.getDeclaredField(profile().fld(ObfKeys.FIELD_BUTTON_DEFAULT_NARRATION));
         field.setAccessible(true);
         return field.get(null);
     }
@@ -210,7 +218,7 @@ public final class ModMenuHook {
 
     private static List<?> renderables(Object screen) throws ReflectiveOperationException {
         Class<?> euq = screen.getClass().getSuperclass();
-        return (List<?>) readField(euq, screen, "n");
+        return (List<?>) readField(euq, screen, profile().fld(ObfKeys.FIELD_SCREEN_RENDERABLES));
     }
 
     private static String rootCause(Throwable t) {
@@ -233,9 +241,9 @@ public final class ModMenuHook {
      * 私有 {@code d(epi)} 导航回调。
      */
     private static Method resolveAddWidgetMethod() throws ReflectiveOperationException {
-        Class<?> screenCls = Class.forName(SCREEN);
-        Class<?> widgetListener = Class.forName(WIDGET_LISTENER);
-        Method method = screenCls.getDeclaredMethod(ADD_WIDGET, widgetListener);
+        Class<?> screenCls = loadClass(ObfKeys.SCREEN);
+        Class<?> widgetListener = loadClass(ObfKeys.WIDGET_LISTENER);
+        Method method = screenCls.getDeclaredMethod(profile().mtd(ObfKeys.METHOD_SCREEN_ADD_WIDGET), widgetListener);
         method.setAccessible(true);
         return method;
     }

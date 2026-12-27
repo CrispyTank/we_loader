@@ -1,5 +1,7 @@
 package io.weloader.inject.jvm;
 
+import io.weloader.inject.profile.ObfKeys;
+import io.weloader.inject.profile.VersionProfiles;
 import io.weloader.util.Log;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
@@ -23,8 +25,6 @@ import java.util.List;
  */
 public final class LoadingOverlayClassFileTransformer implements ClassFileTransformer {
 
-    /** 启动加载屏 internal name（1.20.1 混淆映射）。 */
-    public static final String TARGET_INTERNAL_NAME = "eud";
     private static final String TARGET_METHOD = "a";
     private static final String TARGET_DESC = "(Leox;IIF)V";
     private static final String HOOK_CLASS = "io/weloader/inject/ui/LoadingIconHook";
@@ -35,13 +35,14 @@ public final class LoadingOverlayClassFileTransformer implements ClassFileTransf
     private volatile int transformCallCount = 0;
 
     /**
-     * 目标类匹配器（测试与注册路径共用）。
+     * 目标类匹配器（测试与注册路径共用）。目标混淆名由活动版本描述解析；描述缺失时不命中。
      *
      * @param internalName 类 internal name
      * @return 是否为启动加载屏目标类
      */
     public static boolean matches(String internalName) {
-        return TARGET_INTERNAL_NAME.equals(internalName);
+        String target = VersionProfiles.active().cls(ObfKeys.LOADING_OVERLAY);
+        return target != null && target.equals(internalName);
     }
 
     @Override

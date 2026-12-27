@@ -1,4 +1,4 @@
-# WE Loader 1.0
+# WE Loader 2.0
 
 一款兼容 **Fabric 格式** 与 **NeoForge 格式** 模组的 Minecraft 模组加载器骨架，并提供一套对开发者极简的自有模组 API。目标游戏版本区间：Minecraft 1.20.1 及以上。
 
@@ -8,7 +8,8 @@
 - **weave w1.0 适配层已接入**：vendored weave w1.0 核心框架经适配器 `io.weloader.integrate.weave.WeaveAdapter` 桥接到 WE Loader 的注入器 SPI；类加载转换接缝、管线挂载、有效性门禁、阶段映射与关闭释放均已落地并由测试覆盖。
 - **Fabric/NeoForge 惯例对齐**：补齐 description/contributors/recommends、loaderVersion/description、`[[dependencies]]` 必需/可选区分；版本范围支持 `^`、`~`、比较符、开/闭区间与逗号 AND；坏模组默认跳过隔离并产出结构化加载报告，可切换严格模式首败中断。
 - **内置 MOD 菜单 + 真实字节码植入**：Agent 形态保存 JVM `Instrumentation`，注册 JVM 层 `ClassFileTransformer`，在标题屏初始化方法头部织入静态 hook 调用；hook 经反射 + Proxy 在标题屏叠加入口按钮，点开进入 Mod Menu 风格双区面板（搜索框 + 可滚动列表 + 右详情 + 完成按钮），展示名称/版本/作者/简介/来源标签；界面文案随游戏语言解析，内置 `en_us` / `zh_cn` / `zh_classical` 并缺译回落 `en_us`。视图模型与 i18n 层为纯 Java 实现，不引用 MC 类型。
-- **离屏测试全绿**：内置测试套件共 **182 项检查全部通过**（既有用例不回归 + 视图模型/i18n 解析/注册匹配/合成类字节留痕探针，结果见 `dist/test-results.txt`）。
+- **版本描述层（多版本适配骨架）**：注入层不再硬编码 1.20.1 混淆名，类/字段/方法混淆名按语义键存入 `VersionProfile`，运行时由 `gameVersion` 经 `VersionProfiles` 解析；未收录版本走 warning + no-op 降级，不猜混淆名、不抛到 MC 主线程。当前仅收录经 1.20.1 实测复核的基线描述；其余版本待逐版下载官方 `client_mappings` 核对后挂接。
+- **离屏测试全绿**：内置测试套件共 **194 项检查全部通过**（既有用例不回归 + 视图模型/i18n 解析/注册匹配/合成类字节留痕探针/版本描述层解析，结果见 `dist/test-results.txt`）。
 - **真机探针状态（边界如实标注）**：在真实 MC 1.20.1 客户端 JVM 内启动过加载器，日志可确认 transformer 命中真实 `euw` 类、hook 挂载入口按钮并列出 3 个已加载模组；无头 E2E 截图可确认标题屏入口按钮、点开后的双区面板（搜索框/可滚动列表/右详情/完成按钮）可见，经 X11 坐标实测点击入口按钮打开面板、点条目切换详情、输入关键词过滤（含无匹配提示）、点完成关闭回标题屏。标题屏在资源重载后会被框架二次 `init()`（先 `clearWidgets` 清空三表再重建 vanilla 挂件），hook 按当前渲染列表成员身份幂等重挂；关闭面板时从渲染/挂件/旁白三表按身份移除我方挂件，重开生成全新面板，不残留旧实例与文字。
 
 ## 目录布局
@@ -68,11 +69,11 @@ we-loader/
 1. 用 JDK 17 同时编译 WE 源码与获取到的 weave `src/main/java` 核心源码（`--release 17 -Xlint:all`，类路径含本地 vendored ASM jar，零警告）；
 2. 把 ASM 9.7 字节码解压合并（shade）进产物类路径，排除 `module-info.class` 与上游 `META-INF/MANIFEST.MF`；
 3. 编译测试套件；
-4. 编译三个示例模组并打入 `dist/versions/WE-Loader-1.0.0/mods/`；
+4. 编译三个示例模组并打入 `dist/versions/WE-Loader-2.0.0/mods/`；
 5. 打主 jar（manifest `Main-Class: io.weloader.bootstrap.LoaderLauncher`）：生产 jar 仅含 weave 核心 main + WE 类 + 合并后的 ASM，demo/harness 骨架不打入；
-6. 生成版本清单 `WE-Loader-1.0.0.json`；
+6. 生成版本清单 `WE-Loader-2.0.0.json`；
 7. 运行测试套件，输出落盘 `dist/test-results.txt`；
-8. 组装 `WE-Loader-1.0.0-dist.zip`、`we-loader-wiki-1.0.0.zip` 与 `we-loader-1.0.0-source.zip`。
+8. 组装 `WE-Loader-2.0.0-dist.zip`、`we-loader-wiki-2.0.0.zip` 与 `we-loader-2.0.0-source.zip`。
 
 ASM 与其他构件均不从网络拉取：ASM 仅使用本地 vendored `vendor/weave/libs/asm-9.7.jar`（SHA-1 与 `UPSTREAM.txt` 校验一致）。源码分发包保留 `vendor/weave/src` 离线镜像用于离线可构建与审计；**构建默认拉取上游固定提交，vendor 镜像仅兜底**。
 
@@ -83,7 +84,7 @@ ASM 与其他构件均不从网络拉取：ASM 仅使用本地 vendored `vendor/
 ### 独立主类形态
 
 ```bash
-$JAVA_HOME/bin/java -jar dist/we-loader-1.0.0.jar --mods ./mods --game-version 1.20.1
+$JAVA_HOME/bin/java -jar dist/we-loader-2.0.0.jar --mods ./mods --game-version 1.20.1
 ```
 
 参数：
@@ -94,7 +95,7 @@ $JAVA_HOME/bin/java -jar dist/we-loader-1.0.0.jar --mods ./mods --game-version 1
 ### Java Agent 形态
 
 ```bash
-$JAVA_HOME/bin/java -javaagent:we-loader-1.0.0.jar=./mods -jar <游戏客户端>
+$JAVA_HOME/bin/java -javaagent:we-loader-2.0.0.jar=./mods -jar <游戏客户端>
 ```
 
 Agent 参数即模组目录，缺省 `./mods`。Agent 形态在 `premain`/`agentmain` 保存收到的 `Instrumentation` 并注册 JVM 层 `ClassFileTransformer`：匹配到标题屏类时在其初始化方法头部织入 hook 静态调用；其余类直通原字节。
@@ -118,10 +119,10 @@ Agent 参数即模组目录，缺省 `./mods`。Agent 形态在 `premain`/`agent
 ### 分发包布局（供 HMCL 类启动器一键安装）
 
 ```
-dist/WE-Loader-1.0.0-dist.zip
-└── versions/WE-Loader-1.0.0/
-    ├── WE-Loader-1.0.0.json     # 版本清单：id / inheritsFrom(1.20.1) / mainClass / libraries / arguments / mods
-    ├── we-loader-1.0.0.jar
+dist/WE-Loader-2.0.0-dist.zip
+└── versions/WE-Loader-2.0.0/
+    ├── WE-Loader-2.0.0.json     # 版本清单：id / inheritsFrom(1.20.1) / mainClass / libraries / arguments / mods
+    ├── we-loader-2.0.0.jar
     └── mods/                     # 预置三个示例模组 jar
 ```
 

@@ -1,5 +1,8 @@
 package io.weloader.inject.ui;
 
+import io.weloader.inject.profile.ObfKeys;
+import io.weloader.inject.profile.VersionProfile;
+import io.weloader.inject.profile.VersionProfiles;
 import io.weloader.util.Log;
 
 import java.io.InputStream;
@@ -20,15 +23,6 @@ import java.lang.reflect.Method;
  */
 public final class LoadingIconHook {
 
-    // ===== 1.20.1 混淆名（client-mappings + javap 复核） =====
-    private static final String GRAPHICS = "eox";
-    private static final String MINECRAFT = "enn";
-    private static final String TEXTURE_MGR = "fuw";
-    private static final String DYNAMIC_TEXTURE = "fui";
-    private static final String ABSTRACT_TEXTURE = "fug";
-    private static final String NATIVE_IMAGE = "ehk";
-    private static final String RESOURCE_LOCATION = "acq";
-
     /** 实际上传 GL 的小尺寸贴图（32×32 RGBA），与屏幕绘制尺寸 1:1。 */
     private static final String ICON_RESOURCE = "/assets/weloader/textures/icon-32.png";
     private static final String TEXTURE_NAMESPACE = "weloader";
@@ -42,6 +36,18 @@ public final class LoadingIconHook {
     private static volatile boolean textureFailed = false;
 
     private LoadingIconHook() {
+    }
+
+    private static VersionProfile profile() {
+        return VersionProfiles.active();
+    }
+
+    private static Class<?> loadClass(String clsKey) throws ClassNotFoundException {
+        String obf = profile().cls(clsKey);
+        if (obf == null) {
+            throw new ClassNotFoundException("版本描述缺失类: " + clsKey);
+        }
+        return Class.forName(obf);
     }
 
     /**
@@ -88,8 +94,8 @@ public final class LoadingIconHook {
         if (nativeImage == null) {
             return null;
         }
-        Constructor<?> dynamicCtor = Class.forName(DYNAMIC_TEXTURE)
-                .getDeclaredConstructor(Class.forName(NATIVE_IMAGE));
+        Constructor<?> dynamicCtor = loadClass(ObfKeys.DYNAMIC_TEXTURE)
+                .getDeclaredConstructor(loadClass(ObfKeys.NATIVE_IMAGE));
         dynamicCtor.setAccessible(true);
         Object texture = dynamicCtor.newInstance(nativeImage);
 
@@ -102,13 +108,14 @@ public final class LoadingIconHook {
             return null;
         }
 
-        Constructor<?> locCtor = Class.forName(RESOURCE_LOCATION)
+        Constructor<?> locCtor = loadClass(ObfKeys.RESOURCE_LOCATION)
                 .getDeclaredConstructor(String.class, String.class);
         locCtor.setAccessible(true);
         Object loc = locCtor.newInstance(TEXTURE_NAMESPACE, TEXTURE_PATH);
 
-        Method register = Class.forName(TEXTURE_MGR)
-                .getDeclaredMethod("a", Class.forName(RESOURCE_LOCATION), Class.forName(ABSTRACT_TEXTURE));
+        Method register = loadClass(ObfKeys.TEXTURE_MANAGER)
+                .getDeclaredMethod(profile().mtd(ObfKeys.METHOD_TEXTURE_REGISTER),
+                        loadClass(ObfKeys.RESOURCE_LOCATION), loadClass(ObfKeys.ABSTRACT_TEXTURE));
         register.setAccessible(true);
         register.invoke(textureManager, loc, texture);
         return loc;
@@ -116,7 +123,8 @@ public final class LoadingIconHook {
 
     private static Object readNativeImage(InputStream png) {
         try (InputStream in = png) {
-            Method read = Class.forName(NATIVE_IMAGE).getDeclaredMethod("a", InputStream.class);
+            Method read = loadClass(ObfKeys.NATIVE_IMAGE).getDeclaredMethod(
+                    profile().mtd(ObfKeys.METHOD_NATIVE_IMAGE_READ), InputStream.class);
             read.setAccessible(true);
             return read.invoke(null, in);
         } catch (Throwable t) {
@@ -126,44 +134,48 @@ public final class LoadingIconHook {
     }
 
     private static Object readMinecraft(Object overlay) throws ReflectiveOperationException {
-        Field minecraftField = overlay.getClass().getDeclaredField("m");
+        Field minecraftField = overlay.getClass().getDeclaredField(
+                profile().fld(ObfKeys.FIELD_OVERLAY_MC));
         minecraftField.setAccessible(true);
         return minecraftField.get(overlay);
     }
 
     private static Object readTextureManager(Object minecraft) throws ReflectiveOperationException {
-        // enn 暴露公开取值器 X() 返回 TextureManager(fuw)；字段 N 为私有兜底。
+        // 公开取值器优先；私有字段兜底。
         try {
-            Method getter = minecraft.getClass().getMethod("X");
+            Method getter = minecraft.getClass().getMethod(
+                    profile().mtd(ObfKeys.METHOD_MC_TEXTURE_MANAGER));
             getter.setAccessible(true);
             return getter.invoke(minecraft);
         } catch (Throwable ignored) {
-            Field managerField = minecraft.getClass().getDeclaredField("N");
+            Field managerField = minecraft.getClass().getDeclaredField(
+                    profile().fld(ObfKeys.FIELD_MC_TEXTURE_MANAGER));
             managerField.setAccessible(true);
             return managerField.get(minecraft);
         }
     }
 
     private static void drawIcon(Object graphics) throws ReflectiveOperationException {
-        int screenWidth = screenDimension(graphics, "a");
-        int screenHeight = screenDimension(graphics, "b");
+        int screenWidth = screenDimension(graphics, profile().mtd(ObfKeys.METHOD_GUI_WIDTH));
+        int screenHeight = screenDimension(graphics, profile().mtd(ObfKeys.METHOD_GUI_HEIGHT));
         int x = screenWidth - MARGIN - ICON_SIZE;
         int y = screenHeight - MARGIN - ICON_SIZE;
 
-    Class<?> graphicsCls = Class.forName(GRAPHICS);
-    Class<?> locCls = Class.forName(RESOURCE_LOCATION);
-    // 最深层 innerBlit：(ResourceLocation, int left, int right, int top, int bottom, int z,
-    // float u0, float u1, float v0, float v1)。UV 取整张贴图 0..1，目标矩形即屏幕尺寸，
-    // 不依赖上层 blit 重载对贴图尺寸的 256 假设，避免重载选错导致裁切/空白。
-    Method innerBlit = graphicsCls.getDeclaredMethod("a", locCls, int.class, int.class,
-            int.class, int.class, int.class, float.class, float.class, float.class, float.class);
-    innerBlit.setAccessible(true);
-    innerBlit.invoke(graphics, resourceLocation, x, x + ICON_SIZE, y, y + ICON_SIZE, 0,
-            0F, 1F, 0F, 1F);
+        Class<?> graphicsCls = loadClass(ObfKeys.GUI_GRAPHICS);
+        Class<?> locCls = loadClass(ObfKeys.RESOURCE_LOCATION);
+        // 最深层 innerBlit：(ResourceLocation, int left, int right, int top, int bottom, int z,
+        // float u0, float u1, float v0, float v1)。UV 取整张贴图 0..1，目标矩形即屏幕尺寸，
+        // 不依赖上层 blit 重载对贴图尺寸的 256 假设，避免重载选错导致裁切/空白。
+        Method innerBlit = graphicsCls.getDeclaredMethod(profile().mtd(ObfKeys.METHOD_GUI_INNER_BLIT),
+                locCls, int.class, int.class,
+                int.class, int.class, int.class, float.class, float.class, float.class, float.class);
+        innerBlit.setAccessible(true);
+        innerBlit.invoke(graphics, resourceLocation, x, x + ICON_SIZE, y, y + ICON_SIZE, 0,
+                0F, 1F, 0F, 1F);
     }
 
     private static int screenDimension(Object graphics, String method) throws ReflectiveOperationException {
-        Method m = Class.forName(GRAPHICS).getDeclaredMethod(method);
+        Method m = loadClass(ObfKeys.GUI_GRAPHICS).getDeclaredMethod(method);
         m.setAccessible(true);
         return (int) m.invoke(graphics);
     }

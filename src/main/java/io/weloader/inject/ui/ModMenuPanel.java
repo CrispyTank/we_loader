@@ -1,5 +1,8 @@
 package io.weloader.inject.ui;
 
+import io.weloader.inject.profile.ObfKeys;
+import io.weloader.inject.profile.VersionProfile;
+import io.weloader.inject.profile.VersionProfiles;
 import io.weloader.ui.ModMenuI18n;
 import io.weloader.ui.ModViewEntry;
 import io.weloader.util.Log;
@@ -31,13 +34,7 @@ import java.util.List;
  */
 final class ModMenuPanel {
 
-    private static final String SCREEN = "euq";
-    private static final String RENDERABLE = "eqh";
-    private static final String WIDGET_LISTENER = "eqt";
-    private static final String NARRATE = "esn";
-    private static final String COMPONENT = "sw";
-    private static final String FONT_FIELD = "i";
-    private static final String MC_FIELD = "f";
+    // 混淆类名/字段/方法名全部由活动版本描述解析，见 VersionProfile；本类不再硬编码混淆字面量。
 
     // 面板配色（ARGB）
     private static final int COLOR_DIM = 0xB0000000;
@@ -98,8 +95,8 @@ final class ModMenuPanel {
      * 打开面板：按当前屏宽高计算布局，叠加背景挂件、搜索框与完成按钮。
      */
     void open() throws ReflectiveOperationException {
-        int sw = screenIntField(screen, "g");
-        int sh = screenIntField(screen, "h");
+        int sw = screenIntField(profile().fld(ObfKeys.FIELD_SCREEN_WIDTH));
+        int sh = screenIntField(profile().fld(ObfKeys.FIELD_SCREEN_HEIGHT));
         if (sw <= 0) {
             sw = 427;
         }
@@ -122,7 +119,8 @@ final class ModMenuPanel {
 
         Object background = Proxy.newProxyInstance(
                 ModMenuPanel.class.getClassLoader(),
-                new Class<?>[]{loadClass(RENDERABLE), loadClass(WIDGET_LISTENER), loadClass(NARRATE)},
+                new Class<?>[]{loadClass(ObfKeys.RENDERABLE), loadClass(ObfKeys.WIDGET_LISTENER),
+                        loadClass(ObfKeys.NARRATE)},
                 new BackgroundHandler());
         addWidget(background);
         widgets.add(background);
@@ -282,16 +280,20 @@ final class ModMenuPanel {
             return;
         }
         try {
-            Class<?> euq = loadClass(SCREEN);
-            Object font = readField(euq, screen, FONT_FIELD);
-            Method fill = loadClass("eox").getDeclaredMethod("a", int.class, int.class, int.class, int.class, int.class);
-            Method draw = loadClass("eox").getDeclaredMethod("b", loadClass("eov"), loadClass(COMPONENT),
-                    int.class, int.class, int.class);
-            Method literal = loadClass(COMPONENT).getDeclaredMethod("b", String.class);
-            Method width = loadClass("eov").getDeclaredMethod("b", String.class);
+            Class<?> euq = loadClass(ObfKeys.SCREEN);
+            Object font = readField(euq, screen, profile().fld(ObfKeys.FIELD_SCREEN_FONT));
+            Method fill = loadClass(ObfKeys.GUI_GRAPHICS).getDeclaredMethod(
+                    profile().mtd(ObfKeys.METHOD_GUI_FILL), int.class, int.class, int.class, int.class, int.class);
+            Method draw = loadClass(ObfKeys.GUI_GRAPHICS).getDeclaredMethod(
+                    profile().mtd(ObfKeys.METHOD_GUI_DRAW_STRING), loadClass(ObfKeys.FONT),
+                    loadClass(ObfKeys.COMPONENT), int.class, int.class, int.class);
+            Method literal = loadClass(ObfKeys.COMPONENT).getDeclaredMethod(
+                    profile().mtd(ObfKeys.METHOD_COMPONENT_LITERAL), String.class);
+            Method width = loadClass(ObfKeys.FONT).getDeclaredMethod(
+                    profile().mtd(ObfKeys.METHOD_FONT_WIDTH), String.class);
 
-            int g = screenIntField(screen, "g");
-            int h = screenIntField(screen, "h");
+            int g = screenIntField(profile().fld(ObfKeys.FIELD_SCREEN_WIDTH));
+            int h = screenIntField(profile().fld(ObfKeys.FIELD_SCREEN_HEIGHT));
             fill.invoke(graphics, 0, 0, g, h, COLOR_DIM);
             fill.invoke(graphics, panelX, panelY, panelX + panelW, panelY + panelH, COLOR_PANEL);
 
@@ -414,15 +416,16 @@ final class ModMenuPanel {
     /** 从 Screen → mc 实例 → LanguageManager 反射读取当前 locale；失败回落 en_us。 */
     private String currentLocale() {
         try {
-            Object mc = readField(loadClass(SCREEN), screen, MC_FIELD);
+            Object mc = readField(loadClass(ObfKeys.SCREEN), screen,
+                    profile().fld(ObfKeys.FIELD_SCREEN_MC));
             if (mc == null) {
                 return ModMenuI18n.FALLBACK;
             }
-            Object lang = readField(mc.getClass(), mc, "am");
+            Object lang = readField(mc.getClass(), mc, profile().fld(ObfKeys.FIELD_MC_LANGUAGE));
             if (lang == null) {
                 return ModMenuI18n.FALLBACK;
             }
-            Method locale = lang.getClass().getDeclaredMethod("a");
+            Method locale = lang.getClass().getDeclaredMethod(profile().mtd(ObfKeys.METHOD_LANG_LOCALE));
             locale.setAccessible(true);
             Object code = locale.invoke(lang);
             return code == null ? ModMenuI18n.FALLBACK : String.valueOf(code);
@@ -432,15 +435,17 @@ final class ModMenuPanel {
     }
 
     private Object buildSearchBox() throws ReflectiveOperationException {
-        Class<?> fontCls = loadClass("eov");
-        Object font = readField(loadClass(SCREEN), screen, FONT_FIELD);
+        Class<?> fontCls = loadClass(ObfKeys.FONT);
+        Object font = readField(loadClass(ObfKeys.SCREEN), screen,
+                profile().fld(ObfKeys.FIELD_SCREEN_FONT));
         Object placeholder = componentLiteral(ModMenuI18n.resolve(currentLocale(), "search.placeholder"));
-        java.lang.reflect.Constructor<?> ctor = loadClass("epr").getDeclaredConstructor(
-                fontCls, int.class, int.class, int.class, int.class, loadClass(COMPONENT));
+        java.lang.reflect.Constructor<?> ctor = loadClass(ObfKeys.EDITBOX).getDeclaredConstructor(
+                fontCls, int.class, int.class, int.class, int.class, loadClass(ObfKeys.COMPONENT));
         ctor.setAccessible(true);
         Object box = ctor.newInstance(font, listX, panelY + 28, listW, 20, placeholder);
         // 应答：输入变化即重新过滤
-        Method responder = box.getClass().getDeclaredMethod("b", java.util.function.Consumer.class);
+        Method responder = box.getClass().getDeclaredMethod(
+                profile().mtd(ObfKeys.METHOD_EDITBOX_RESPONDER), java.util.function.Consumer.class);
         responder.setAccessible(true);
         responder.invoke(box, (java.util.function.Consumer<String>) this::onSearch);
         return box;
@@ -448,14 +453,14 @@ final class ModMenuPanel {
 
     private Object buildButton(int x, int y, int w, int h, String label, Object onPress)
             throws ReflectiveOperationException {
-        Class<?> buttonCls = loadClass("epi");
-        Class<?> onPressCls = loadClass("epi$c");
-        Class<?> narrationCls = loadClass("epi$b");
+        Class<?> buttonCls = loadClass(ObfKeys.BUTTON);
+        Class<?> onPressCls = loadClass(ObfKeys.BUTTON_ON_PRESS);
+        Class<?> narrationCls = loadClass(ObfKeys.BUTTON_NARRATION);
         Object narration = defaultNarration(buttonCls);
         Object labelComp = componentLiteral(label);
         java.lang.reflect.Constructor<?> ctor = buttonCls.getDeclaredConstructor(
                 int.class, int.class, int.class, int.class,
-                loadClass(COMPONENT), onPressCls, narrationCls);
+                loadClass(ObfKeys.COMPONENT), onPressCls, narrationCls);
         ctor.setAccessible(true);
         return ctor.newInstance(x, y, w, h, labelComp, onPress, narration);
     }
@@ -463,7 +468,7 @@ final class ModMenuPanel {
     private Object onPressProxy(int index) {
         Class<?> onPressCls;
         try {
-            onPressCls = loadClass("epi$c");
+            onPressCls = loadClass(ObfKeys.BUTTON_ON_PRESS);
         } catch (Throwable e) {
             Log.error("onPress 接口解析失败: " + e.getClass().getSimpleName());
             return null;
@@ -492,11 +497,12 @@ final class ModMenuPanel {
     }
 
     private void hideVanillaButtons() throws ReflectiveOperationException {
-        Field n = loadClass(SCREEN).getDeclaredField("n");
+        Field n = loadClass(ObfKeys.SCREEN).getDeclaredField(profile().fld(ObfKeys.FIELD_SCREEN_RENDERABLES));
         n.setAccessible(true);
         List<?> list = (List<?>) n.get(screen);
-        Class<?> buttonCls = loadClass("epi");
-        Field visibleField = loadClass("epf").getDeclaredField("s");
+        Class<?> buttonCls = loadClass(ObfKeys.BUTTON);
+        Field visibleField = loadClass(ObfKeys.ABSTRACT_WIDGET).getDeclaredField(
+                profile().fld(ObfKeys.FIELD_WIDGET_VISIBLE));
         visibleField.setAccessible(true);
         for (Object w : list) {
             if (w == null || widgets.contains(w) || !buttonCls.isInstance(w)) {
@@ -511,7 +517,8 @@ final class ModMenuPanel {
 
     private void restoreVanillaButtons() {
         try {
-            Field visibleField = loadClass("epf").getDeclaredField("s");
+            Field visibleField = loadClass(ObfKeys.ABSTRACT_WIDGET).getDeclaredField(
+                    profile().fld(ObfKeys.FIELD_WIDGET_VISIBLE));
             visibleField.setAccessible(true);
             for (Object w : hiddenVanilla) {
                 visibleField.setBoolean(w, true);
@@ -531,7 +538,7 @@ final class ModMenuPanel {
      */
     private void hideVanillaSplash() {
         try {
-            Field splashField = screen.getClass().getDeclaredField("m");
+            Field splashField = screen.getClass().getDeclaredField(profile().fld(ObfKeys.FIELD_SPLASH));
             splashField.setAccessible(true);
             Object current = splashField.get(screen);
             if (current != null) {
@@ -547,7 +554,7 @@ final class ModMenuPanel {
     private void restoreVanillaSplash() {
         try {
             if (hiddenSplash != null) {
-                Field splashField = screen.getClass().getDeclaredField("m");
+                Field splashField = screen.getClass().getDeclaredField(profile().fld(ObfKeys.FIELD_SPLASH));
                 splashField.setAccessible(true);
                 splashField.set(screen, hiddenSplash);
                 hiddenSplash = null;
@@ -559,8 +566,11 @@ final class ModMenuPanel {
 
     /** 从 n / k / l 三张表按身份移除我方挂件，避免关闭后残留渲染。 */
     private void removeWidget(Object widget) throws ReflectiveOperationException {
-        Class<?> screenCls = loadClass(SCREEN);
-        String[] lists = {"n", "k", "l"};
+        Class<?> screenCls = loadClass(ObfKeys.SCREEN);
+        String[] lists = {
+                profile().fld(ObfKeys.FIELD_SCREEN_RENDERABLES),
+                profile().fld(ObfKeys.FIELD_SCREEN_WIDGETS),
+                profile().fld(ObfKeys.FIELD_SCREEN_NARRATABLES)};
         for (String name : lists) {
             Field f = screenCls.getDeclaredField(name);
             f.setAccessible(true);
@@ -570,13 +580,15 @@ final class ModMenuPanel {
     }
 
     private void addWidget(Object widget) throws ReflectiveOperationException {
-        Method m = loadClass(SCREEN).getDeclaredMethod("d", loadClass(WIDGET_LISTENER));
+        Method m = loadClass(ObfKeys.SCREEN).getDeclaredMethod(
+                profile().mtd(ObfKeys.METHOD_SCREEN_ADD_WIDGET), loadClass(ObfKeys.WIDGET_LISTENER));
         m.setAccessible(true);
         m.invoke(screen, widget);
     }
 
     private Object componentLiteral(String text) throws ReflectiveOperationException {
-        return loadClass(COMPONENT).getDeclaredMethod("b", String.class).invoke(null, text);
+        return loadClass(ObfKeys.COMPONENT).getDeclaredMethod(
+                profile().mtd(ObfKeys.METHOD_COMPONENT_LITERAL), String.class).invoke(null, text);
     }
 
     private Object readField(Class<?> euq, Object self, String name) throws ReflectiveOperationException {
@@ -585,9 +597,9 @@ final class ModMenuPanel {
         return f.get(self);
     }
 
-    private int screenIntField(Object screen, String name) {
+    private int screenIntField(String fieldName) {
         try {
-            Field f = loadClass(SCREEN).getDeclaredField(name);
+            Field f = loadClass(ObfKeys.SCREEN).getDeclaredField(fieldName);
             f.setAccessible(true);
             return f.getInt(screen);
         } catch (Throwable t) {
@@ -596,7 +608,7 @@ final class ModMenuPanel {
     }
 
     private Object defaultNarration(Class<?> buttonCls) throws ReflectiveOperationException {
-        Field field = buttonCls.getDeclaredField("x");
+        Field field = buttonCls.getDeclaredField(profile().fld(ObfKeys.FIELD_BUTTON_DEFAULT_NARRATION));
         field.setAccessible(true);
         return field.get(null);
     }
@@ -622,7 +634,15 @@ final class ModMenuPanel {
         return c.getClass().getName() + ": " + c.getMessage();
     }
 
-    private static Class<?> loadClass(String name) throws ClassNotFoundException {
-        return Class.forName(name);
+    private static VersionProfile profile() {
+        return VersionProfiles.active();
+    }
+
+    private static Class<?> loadClass(String clsKey) throws ClassNotFoundException {
+        String obf = profile().cls(clsKey);
+        if (obf == null) {
+            throw new ClassNotFoundException("版本描述缺失类: " + clsKey);
+        }
+        return Class.forName(obf);
     }
 }

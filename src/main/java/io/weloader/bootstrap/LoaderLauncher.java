@@ -3,6 +3,7 @@ package io.weloader.bootstrap;
 import io.weloader.core.ActiveLoaderHolder;
 import io.weloader.core.ModLoader;
 import io.weloader.exception.WeLoaderException;
+import io.weloader.inject.profile.VersionProfiles;
 import io.weloader.integrate.weave.WeaveAdapter;
 import io.weloader.util.Log;
 
@@ -42,7 +43,8 @@ public final class LoaderLauncher {
      */
     public static int launch(Path modsDir, String gameVersion) {
         Log.setStage("BOOT");
-        Log.info("WE Loader 1.0 启动，模组目录: " + modsDir + "，游戏版本: " + gameVersion);
+        VersionProfiles.activate(gameVersion);
+        Log.info("WE Loader 2.0 启动，模组目录: " + modsDir + "，游戏版本: " + gameVersion);
         ModLoader loader = new ModLoader(modsDir, gameVersion);
         ActiveLoaderHolder.register(loader);
         // bootstrap 装配：把 weave 适配器注册到注入器注册表（SPI 挂载路径）
