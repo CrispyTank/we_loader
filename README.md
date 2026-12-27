@@ -1,17 +1,17 @@
-# WE Loader 2.0
+# WE Loader 2.5.0
 
 一款兼容 **Fabric 格式** 与 **NeoForge 格式** 模组的 Minecraft 模组加载器骨架，并提供一套对开发者极简的自有模组 API。目标游戏版本区间：Minecraft 1.20.1 及以上。
 
 ## 当前状态
 
-- **1.0 骨架已完成**：模组发现、元数据解析、依赖图拓扑排序、五阶段生命周期调度、事件总线、极简注册表、模组隔离类加载、Fabric/NeoForge 兼容层均已落地。
-- **weave w1.0 适配层已接入**：vendored weave w1.0 核心框架经适配器 `io.weloader.integrate.weave.WeaveAdapter` 桥接到 WE Loader 的注入器 SPI；类加载转换接缝、管线挂载、有效性门禁、阶段映射与关闭释放均已落地并由测试覆盖。
+- **核心骨架已完成**：模组发现、元数据解析、依赖图拓扑排序、五阶段生命周期调度、事件总线、极简注册表、模组隔离类加载、Fabric/NeoForge 兼容层均已落地。
+- **weave 框架适配层已接入**：vendored weave 核心框架经适配器 `io.weloader.integrate.weave.WeaveAdapter` 桥接到 WE Loader 的注入器 SPI；类加载转换接缝、管线挂载、有效性门禁、阶段映射与关闭释放均已落地并由测试覆盖。
 - **Fabric/NeoForge 惯例对齐**：补齐 description/contributors/recommends、loaderVersion/description、`[[dependencies]]` 必需/可选区分；版本范围支持 `^`、`~`、比较符、开/闭区间与逗号 AND；坏模组默认跳过隔离并产出结构化加载报告，可切换严格模式首败中断。
 - **原生开发 API 加厚**：类型化内容描述符注册表（物品/方块/实体类型，自建模型、待世界挂接）、内存态配置门面、可取消事件与订阅优先级、侧别/构造/初始化/就绪/资源重载生命周期事件；上下文暴露类型化注册表、配置与命名空间。兼容门面补齐 Fabric 三侧入口回调（main/client/server）、依赖元数据暴露，NeoForge 总线取消语义映射。
-- **内置 MOD 菜单 + 真实字节码植入**：Agent 形态保存 JVM `Instrumentation`，注册 JVM 层 `ClassFileTransformer`，在标题屏初始化方法头部织入静态 hook 调用；hook 经反射 + Proxy 在标题屏叠加入口按钮，点开进入 Mod Menu 风格双区面板（搜索框 + 可滚动列表 + 右详情 + 完成按钮），展示名称/版本/作者/简介/来源标签；界面文案随游戏语言解析，内置 `en_us` / `zh_cn` / `zh_classical` 并缺译回落 `en_us`。视图模型与 i18n 层为纯 Java 实现，不引用 MC 类型。
+- **内置 MOD 菜单 + 管线驱动字节码植入**：Agent 形态保存 JVM `Instrumentation`，注册单条由内部 weave 管线驱动的 `WeaveJvmTransformer`，在标题屏初始化方法 HEAD 与加载屏 render 方法 RETURN 两条绑定上织入 hook 回调；MOD 菜单 hook 经反射 + Proxy 在标题屏叠加入口按钮，点开进入 Mod Menu 风格双区面板（搜索框 + 可滚动列表 + 右详情 + 完成按钮），展示名称/版本/作者/简介/来源标签；界面文案随游戏语言解析，内置 `en_us` / `zh_cn` / `zh_classical` 并缺译回落 `en_us`。视图模型与 i18n 层为纯 Java 实现，不引用 MC 类型。
 - **版本描述层（多版本适配）**：注入层不再硬编码 1.20.1 混淆名，类/字段/方法混淆名按语义键存入 `VersionProfile`，运行时由 `gameVersion` 经 `VersionProfiles` 解析；未收录版本走 warning + no-op 降级，不猜混淆名、不抛到 MC 主线程。已无头实测复核 **1.20.1 基线**、**1.20.2 / 1.20.3 / 1.20.4** 与 **1.20.5 / 1.20.6 / 1.21 / 1.21.1**（Java21）；其余版本状态见 `wiki/12-多版本支持矩阵.md`（1.21.2+ `innerBlit`/`ResourceLocation` 签名漂移待适配，26.x 无官方映射，均如实标注）。
-- **离屏测试全绿**：内置测试套件共 **269 项检查全部通过**（既有用例不回归 + 原生注册表/配置/优先级/取消事件、门面元数据与总线取消映射探针，结果见 `dist/test-results.txt`）。
-- **真机探针状态（边界如实标注）**：在真实 MC 客户端 JVM 内启动过加载器。1.20.1 基线：日志确认 transformer 命中真实 `euw` 类、hook 挂载入口按钮并列出 3 个已加载模组；无头 E2E 截图可确认标题屏入口按钮、点开后的双区面板（搜索框/可滚动列表/右详情/完成按钮）可见，经 X11 坐标实测点击入口按钮打开面板、点条目切换详情、输入关键词过滤（含无匹配提示）、点完成关闭回标题屏。1.20.2–1.21.1（8 版）：无头启动到主标题屏，Mods 入口按钮渲染、管线 transformer 两条绑定织入命中、图标纹理注册、3 个示例模组加载，无 hook 异常；面板点击受无头输入限制未在这些版本二次复核。标题屏在资源重载后会被框架二次 `init()`（先 `clearWidgets` 清空三表再重建 vanilla 挂件），hook 按当前渲染列表成员身份幂等重挂；关闭面板时从渲染/挂件/旁白三表按身份移除我方挂件，重开生成全新面板，不残留旧实例与文字。
+- **离屏测试全绿**：内置测试套件共 **270 项检查全部通过**（既有用例不回归 + 原生注册表/配置/优先级/取消事件、门面元数据与总线取消映射探针，结果见 `dist/test-results.txt`）。
+- **真机探针状态（边界如实标注）**：2.5.0 两条 JVM 钩子绑定（标题屏 HEAD、加载屏 RETURN）目前仅在合成目标与既有 E2E 探针下通过，**尚未在真实 MC 客户端 JVM 内复测**；先前无头链路留存的入口按钮/面板截图与日志为旧注入链历史取证，不能视为 2.5.0 管线已真机验证。标题屏在资源重载后会被框架二次 `init()`（先 `clearWidgets` 清空三表再重建 vanilla 挂件），hook 按当前渲染列表成员身份幂等重挂；关闭面板时从渲染/挂件/旁白三表按身份移除我方挂件，重开生成全新面板，不残留旧实例与文字——该幂等/清理语义以代码与探针为准，真机渲染与交互待复核。
 
 ## 目录布局
 
@@ -20,7 +20,7 @@ we-loader/
 ├── README.md                     # 本文件
 ├── LICENSE                       # MIT 许可证（WE Loader 自有代码）
 ├── LICENSES/                     # 多许可证全文：MIT / Weave Custom / Apache-2.0 / LGPL-2.1 / BSD-3-Clause
-├── THIRD_PARTY_NOTICES.md        # 五组件多许可证归属表（来源 / SPDX / 分发 / 义务 / 法律边界）
+├── THIRD_PARTY_NOTICES.md        # 多组件许可证归属表（来源 / SPDX / 分发 / 义务 / 法律边界）
 ├── SECURITY-ASSESSMENT.md        # 安全评估（信任边界 / 隔离局限 / 残余风险 / 许可合规）
 ├── build.sh                      # 一键构建：编译 → 测试 → 打 jar / dist zip / wiki zip / 源码 zip
 ├── src/main/java/io/weloader/
@@ -34,15 +34,15 @@ we-loader/
 │   ├── compat/we/                # we.mod.json 原生格式解析
 │   ├── resolve/                  # 依赖图、拓扑排序、缺失/循环/版本范围校验
 │   ├── inject/                   # weave 注入层 SPI 扩展点（WeaveInjector / InjectorRegistry / InjectContext）
-│   ├── inject/jvm/               # JVM 层 ClassFileTransformer 与字节码留痕（标题屏植入）
+│   ├── inject/jvm/               # JVM 层 weave 管线 transformer 与字节码留痕（标题屏/加载屏绑定）
 │   ├── inject/ui/                # MOD 菜单 hook（反射叠加 Button，异常隔离）
 │   ├── ui/                       # 内置 MOD 菜单视图模型（ModViewEntry / ModMenuViewModel）
-│   ├── integrate/weave/           # weave w1.0 适配器（WeaveAdapter，实现 WeaveInjector）
+│   ├── integrate/weave/           # weave 框架适配器（WeaveAdapter，实现 WeaveInjector）
 │   ├── exception/                # 异常分层：根异常 + 解析/依赖/加载/入口四类
 │   └── util/                     # 手写极简 JSON / TOML 子集解析、日志、校验
 ├── src/test/java/io/weloader/test/
 │   └── TestSuite.java            # main 驱动内置断言套件（不依赖 JUnit）
-├── vendor/weave/                 # vendored weave w1.0 上游源码与 ASM 9.7 构件（仅 main 进生产 jar）
+├── vendor/weave/                 # vendored weave 上游源码与 ASM 9.7 构件（仅 main 进生产 jar）
 │   ├── src/main/java/            # weave 核心框架（weave.*）
 │   ├── src/demo/java/            # 上游 demo 骨架，不编译、不打入生产 jar
 │   ├── src/test/java/            # 上游 harness 骨架，不编译、不打入生产 jar
@@ -66,15 +66,15 @@ we-loader/
 
 `build.sh` 执行流程：
 
-0. **获取 weave 源码（上游固定提交优先，镜像离线兜底）**：默认从上游仓库 https://github.com/CrispyTank/weave （`main` 分支，固定提交 `b9c10da85d777715c17005960afc640c000168a0`）匿名浅克隆并校验 HEAD SHA；不一致打 WARN（非严格模式不阻断，`WE_LOADER_STRICT=1` 时阻断）。克隆/网络失败，或设置 `WE_LOADER_OFFLINE=1` 强制离线时，回退复制本地 `vendor/weave/src` 离线镜像，日志打 `WARN: 使用 vendored 镜像（上游不可达）`。获取结果写入 `build/weave-source.txt`（`SOURCE=upstream|fallback`、`COMMIT`、`FETCHED_DATE`）。上游出处记录见 `vendor/weave/UPSTREAM.txt`；克隆下来的 `.git`、`.gitignore` 不进入编译输入与产物，编译输入仅取 weave `src/main/java`。
+0. **获取 weave 源码（上游固定提交优先，镜像离线兜底）**：默认从上游仓库 https://github.com/CrispyTank/weave （`main` 分支，固定提交 `dfb2d06190bb8df4a82e1f762384d40db39fca15`）匿名浅克隆并校验 HEAD SHA；不一致打 WARN（非严格模式不阻断，`WE_LOADER_STRICT=1` 时阻断）。克隆/网络失败，或设置 `WE_LOADER_OFFLINE=1` 强制离线时，回退复制本地 `vendor/weave/src` 离线镜像，日志打 `WARN: 使用 vendored 镜像（上游不可达）`。获取结果写入 `build/weave-source.txt`（`SOURCE=upstream|fallback`、`COMMIT`、`FETCHED_DATE`）。上游出处记录见 `vendor/weave/UPSTREAM.txt`；克隆下来的 `.git`、`.gitignore` 不进入编译输入与产物，编译输入仅取 weave `src/main/java`。
 1. 用 JDK 17 同时编译 WE 源码与获取到的 weave `src/main/java` 核心源码（`--release 17 -Xlint:all`，类路径含本地 vendored ASM jar，零警告）；
 2. 把 ASM 9.7 字节码解压合并（shade）进产物类路径，排除 `module-info.class` 与上游 `META-INF/MANIFEST.MF`；
 3. 编译测试套件；
-4. 编译三个示例模组并打入 `dist/versions/WE-Loader-2.0.2/mods/`；
+4. 编译三个示例模组并打入 `dist/versions/WE-Loader-2.5.0/mods/`；
 5. 打主 jar（manifest `Main-Class: io.weloader.bootstrap.LoaderLauncher`、`Premain-Class`/`Agent-Class: io.weloader.bootstrap.AgentEntry`）：生产 jar 仅含 weave 核心 main + WE 类 + 合并后的 ASM，demo/harness 骨架不打入；
-6. 生成版本清单 `WE-Loader-2.0.2.json`（agent 形态：`mainClass=net.minecraft.client.main.Main`，加载器 jar 预置到 `libraries/` 本地镜像并由 `-javaagent` 挂载，无远程下载 URL）；
+6. 生成版本清单 `WE-Loader-2.5.0.json`（agent 形态：`mainClass=net.minecraft.client.main.Main`，加载器 jar 预置到 `libraries/` 本地镜像并由 `-javaagent` 挂载，无远程下载 URL）；
 7. 运行测试套件，输出落盘 `dist/test-results.txt`；
-8. 组装 `WE-Loader-2.0.2-dist.zip`、`we-loader-wiki-2.0.2.zip` 与 `we-loader-2.0.2-source.zip`。
+8. 组装 `WE-Loader-2.5.0-dist.zip`、`we-loader-wiki-2.5.0.zip` 与 `we-loader-2.5.0-source.zip`。
 
 ASM 与其他构件均不从网络拉取：ASM 仅使用本地 vendored `vendor/weave/libs/asm-9.7.jar`（SHA-1 与 `UPSTREAM.txt` 校验一致）。源码分发包保留 `vendor/weave/src` 离线镜像用于离线可构建与审计；**构建默认拉取上游固定提交，vendor 镜像仅兜底**。
 
@@ -85,7 +85,7 @@ ASM 与其他构件均不从网络拉取：ASM 仅使用本地 vendored `vendor/
 ### 独立主类形态
 
 ```bash
-$JAVA_HOME/bin/java -jar dist/we-loader-2.0.2.jar --mods ./mods --game-version 1.20.1
+$JAVA_HOME/bin/java -jar dist/we-loader-2.5.0.jar --mods ./mods --game-version 1.20.1
 ```
 
 参数：
@@ -96,10 +96,10 @@ $JAVA_HOME/bin/java -jar dist/we-loader-2.0.2.jar --mods ./mods --game-version 1
 ### Java Agent 形态
 
 ```bash
-$JAVA_HOME/bin/java -javaagent:we-loader-2.0.2.jar=./mods -jar <游戏客户端>
+$JAVA_HOME/bin/java -javaagent:we-loader-2.5.0.jar=./mods -jar <游戏客户端>
 ```
 
-Agent 参数即模组目录，缺省 `./mods`。Agent 形态在 `premain`/`agentmain` 保存收到的 `Instrumentation` 并注册 JVM 层 `ClassFileTransformer`：匹配到标题屏类时在其初始化方法头部织入 hook 静态调用；其余类直通原字节。
+Agent 参数即模组目录，缺省 `./mods`。Agent 形态在 `premain`/`agentmain` 保存收到的 `Instrumentation` 并注册单条由 weave 管线驱动的 `WeaveJvmTransformer`：标题屏 HEAD 与加载屏 RETURN 两条绑定经管线织入回调，未命中类直通原字节。
 
 ### 内置 MOD 菜单（Mod Menu 风格双区面板）
 
@@ -139,12 +139,12 @@ Agent 参数即模组目录，缺省 `./mods`。Agent 形态在 `premain`/`agent
 ### 分发包布局（供 HMCL 类启动器一键安装）
 
 ```
-dist/WE-Loader-2.0.2-dist.zip
-├── versions/WE-Loader-2.0.2/
-│   ├── WE-Loader-2.0.2.json   # 版本清单：id / inheritsFrom(1.20.1) / mainClass=net.minecraft.client.main.Main / libraries 本地镜像 / -javaagent jvm 参数 / mods
+dist/WE-Loader-2.5.0-dist.zip
+├── versions/WE-Loader-2.5.0/
+│   ├── WE-Loader-2.5.0.json   # 版本清单：id / inheritsFrom(1.20.1) / mainClass=net.minecraft.client.main.Main / libraries 本地镜像 / -javaagent jvm 参数 / mods
 │   └── mods/                  # 预置三个示例模组 jar
-└── libraries/io/weloader/we-loader/2.0.2/
-    └── we-loader-2.0.2.jar     # 加载器 jar（本地 libraries 镜像，-javaagent 目标，无远程下载 URL）
+└── libraries/io/weloader/we-loader/2.5.0/
+    └── we-loader-2.5.0.jar     # 加载器 jar（本地 libraries 镜像，-javaagent 目标，无远程下载 URL）
 ```
 
 ## 已验范围
@@ -169,7 +169,7 @@ dist/WE-Loader-2.0.2-dist.zip
 - **畸形拒绝**：坏 JSON、缺 id、缺 modId 仍产生 typed 异常；
 - **兼容层冒烟**：Fabric main 入口、NeoForge 主类初始化方法被兼容层反射调用；
 - **MOD 视图模型**：三示例模组名称/版本/作者/简介/来源标签映射正确；缺简介归一为 `—`；空列表与 null 输入返回空列表；未知来源不抛异常；
-- **注入注册与匹配**：Agent 运行时保存 `Instrumentation` 并持有 transformer；匹配器命中标题屏 `euw`，不命中 Screen `euq` 与具名 MC 类；真实 MC JVM 运行时真实 `euw` 类被改写（12722 → 12819 字节，日志留痕）。
+- **注入注册与匹配**：Agent 运行时保存 `Instrumentation` 并持有单条 `WeaveJvmTransformer`；匹配器命中标题屏 `euw`，不命中 Screen `euq` 与具名 MC 类。2.5.0 两条绑定仅在合成目标探针下验证命中/留痕，真实 MC JVM 内的类改写待真机复测。
 - **字节码留痕**：合成 `euw` 类（含 `b()V`）喂入 transformer，记录一条留痕、`modified=true`、前后长度非零；无关类直通且不记命中。
 - **分发包清单**：版本清单 JSON 字段完整（id、inheritsFrom、mainClass、libraries、arguments、mods）。
 
@@ -240,7 +240,7 @@ defineClass 定义到模组加载器
 | --- | --- |
 | `registerAccessor(id, matcher, phase, order, descriptor, generatedMethodName)` | accessor 绑定（字段访问器生成） |
 | `registerInvoker(id, matcher, phase, order, descriptor, generatedMethodName)` | invoker 绑定（方法调用包装生成） |
-| `registerInterceptor(id, matcher, phase, order, methodName, methodDescriptor, hookKind, callback)` | interceptor 绑定（HEAD / RETURN_MODIFY / CANCEL；WRAP 被上游拒绝降级） |
+| `registerInterceptor(id, matcher, phase, order, methodName, methodDescriptor, hookKind, callback)` | interceptor 绑定（`HookKind`：HEAD / RETURN_MODIFY / CANCEL / THROW / REDIRECT / MODIFY_ARG / WRAP；部分描述符与回调为 model/contract 形态，见「已知边界」） |
 | `registrationCount()` | 三类绑定总数 |
 | `createLoader(modId, parent, ownedPrefixes...)` | 按已挂载模组的类加载器创建框架侧转换加载器（排障/后续接入用） |
 
@@ -254,7 +254,7 @@ defineClass 定义到模组加载器
 
 调用顺序与注册顺序一致；适配器自身异常按既有注入器隔离规则记录后继续，不拖垮加载主线。并发语义沿用框架：copy-on-write 绑定、不可变快照、按加载身份缓存转换结果；适配器不新增可变共享状态。
 
-### 已知边界（1.0）
+### 已知边界（当前版本）
 
 - 不挂接真实 Minecraft 客户端 jar 与 mappings，不做模组 jar 内 weave 描述符的自动解析；
 - 不做类重载重定义、跨加载器 Mixin 冲突实测，不提供 NeoForge 版本号矩阵兼容表；
@@ -301,7 +301,7 @@ defineClass 定义到模组加载器
 - 未与真实 Minecraft 客户端联调，世界/注册表挂接点尚未对接；
 - 依赖版本范围判定为极简实现（`*`、精确版本、`^主版本`），不支持完整 Maven 范围语法；
 - 类隔离基于 URLClassLoader 委派层级，未启用 SecurityManager / 模块沙箱，模组代码仍具备 JVM 同等权限；
-- 字节码转换链路经有效性门禁校验，真实 `euw` 类已在 MC JVM 内被改写并加载；无头 E2E 截图已确认标题屏 MOD 按钮与三行列表可见，X11 坐标点击实测可触发 `onPress` 展开列表。未覆盖：行按钮交互未测；复杂类结构下织入完整性与跨加载器挂件派发仍待真机复核。
+- 字节码转换链路经有效性门禁校验；2.5.0 两条 JVM 绑定仅在合成目标与既有 E2E 探针下通过，未在真实 MC JVM 复测。未覆盖：行按钮交互未测；复杂类结构下织入完整性与跨加载器挂件派发仍待真机复核。
 - 不处理 Forge 旧版（1.20.1 之前）专属 ASM 钩子。
 
 更多说明见 `wiki/` 目录与 `SECURITY-ASSESSMENT.md`。

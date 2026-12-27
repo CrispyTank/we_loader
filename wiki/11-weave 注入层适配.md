@@ -2,14 +2,14 @@
 
 ## 11.1 定位与现状
 
-WE Loader 2.0 通过适配层接入 vendored weave w1.0 框架（包名 `weave.*`）。适配器实现 WE Loader 注入器 SPI，把框架管线、门禁与绑定注册桥接到模组类加载链路：
+WE Loader 2.5.0 通过适配层接入 vendored weave 框架（包名 `weave.*`）。适配器实现 WE Loader 注入器 SPI，把框架管线、门禁与绑定注册桥接到模组类加载链路；另一条 JVM 层链路由单条 `WeaveJvmTransformer` 驱动，标题屏 HEAD 与加载屏 RETURN 两条绑定在其内部框架登记。
 
 - 适配器类：`io.weloader.integrate.weave.WeaveAdapter`
 - SPI 接口：`io.weloader.inject.WeaveInjector`
 - 类加载转换接缝：`io.weloader.classloader.ClassByteTransformer`
 - 框架门面：`weave.core.WeaveFramework`
 
-1.0 阶段适配器与挂载链路已打通并由测试覆盖；真实 `euw` 类已在 MC JVM 内被改写并加载；标题屏双区面板已在无头环境实测打开、条目切换、搜索过滤与关闭。不挂接真实游戏 jar 与 mappings，不自动解析模组 jar 内的 weave 描述符。另有一条独立于 weave 适配器的 JVM 层 transformer，用于标题屏 MOD 菜单植入（见 11.8）。
+适配器与挂载链路已打通并由测试覆盖；2.5.0 两条 JVM 绑定仅在合成目标探针下验证命中/留痕/门禁通过，真实 MC JVM 内的类改写与面板渲染待真机复核。不挂接真实游戏 jar 与 mappings，不自动解析模组 jar 内的 weave 描述符。JVM 层 `WeaveJvmTransformer` 与 weave 适配器为两条独立链路，标题屏 MOD 菜单绑定见 11.8、加载屏图标绑定见 11.9。
 
 ## 11.2 适配器与 SPI 对照
 
@@ -134,8 +134,8 @@ adapter.registerInvoker("invoker-id", matcher, MixinPhase.AFTER_TARGET, 0,
 ## 11.6 许可证与归属
 
 - weave 框架本身按 **Weave Custom License**（`LicenseRef-Weave-Custom`，Weave 自研许可证）发布，来源仓库 https://github.com/CrispyTank/weave ；上游许可证全文保留于 `vendor/weave/LICENSE`，WE 侧留存副本见 `LICENSES/LICENSE-WEAVE-CUSTOM.txt`；
-- 唯一第三方二进制依赖：vendored ASM 9.7（BSD-3-Clause），本地副本 `vendor/weave/libs/asm-9.7.jar`；
-- SHA-1 `073d7b3086e14beb604ced229c302feff6449723`；共 39 个 `.class`，shade 进主 jar 时排除 `module-info.class`，实际并入 38 个；
+- 随主 jar 分发的第三方二进制：vendored ASM 9.7（BSD-3-Clause），本地副本 `vendor/weave/libs/asm-9.7.jar`；以及 Kotlin stdlib 2.0.21 / coroutines-core-jvm 1.6.4 运行时（Apache-2.0，本地 `vendor/kotlin/lib/`）；Kotlin 编译器工具链仅构建期使用；
+- ASM SHA-1 `073d7b3086e14beb604ced229c302feff6449723`；共 39 个 `.class`，shade 进主 jar 时排除 `module-info.class`，实际并入 38 个；
 - 归属、许可文本与主页见根目录 `THIRD_PARTY_NOTICES.md`。
 
 ## 11.7 已知边界
@@ -146,9 +146,9 @@ adapter.registerInvoker("invoker-id", matcher, MixinPhase.AFTER_TARGET, 0,
 - 上游 `vendor/weave/docs`、`LICENSE`、`README`、`SECURITY-ASSESSMENT.md` 保留为上游参考，不并入本维基正文；
 - 有效性门禁仅保证转换后字节码可解析加载，不做语义或恶意行为审查；复杂类结构下的转换完整性待真实客户端联调后补充验证。
 
-## 11.8 JVM 层标题屏植入（MOD 菜单，独立链路）
+## 11.8 JVM 层标题屏植入（MOD 菜单，管线 HEAD 绑定）
 
-除上述 weave 适配器链路外，Agent 形态另有一条 JVM 层 `java.lang.instrument.ClassFileTransformer` 链路，用于在标题屏挂载 MOD 菜单：
+除上述 weave 适配器链路外，Agent 形态另注册单条 JVM 层 `java.lang.instrument.ClassFileTransformer`（`WeaveJvmTransformer`），在标题屏挂载 MOD 菜单：
 
 - 运行时装配：`io.weloader.bootstrap.AgentRuntime` 在 `premain`/`agentmain` 保存收到的 `Instrumentation`，创建并注册单条 `io.weloader.inject.jvm.WeaveJvmTransformer`（内部持一个 `WeaveFramework` 管线）；`Instrumentation` 为 null 时跳过注册（测试路径）。
 - 字节码匹配：目标 internal name `euw`（TitleScreen）；定位方法 `b` `()V`，HEAD 绑定经管线织入回调 `ModMenuHook#onTitleScreenInit(Object)`，回调取值载体 `InterceptionInvocation` 提供实例 receiver。其余类直通返回原字节。
@@ -179,7 +179,7 @@ adapter.registerInvoker("invoker-id", matcher, MixinPhase.AFTER_TARGET, 0,
 - 钩子反射：`LoadingIconHook` 经反射引用 1.20.1 混淆类——`enn`（Minecraft，取公开取值器 `X()` 拿 textureManager）、`fuw`（TextureManager，`register(acq,fug)`）、`fui`（DynamicTexture）、`ehk`（NativeImage，静态 `a(InputStream)` 解码）、`acq`（ResourceLocation）、`fug`（AbstractTexture）、`eox`（GuiGraphics）。纹理命名空间 `weloader`、路径 `icon`；纹理懒加载注册，重复 render 幂等复用。
 - 绘制：右下角 32px、距右/下边缘各 10px，透明底 PNG，不加底色块、不描边；blit 走 `eox` 最深层 innerBlit（描述符 `(Lacq;IIIIIFFFF)V`，参数 `(loc,left,right,top,bottom,z,u0,u1,v0,v1)`），UV 取整张贴图 0..1，不依赖上层重载对 256×256 的假设。
 - 资源打包：`src/main/resources/assets/weloader/textures/icon.png`（256×256）与 `icon-32.png`（32×32，GL 上传用）随主 jar 打包；`build.sh` 在 javac 后把 `src/main/resources` 拷入编译目录再打主 jar。矢量源 `assets/we-loader-icon.svg`（炭灰 `#3A3A3A` / 橙 `#E8762A`，透明底）随 wiki/source 文档包分发，不进主 jar。
-- 边界：图标仅出现在启动加载屏 `eud`；资源重载进度屏 `euo`、模组菜单面板、标题屏 `euw` 均不出现，hook 代码无对 `euo` 的引用。无头真机截图确认加载屏右下角可见、标题屏与面板无图标；`euo` 仅 F3+T/资源包重载出现，本无头链路键盘事件未送达，未取到该屏真机截图，排除依据为匹配范围单测与代码审查。
+- 边界：图标仅出现在启动加载屏 `eud`；资源重载进度屏 `euo`、模组菜单面板、标题屏 `euw` 均不出现，hook 代码无对 `euo` 的引用。2.5.0 绑定仅在合成目标探针下验证命中/排除；真机加载屏图标渲染待复核。`euo` 仅 F3+T/资源包重载出现，本无头链路键盘事件未送达，未取到该屏真机截图，排除依据为匹配范围单测与代码审查。
 
 ![启动加载屏右下角 WE Loader 立方体图标](assets/loading-overlay-icon.png)
 

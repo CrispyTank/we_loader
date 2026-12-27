@@ -14,11 +14,11 @@
 | `io.weloader.resolve` | 内部 | 依赖图、拓扑排序与版本范围判定（`VersionRange`） |
 | `io.weloader.core` | 内部 | 加载器引擎与结构化加载报告（`LoadReport`） |
 | `io.weloader.inject` | SPI | weave 注入层扩展点（`WeaveInjector` / `InjectorRegistry` / `InjectContext`） |
-| `io.weloader.integrate.weave` | 内部 | weave w1.0 适配器 `WeaveAdapter`，实现注入器 SPI |
+| `io.weloader.integrate.weave` | 内部 | weave 框架适配器 `WeaveAdapter`，实现注入器 SPI |
 | `io.weloader.classloader` | 内部 | 隔离类加载器 `ModClassLoader` 与转换接缝 `ClassByteTransformer` |
 | `io.weloader.exception` | 内部 | 异常分层 |
 | `io.weloader.util` | 内部 | 日志、解析工具 |
-| `weave.*` | 内部 | vendored weave w1.0 框架核心（适配器委托调用，不对模组直接暴露） |
+| `weave.*` | 内部 | vendored weave 框架核心（适配器委托调用，不对模组直接暴露） |
 
 ## 注解
 

@@ -7,7 +7,7 @@
 | # | 组件 | 标识 | 许可证 | 随产物分发 | 来源 | 分发内容 | 许可证全文 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | WE Loader 自有代码 `io.weloader.**` | MIT | MIT | 是 | 本仓库 | 全部自有源码与编译产物 | `LICENSES/LICENSE-MIT.txt`（与根目录 `LICENSE` 正文一致；仅对应 WE Loader 自有代码） |
-| 2 | vendored weave `weave.**` | `LicenseRef-Weave-Custom` | Weave Custom License（Weave 自研许可证） | 是（源码 vendored + 编译后类进主 jar） | https://github.com/CrispyTank/weave （main 固定提交 `9fd209ab6d579b433ca907108d97165cc2a83c53`；本地 `vendor/weave/` 为离线镜像与审计兜底） | `vendor/weave/src/main/java/**` 源码；编译后 `weave.**` 类进入主 jar；上游版权声明保留于 `vendor/weave/LICENSE`。构建基准为上游固定提交，vendor 镜像仅兜底 | `LICENSES/LICENSE-WEAVE-CUSTOM.txt`（与 `vendor/weave/LICENSE` 逐字节一致） |
+| 2 | vendored weave `weave.**` | `LicenseRef-Weave-Custom` | Weave Custom License（Weave 自研许可证） | 是（源码 vendored + 编译后类进主 jar） | https://github.com/CrispyTank/weave （main 固定提交 `dfb2d06190bb8df4a82e1f762384d40db39fca15`；本地 `vendor/weave/` 为离线镜像与审计兜底） | `vendor/weave/src/main/java/**` 源码；编译后 `weave.**` 类进入主 jar；上游版权声明保留于 `vendor/weave/LICENSE`。构建基准为上游固定提交，vendor 镜像仅兜底 | `LICENSES/LICENSE-WEAVE-CUSTOM.txt`（与 `vendor/weave/LICENSE` 逐字节一致） |
 | 3 | ASM 9.7 | BSD-3-Clause | BSD-3-Clause | 是（shade 38 个类 + vendored jar） | OW2 ASM，http://asm.ow2.org ；本地副本 `vendor/weave/libs/asm-9.7.jar` | 字节码类经 shade 合并进主 jar（38 个 `.class`）；vendored jar 保留在源码树供编译与追溯 | `LICENSES/LICENSE-BSD-3-Clause.txt`（ASM 上游原文） |
 | 4 | Fabric Loader / Fabric API | Apache-2.0 | Apache-2.0 | 否（自研兼容门面，非上游分发） | https://github.com/FabricMC/fabric-loader | 不打包 fabric-loader / fabric-api jar；主 jar 内 `net/fabricmc/loader/api/**`、`net/fabricmc/fabric/api/client/lifecycle/v1/**` 为 WE 独立编写的兼容门面，委托内部容器/上下文/事件总线；不含上游源码字节 | `LICENSES/LICENSE-APACHE-2.0.txt`（备查；产物未包含 Apache 组件代码） |
 | 5 | NeoForge | LGPL-2.1-only | LGPL-2.1-only | 否（自研兼容门面，非上游分发） | https://github.com/neoforged/NeoForge | 不打包 NeoForge jar；主 jar 内 `net/neoforged/fml/**`、`net/neoforged/bus/api/**` 为 WE 独立编写的兼容门面，委托内部容器/上下文/FML 总线；不含上游源码字节 | `LICENSES/LICENSE-LGPL-2.1.txt`（备查；产物未包含 LGPL 组件代码） |
@@ -25,7 +25,7 @@
 ### 2.2 vendored weave（LicenseRef-Weave-Custom，Weave Custom License）
 
 - 上游源码位于 `vendor/weave/`，包名 `weave.**`；上游许可证与版权声明保留于 `vendor/weave/LICENSE`（版权所有 © 2026 Weave 项目贡献者），全文同步留存于 `LICENSES/LICENSE-WEAVE-CUSTOM.txt`。
-- **构建基准**：weave 源码以上述上游仓库固定提交 `9fd209ab6d579b433ca907108d97165cc2a83c53` 为基准（记录于 `vendor/weave/UPSTREAM.txt`）；本地 `vendor/weave/src` 为离线镜像与审计兜底，构建默认拉取上游固定提交，镜像仅兜底。
+- **构建基准**：weave 源码以上述上游仓库固定提交 `dfb2d06190bb8df4a82e1f762384d40db39fca15` 为基准（记录于 `vendor/weave/UPSTREAM.txt`）；本地 `vendor/weave/src` 为离线镜像与审计兜底，构建默认拉取上游固定提交，镜像仅兜底。
 - 编译后 `weave.**` 类随主 jar 分发，沿用其自研许可。当前 vendored 源码与上游固定提交一致，本项目未修改 weave 框架源码。
 - **自研许可义务（对应上游 LICENSE 第三条 / 第四条）**：
   1. 保留原始版权声明与许可证全文，不得删除或掩盖；
