@@ -756,6 +756,16 @@ public final class TestSuite {
         check(a3.cls(ObfKeys.TITLE_SCREEN).equals(a4.cls(ObfKeys.TITLE_SCREEN)),
                 "1.20.3 与 1.20.4 标题屏混淆名一致（共用描述）");
 
+        // B1 簇：1.20.5/1.20.6/1.21/1.21.1 映射描述已收录（Java21 运行时，运行时取证见支持矩阵）。
+        for (String b1 : new String[]{"1.20.5", "1.20.6", "1.21", "1.21.1"}) {
+            VersionProfile p = VersionProfiles.forVersion(b1);
+            check(p.supported(), b1 + " 描述已收录");
+            check(p.cls(ObfKeys.TITLE_SCREEN) != null, b1 + " 标题屏类名可解析");
+            check(p.cls(ObfKeys.LOADING_OVERLAY) != null, b1 + " 加载屏类名可解析");
+            check(p.mtd(ObfKeys.METHOD_SCREEN_INIT) != null, b1 + " init 方法名可解析");
+            check(p.mtd(ObfKeys.METHOD_OVERLAY_RENDER) != null, b1 + " overlay render 方法名可解析");
+        }
+
         VersionProfile future = VersionProfiles.forVersion("1.21.4");
         check(!future.supported(), "1.21.4 暂未收录，标记 unsupported");
         check(future.cls(ObfKeys.SCREEN) == null, "未收录版本类名返回 null");
