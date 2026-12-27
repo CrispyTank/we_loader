@@ -125,6 +125,7 @@ Agent 参数即模组目录，缺省 `./mods`。Agent 形态在 `premain`/`agent
 
 - 游戏刚启动时的 Mojang/启动加载屏（1.20.1 `net.minecraft.client.gui.screens.LoadingOverlay`，混淆 `eud`）渲染路径尾部，由另一条独立的 JVM 层 transformer `LoadingOverlayClassFileTransformer` 织入静态 hook；hook 懒加载注册我方纹理后在屏幕右下角绘制 WE Loader 立方体图标：距右/下边缘各约 10px，渲染尺寸 32px，透明底 PNG，不加背景色块、不描边。
 - 资源随主 jar 打包：`assets/weloader/textures/icon.png`（256×256）与 `icon-32.png`（32×32，实际上传 GL 用图）；构建脚本在编译后把 `src/main/resources` 拷入编译目录再打主 jar。
+- 矢量源：位图由已批准轮廓轨迹的 SVG 导出，矢量源 `wiki/assets/we-loader-icon.svg`（炭灰 `#3A3A3A` / 橙 `#E8762A`，透明底）随 wiki/source 文档包分发；SVG 不进主 jar（GL 只认 PNG）。
 - 挂载边界：图标**只**挂在 `LoadingOverlay`（`eud`）。资源重载进度屏 `ProgressScreen`（混淆 `euo`）、模组菜单面板 `ModMenuPanel`、标题屏 `TitleScreen`（`euw`）均不出现图标；transformer 匹配范围由单测断言排除 `euo`/`euw`，hook 代码也无对 `euo` 的引用。
 - 实现沿用既有注入模式：反射 + Proxy，不继承 MC 类；织入用 `COMPUTE_FRAMES` 并自定义 `getCommonSuperClass`（不加载 MC 类）；纹理注册、图像解码与 blit 全链路反射，异常 try/catch 隔离记日志，不抛到 MC 主线程。混淆名按 `client-mappings.txt` + javap 实测复核。
 - 取证：无头 MC 1.20.1 真机截图确认启动加载屏右下角可见图标；标题屏、模组面板截图确认无图标。`ProgressScreen` 为 F3+T/资源包重载才出现的屏，本无头链路键盘事件未送达 GLFW，未截到该屏真机画面；其排除依据为 transformer 匹配范围单测 + 代码审查（hook 仅由 `eud` 尾部调用）。
