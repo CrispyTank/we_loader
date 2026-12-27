@@ -32,12 +32,13 @@
 [DISCOVER] [INFO] 识别模组: we-native-example（WE，1.0.0）
 [DISCOVER] [INFO] 发现完成，共 3 个模组，跳过 0 个
 [DISCOVER] [INFO] 依赖解析完成，加载顺序: [fabric-format-example, neoforge-format-example, we-native-example]
+[LOAD] [INFO] adapter=kotlin 解析入口: io.example.fab.FabricMod
 [LOAD] [INFO] 类加载与实例化完成，成功 3 个模组，跳过 0 个
 [LOAD] [INFO] 进入生命周期阶段: CONSTRUCT
 [INIT] [INFO] 进入生命周期阶段: PRE_INIT
 [INIT] [INFO] 进入生命周期阶段: INIT
 [INIT] [INFO] 入口方法回调: fabric-format-example#onInitialize
-[fabric] FabricLoader 取容器成功: id=fabric-format-example name=Fabric 格式示例模组 version=1.0.0 authors=WE Loader Team loaded=true env=PRODUCTION
+[fabric-kotlin] FabricLoader 取容器成功: id=fabric-format-example name=Fabric 格式示例模组 version=1.0.0 authors=[WE Loader Team] loaded=true env=PRODUCTION
 [INIT] [INFO] 入口方法回调: neoforge-format-example#onInit
 [neoforge] ModList 取容器成功: id=neoforge-format-example name=NeoForge 格式示例模组 version=1.0.0 loaded=true
 [INIT] [INFO] 入口方法回调: we-native-example#onInit
@@ -49,7 +50,7 @@
 [INIT] [INFO] 进入生命周期阶段: POST_INIT
 [BOOT] [INFO] 进入生命周期阶段: READY
 [BOOT] [INFO] CLIENT_STARTED 生命周期事件派发
-[fabric] CLIENT_STARTED 事件订阅被触发
+[fabric-kotlin] CLIENT_STARTED 事件订阅被触发
 [BOOT] [INFO] 全部生命周期阶段完成，加载器就绪
 [BOOT] [INFO] CHECK OK: 五阶段按固定顺序触发: [CONSTRUCT, PRE_INIT, INIT, POST_INIT, READY]
 [BOOT] [INFO] CHECK OK: WE 原生示例模组初始化回调被实际调用
@@ -64,15 +65,15 @@
 [BOOT] [INFO] CHECK OK: 事件按注册顺序派发
 [BOOT] [INFO] --- 测试组 6：类隔离 ---
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate2669290383544995923/one/src/probe/Shared.java
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate16232168487817909352/one/src/probe/Shared.java
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate2669290383544995923/two/src/probe/Shared.java
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate16232168487817909352/two/src/probe/Shared.java
 [BOOT] [INFO] CHECK OK: 同名类分属不同模组加载器，不串类
 [BOOT] [INFO] CHECK OK: 第一个模组探针类标记正确: ONE
 [BOOT] [INFO] CHECK OK: 核心 API 类通过父加载器委派对模组可见
 [BOOT] [INFO] --- 测试组 10：weave 适配器接入 ---
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-weave15348584839020915707/src/probe/weave/TargetPojo.java
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-weave8770751173099489056/src/probe/weave/TargetPojo.java
 [BOOT] [INFO] 注册注入器: weave-adapter
 [BOOT] [INFO] CHECK OK: 适配器注册一条 interceptor 绑定
 [BOOT] [INFO] weave 适配器已挂载模组加载器: weave-fixture
@@ -105,6 +106,19 @@
 [BOOT] [INFO] CHECK OK: 必需依赖 depends 已登记
 [BOOT] [INFO] CHECK OK: recommends 记为可选依赖
 [BOOT] [INFO] CHECK OK: recommends 不进必需依赖、不阻断
+[BOOT] [INFO] --- 测试组 11b：FLK 入口适配器分流与引用解析 ---
+[BOOT] [INFO] CHECK OK: 对象条目识别为 kotlin 适配器
+[BOOT] [INFO] CHECK OK: kotlin 条目 value 保留
+[BOOT] [INFO] CHECK OK: 字符串条目默认 java 适配器
+[BOOT] [INFO] adapter=kotlin 解析入口: io.weloader.test.fixture.DemoObject
+[BOOT] [INFO] CHECK OK: kotlin object 取 INSTANCE 单例
+[BOOT] [INFO] adapter=kotlin 解析入口: io.weloader.test.fixture.DemoCompanion
+[BOOT] [INFO] CHECK OK: companion 对象解析为伴生实例
+[BOOT] [INFO] adapter=kotlin 解析入口: io.weloader.test.fixture.DemoFieldHolder::instance
+[BOOT] [INFO] CHECK OK: 静态字段引用解析
+[BOOT] [INFO] adapter=kotlin 解析入口: io.weloader.test.fixture.DemoMethodHolder::factory
+[BOOT] [INFO] CHECK OK: 静态方法引用解析
+[BOOT] [INFO] CHECK OK: java 适配器普通类无参构造
 [BOOT] [INFO] --- 测试组 12：NeoForge 元数据字段对齐 ---
 [BOOT] [INFO] CHECK OK: modLoader 解析正确: javafml
 [BOOT] [INFO] CHECK OK: loaderVersion 解析正确: [1,2)
@@ -132,15 +146,15 @@
 [BOOT] [INFO] CHECK OK: 非法版本串给出可读原因
 [BOOT] [INFO] --- 测试组 14：坏模组隔离与加载报告 ---
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate-mods6309075263804261717/good-src/src/probe/GoodMod.java
-[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods6309075263804261717（游戏版本 1.20.1）
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate-mods17424814649348235317/good-src/src/probe/GoodMod.java
+[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods17424814649348235317（游戏版本 1.20.1）
 [DISCOVER] [ERROR] 模组解析失败，已跳过: bad-json，原因: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] 识别模组: good（WE，1.0.0）
 [DISCOVER] [WARN] 未识别为 WE / Fabric / NeoForge 模组，已跳过: good-src
 [DISCOVER] [INFO] 识别模组: miss（WE，1.0.0）
 [DISCOVER] [INFO] 发现完成，共 2 个模组，跳过 1 个
 [DISCOVER] [INFO] 依赖解析完成，加载顺序: [good, miss]
-[LOAD] [ERROR] 模组加载失败，已跳过: miss，原因: 模组 [miss] 入口类不存在: ghost.Missing
+[LOAD] [ERROR] 模组加载失败，已跳过: miss，原因: 模组 [miss] 入口解析失败: ghost.Missing
 [LOAD] [INFO] 类加载与实例化完成，成功 1 个模组，跳过 2 个
 [LOAD] [INFO] 进入生命周期阶段: CONSTRUCT
 [INIT] [INFO] 进入生命周期阶段: PRE_INIT
@@ -157,18 +171,18 @@
 [BOOT] [INFO] CHECK OK: 坏 JSON 记录在 DISCOVER 阶段
 [BOOT] [INFO] CHECK OK: 错误计数等于跳过记录数: 2
 [BOOT] [INFO] 执行关闭钩子，释放模组资源
-[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods6309075263804261717（游戏版本 1.20.1）
+[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods17424814649348235317（游戏版本 1.20.1）
 [DISCOVER] [ERROR] 模组解析失败，已跳过: bad-json，原因: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] CHECK OK: 严格模式首个失败即中断: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] --- 测试组 7：畸形拒绝 ---
 [DISCOVER] [INFO] CHECK OK: 坏 JSON 抛出 ModParseException: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] CHECK OK: 缺 id 报错指向 id 字段: Fabric 模组缺少必填字段: id
 [DISCOVER] [INFO] CHECK OK: 缺 modId 报错指向 modId 字段: NeoForge 模组缺少必填字段: modId
-[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-malformed3506426892532452529/missingclass（游戏版本 1.20.1）
+[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-malformed2307494945759044046/missingclass（游戏版本 1.20.1）
 [DISCOVER] [INFO] 识别模组: missing-class-mod（WE，1.0.0）
 [DISCOVER] [INFO] 发现完成，共 1 个模组，跳过 0 个
 [DISCOVER] [INFO] 依赖解析完成，加载顺序: [missing-class-mod]
-[LOAD] [ERROR] 模组加载失败，已跳过: missing-class-mod，原因: 模组 [missing-class-mod] 入口类不存在: ghost.Missing
+[LOAD] [ERROR] 模组加载失败，已跳过: missing-class-mod，原因: 模组 [missing-class-mod] 入口解析失败: ghost.Missing
 [LOAD] [INFO] 类加载与实例化完成，成功 0 个模组，跳过 1 个
 [LOAD] [INFO] CHECK OK: 缺入口类模组被跳过并记录，实际 1
 [LOAD] [INFO] CHECK OK: 跳过原因包含缺失类名: ghost.Missing
@@ -310,4 +324,4 @@
 [DISCOVER] [INFO] CHECK OK: zh_classical 未泄漏 key: list.empty
 [DISCOVER] [INFO] CHECK OK: zh_classical 未泄漏 key: list.noMatch
 [DISCOVER] [INFO] CHECK OK: 未知 key 防御不崩
-[DISCOVER] [INFO] ===== 测试结束: 226 项检查, 0 项失败 =====
+[DISCOVER] [INFO] ===== 测试结束: 234 项检查, 0 项失败 =====

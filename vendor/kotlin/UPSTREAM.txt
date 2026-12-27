@@ -1,0 +1,35 @@
+# Kotlin 工具链与运行时 vendor 清单（离线，不从仓库二次拉取）
+# 全部构件来自 Maven Central 官方仓库；许可证均为 Apache-2.0（见根目录 LICENSES/LICENSE-APACHE-2.0.txt）。
+# 本目录不包含上游 fabric-language-kotlin 模组本体或其源码；仅 WE 侧离线编译/运行所需的 Kotlin 构件。
+
+MAVEN_BASE=https://repo1.maven.org/maven2
+FETCHED_DATE=2026-12-27
+
+# 版本
+KOTLIN_VERSION=2.0.21
+COROUTINES_VERSION=1.6.4
+TROVE_VERSION=1.0.20200330
+ANNOTATIONS_VERSION=13.0
+REFLECT_VERSION=1.6.10
+
+# 随主 jar 分发给模组的运行时构件（父委派可见）
+# - kotlin-stdlib-2.0.21.jar                org.jetbrains.kotlin:kotlin-stdlib:2.0.21
+# - kotlinx-coroutines-core-jvm-1.6.4.jar   org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.6.4
+
+# 仅构建期使用、不打入主 jar 的编译器构件
+# - kotlin-compiler-embeddable-2.0.21.jar   org.jetbrains.kotlin:kotlin-compiler-embeddable:2.0.21
+# - kotlin-script-runtime-2.0.21.jar         org.jetbrains.kotlin:kotlin-script-runtime:2.0.21
+# - kotlin-reflect-1.6.10.jar                org.jetbrains.kotlin:kotlin-reflect:1.6.10
+# - kotlin-daemon-embeddable-2.0.21.jar     org.jetbrains.kotlin:kotlin-daemon-embeddable:2.0.21
+# - trove4j-1.0.20200330.jar                 org.jetbrains.intellij.deps:trove4j:1.0.20200330
+# - annotations-13.0.jar                      org.jetbrains:annotations:13.0
+
+# 官方 SHA-1（与本地 jar 逐字节校验，见各 *.jar.sha1）
+KOTLIN_STDLIB_SHA1=618b539767b4899b4660a83006e052b63f1db551
+COROUTINES_SHA1=2c997cd1c0ef33f3e751d3831929aeff1390cb30
+COMPILER_EMBEDDABLE_SHA1=79346ed53db48b18312a472602eb5c057070c54d
+SCRIPT_RUNTIME_SHA1=c9b044380ad41f89aa89aa896c2d32a8c0b2129d
+REFLECT_SHA1=1cbe9c92c12a94eea200d23c2bbaedaf3daf5132
+DAEMON_EMBEDDABLE_SHA1=c9e933b23287de9b5a17e2116b4657bb91aea72c
+TROVE_SHA1=3afb14d5f9ceb459d724e907a21145e8ff394f02
+ANNOTATIONS_SHA1=919f0dfe192fb4e063e7dacadee7f8bb9a2672a9

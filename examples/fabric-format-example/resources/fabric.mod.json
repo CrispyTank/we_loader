@@ -5,7 +5,11 @@
   "name": "Fabric 格式示例模组",
   "authors": ["WE Loader Team"],
   "entrypoints": {
-    "main": ["io.example.fab.FabricMod"]
+    "main": [
+      { "adapter": "kotlin", "value": "io.example.fab.FabricMod" }
+    ]
   },
-  "depends": {}
+  "depends": {
+    "fabric-language-kotlin": "*"
+  }
 }

@@ -27,11 +27,18 @@ import io.weloader.inject.InjectorRegistry;
 import io.weloader.inject.WeaveInjector;
 import io.weloader.integrate.weave.WeaveAdapter;
 import io.weloader.exception.WeLoaderException;
+import io.weloader.core.compat.KotlinEntrypointResolver;
+import io.weloader.mod.EntrypointRef;
 import io.weloader.mod.LoadStage;
 import io.weloader.mod.ModContainer;
 import io.weloader.mod.ModMetadata;
 import io.weloader.mod.ModSide;
 import io.weloader.mod.ModSource;
+import io.weloader.test.fixture.DemoCompanion;
+import io.weloader.test.fixture.DemoFieldHolder;
+import io.weloader.test.fixture.DemoMethodHolder;
+import io.weloader.test.fixture.DemoObject;
+import io.weloader.test.fixture.DemoPlain;
 import io.weloader.resolve.DependencyGraph;
 import io.weloader.resolve.VersionRange;
 import io.weloader.util.Json;
@@ -101,6 +108,7 @@ public final class TestSuite {
             testClassIsolation();
             testWeaveAdapter();
             testFabricMetadata();
+            testKotlinEntrypointAdapter();
             testNeoForgeMetadata();
             testVersionRanges();
             testBadModIsolation();
@@ -411,6 +419,49 @@ public final class TestSuite {
         check("*".equals(m.getDepends().get("fabric-api")), "必需依赖 depends 已登记");
         check("*".equals(m.getOptionalDepends().get("opt-lib")), "recommends 记为可选依赖");
         check(!m.getDepends().containsKey("opt-lib"), "recommends 不进必需依赖、不阻断");
+    }
+
+    /**
+     * 测试 11b：FLK 入口适配器——对象条目 adapter 分流、object/companion/字段/方法引用解析。
+     *
+     * @throws Exception 解析或反射失败
+     */
+    private static void testKotlinEntrypointAdapter() throws Exception {
+        Log.info("--- 测试组 11b：FLK 入口适配器分流与引用解析 ---");
+        Path tmp = Files.createTempDirectory("weloader-kotlin");
+        Path mod = tmp.resolve("km");
+        Files.createDirectories(mod);
+        String json = "{\n"
+                + "\"id\":\"kt-demo\",\"version\":\"1.0.0\",\n"
+                + "\"entrypoints\":{\"main\":[{\"adapter\":\"kotlin\",\"value\":\"com.example.KtMod\"}],\n"
+                + "\"client\":[\"com.example.JClient\"]}\n}";
+        Files.writeString(mod.resolve("fabric.mod.json"), json, StandardCharsets.UTF_8);
+
+        ModMetadata m = FabricMetadataParser.parse(new DirResourceAccessor(mod));
+        EntrypointRef mainRef = m.getEntrypointRefs().get(0);
+        check("kotlin".equalsIgnoreCase(mainRef.getAdapter()), "对象条目识别为 kotlin 适配器");
+        check("com.example.KtMod".equals(mainRef.getValue()), "kotlin 条目 value 保留");
+        EntrypointRef clientRef = m.getEntrypointRefsBySide().get(ModSide.CLIENT).get(0);
+        check(EntrypointRef.ADAPTER_JAVA.equals(clientRef.getAdapter()),
+                "字符串条目默认 java 适配器");
+
+        ClassLoader cl = TestSuite.class.getClassLoader();
+        String base = "io.weloader.test.fixture.";
+        KotlinEntrypointResolver.Resolved r = KotlinEntrypointResolver.resolve(
+                cl, EntrypointRef.of("kotlin", base + "DemoObject"), "t");
+        check(r.instance() == DemoObject.INSTANCE, "kotlin object 取 INSTANCE 单例");
+        r = KotlinEntrypointResolver.resolve(
+                cl, EntrypointRef.of("kotlin", base + "DemoCompanion"), "t");
+        check(r.instance() instanceof DemoCompanion.Companion, "companion 对象解析为伴生实例");
+        r = KotlinEntrypointResolver.resolve(
+                cl, EntrypointRef.of("kotlin", base + "DemoFieldHolder::instance"), "t");
+        check(r.instance() == DemoFieldHolder.instance, "静态字段引用解析");
+        r = KotlinEntrypointResolver.resolve(
+                cl, EntrypointRef.of("kotlin", base + "DemoMethodHolder::factory"), "t");
+        check(r.instance() instanceof DemoMethodHolder, "静态方法引用解析");
+        r = KotlinEntrypointResolver.resolve(
+                cl, EntrypointRef.java(base + "DemoPlain"), "t");
+        check(r.instance() instanceof DemoPlain, "java 适配器普通类无参构造");
     }
 
     /**

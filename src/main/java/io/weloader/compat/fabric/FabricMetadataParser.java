@@ -1,6 +1,7 @@
 package io.weloader.compat.fabric;
 
 import io.weloader.exception.ModParseException;
+import io.weloader.mod.EntrypointRef;
 import io.weloader.mod.ModMetadata;
 import io.weloader.mod.ModSide;
 import io.weloader.mod.ModSource;
@@ -102,10 +103,30 @@ public final class FabricMetadataParser {
         if (value == null) {
             return;
         }
-        for (String className : asStringList(value)) {
-            b.entrypoint(side, className);
-            b.entrypoint(className);
+        List<Object> items = value instanceof List
+                ? (List<Object>) value : java.util.Collections.singletonList(value);
+        for (Object item : items) {
+            EntrypointRef ref = toEntrypointRef(item);
+            b.entrypoint(side, ref);
+            b.entrypoint(ref);
         }
+    }
+
+    /**
+     * 解析入口条目为引用：字符串默认 java 适配器；对象条目读取 {@code adapter} 与 {@code value}。
+     *
+     * @param item 原始条目（字符串或对象）
+     * @return 入口引用
+     */
+    @SuppressWarnings("unchecked")
+    private static EntrypointRef toEntrypointRef(Object item) {
+        if (item instanceof Map) {
+            Map<String, Object> m = (Map<String, Object>) item;
+            String adapter = asString(m.get("adapter"));
+            String val = asString(m.get("value"));
+            return EntrypointRef.of(adapter, val);
+        }
+        return EntrypointRef.java(asString(item));
     }
 
     private static String parseJoined(Object authors) {

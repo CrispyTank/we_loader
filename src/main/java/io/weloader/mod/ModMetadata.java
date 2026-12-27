@@ -28,6 +28,8 @@ public final class ModMetadata {
     private final String loaderVersion;
     private final List<String> entrypointClasses;
     private final Map<ModSide, List<String>> entrypointsBySide;
+    private final List<EntrypointRef> entrypointRefs;
+    private final Map<ModSide, List<EntrypointRef>> entrypointRefsBySide;
 
     private ModMetadata(Builder b) {
         this.source = b.source;
@@ -43,6 +45,8 @@ public final class ModMetadata {
         this.dependencyOrdering = Collections.unmodifiableMap(new LinkedHashMap<>(b.dependencyOrdering));
         this.modLoader = b.modLoader;
         this.loaderVersion = b.loaderVersion;
+        this.entrypointRefs = Collections.unmodifiableList(new ArrayList<>(b.entrypointRefs));
+        this.entrypointRefsBySide = Collections.unmodifiableMap(new LinkedHashMap<>(b.entrypointRefsBySide));
         this.entrypointClasses = Collections.unmodifiableList(new ArrayList<>(b.entrypointClasses));
         this.entrypointsBySide = Collections.unmodifiableMap(new LinkedHashMap<>(b.entrypointsBySide));
     }
@@ -152,6 +156,20 @@ public final class ModMetadata {
         return entrypointsBySide;
     }
 
+    /**
+     * @return 主入口引用列表（含适配器与原始值）
+     */
+    public List<EntrypointRef> getEntrypointRefs() {
+        return entrypointRefs;
+    }
+
+    /**
+     * @return 按侧别分组的入口引用列表
+     */
+    public Map<ModSide, List<EntrypointRef>> getEntrypointRefsBySide() {
+        return entrypointRefsBySide;
+    }
+
     @Override
     public String toString() {
         return "ModMetadata{id=" + id + ", source=" + source + ", version=" + version + ", side=" + side + "}";
@@ -177,6 +195,8 @@ public final class ModMetadata {
         private String loaderVersion = "";
         private final List<String> entrypointClasses = new ArrayList<>();
         private final Map<ModSide, List<String>> entrypointsBySide = new LinkedHashMap<>();
+        private final List<EntrypointRef> entrypointRefs = new ArrayList<>();
+        private final Map<ModSide, List<EntrypointRef>> entrypointRefsBySide = new LinkedHashMap<>();
 
         /**
          * @param source 来源格式
@@ -327,7 +347,18 @@ public final class ModMetadata {
          * @return 构建器自身
          */
         public Builder entrypoint(String className) {
-            this.entrypointClasses.add(className);
+            return entrypoint(EntrypointRef.java(className));
+        }
+
+        /**
+         * 添加主入口引用。
+         *
+         * @param ref 入口引用
+         * @return 构建器自身
+         */
+        public Builder entrypoint(EntrypointRef ref) {
+            this.entrypointRefs.add(ref);
+            this.entrypointClasses.add(ref.getTargetClass());
             return this;
         }
 
@@ -339,7 +370,19 @@ public final class ModMetadata {
          * @return 构建器自身
          */
         public Builder entrypoint(ModSide side, String className) {
-            this.entrypointsBySide.computeIfAbsent(side, k -> new ArrayList<>()).add(className);
+            return entrypoint(side, EntrypointRef.java(className));
+        }
+
+        /**
+         * 按侧别添加入口引用。
+         *
+         * @param side 侧别
+         * @param ref  入口引用
+         * @return 构建器自身
+         */
+        public Builder entrypoint(ModSide side, EntrypointRef ref) {
+            this.entrypointRefsBySide.computeIfAbsent(side, k -> new ArrayList<>()).add(ref);
+            this.entrypointsBySide.computeIfAbsent(side, k -> new ArrayList<>()).add(ref.getTargetClass());
             return this;
         }
 

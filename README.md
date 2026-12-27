@@ -249,6 +249,8 @@ defineClass 定义到模组加载器
 | WE Loader 自有代码 `io.weloader.**` | MIT | 随产物分发 | 自有实现，根目录 `LICENSE` 与 `LICENSES/LICENSE-MIT.txt` 正文一致（仅对应自有代码） |
 | vendored weave `weave.**` | `LicenseRef-Weave-Custom`（Weave Custom License） | 随产物分发 | 来源 https://github.com/CrispyTank/weave ；上游源码在 `vendor/weave/`，版权声明保留于 `vendor/weave/LICENSE`，全文见 `LICENSES/LICENSE-WEAVE-CUSTOM.txt` |
 | ASM 9.7 | BSD-3-Clause | 随产物分发 | vendored jar `vendor/weave/libs/asm-9.7.jar`，shade 进主 jar（38 个 `.class`），保留署名与免责声明 |
+| Kotlin 运行时（stdlib + coroutines） | Apache-2.0 | 随产物分发 | vendored 于 `vendor/kotlin/lib/`，shade 进主 jar 供模组父委派可见；SHA-1 校验见 `vendor/kotlin/UPSTREAM.txt` |
+| Kotlin 编译器工具链 | Apache-2.0 | 仅构建期，不分发 | embeddable/reflect/daemon/script-runtime/trove/annotations 仅离线编译 `.kt` 使用，不打入主 jar |
 | Fabric Loader / Fabric API（FabricMC） | Apache-2.0 | 自研兼容门面，非上游分发 | 不打包 fabric-loader / fabric-api jar；`net/fabricmc/**` 门面类为 WE 独立编写、委托内部容器/总线，不含上游源码字节 |
 | NeoForge（neoforged） | LGPL-2.1-only | 自研兼容门面，非上游分发 | 不打包 NeoForge jar；`net/neoforged/**` 门面类为 WE 独立编写、委托内部容器/总线，不含上游源码字节 |
 
@@ -256,9 +258,9 @@ defineClass 定义到模组加载器
 
 ### 多许可证结构
 
-- **随产物分发**：自有 MIT 代码 + vendored weave（Weave Custom License / `LicenseRef-Weave-Custom`）+ ASM（BSD-3-Clause）。
+- **随产物分发**：自有 MIT 代码 + vendored weave（Weave Custom License / `LicenseRef-Weave-Custom`）+ ASM（BSD-3-Clause）+ Kotlin stdlib/coroutines 运行时（Apache-2.0）。
 - **适配层边界**：`io.weloader.integrate.weave.WeaveAdapter` 等 WE 侧适配层是独立编写的胶水层，不是 weave 源码的派生作品；vendored weave 类随主 jar 分发时沿用其自研许可。
-- **仅参考、不分发上游构件**：Fabric Loader / Fabric API（Apache-2.0）与 NeoForge（LGPL-2.1-only）的许可证文本留存于 `LICENSES/` 备查；产物不包含其 jar 与源码，主 jar 内出现的 `net/fabricmc/**`、`net/neoforged/**` 类均为 WE 独立编写的兼容门面。
+- **仅参考、不分发上游构件**：Fabric Loader / Fabric API（Apache-2.0）、NeoForge（LGPL-2.1-only）与 Kotlin 编译器工具链（Apache-2.0）的许可证文本留存于 `LICENSES/` 备查；产物不包含其 jar 与源码，主 jar 内出现的 `net/fabricmc/**`、`net/neoforged/**` 类均为 WE 独立编写的兼容门面。本项目不打包、不派生上游 fabric-language-kotlin（FLK）模组本体。
 - **兼容层独立编写**：Fabric / NeoForge 元数据解析、入口映射与 API 门面为本项目独立实现，不复制、不反编译、不派生上游源码；主 jar 经构建后扫描复核：`net/minecraftforge/**` 一律禁止，`net/fabricmc/**`、`net/neoforged/**` 仅允许自研门面白名单前缀。
 - **LGPL 边界**：当前未包含 NeoForge 代码，其 LGPL copyleft 不延伸到本项目；将来若引入任何 NeoForge 派生代码，须单独隔离并履行 LGPL 源码提供义务。
 - **Apache 边界**：Apache-2.0 专利授权与署名义务仅在实际包含 Apache 组件代码时适用；当前不含其代码，该义务不触发。
@@ -270,6 +272,7 @@ defineClass 定义到模组加载器
 ### 第三方二进制依赖
 
 - **ASM 9.7**：vendored 于 `vendor/weave/libs/asm-9.7.jar`，BSD-3-Clause，SHA-1 `073d7b3086e14beb604ced229c302feff6449723`，共 39 个 `.class`（35 个 `org/objectweb/asm` + 3 个 `org/objectweb/asm/signature` + `module-info.class`）；shade 进主 jar 时排除 `module-info.class`，实际并入 38 个 ASM 类。
+- **Kotlin stdlib 2.0.21 / coroutines 1.6.4**：vendored 于 `vendor/kotlin/lib/`，Apache-2.0，SHA-1 逐字节校验（见 `vendor/kotlin/UPSTREAM.txt`）；stdlib 与 coroutines shade 进主 jar，经父委派对模组可见；编译器/反射/守护进程等仅构建期使用，不随产物分发。
 - 运行时不下载任何 Maven 构件；JSON / TOML 解析为手写极简实现；测试套件为 main 驱动内置断言，不依赖 JUnit。
 
 ## 残余风险

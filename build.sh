@@ -13,6 +13,10 @@ DIST=dist
 VERSION_DIR=versions/WE-Loader-2.0.0
 MODS_DIR="$DIST/$VERSION_DIR/mods"
 ASM_JAR="vendor/weave/libs/asm-9.7.jar"
+KOTLIN_LIB="vendor/kotlin/lib"
+KOTLIN_STDLIB="$KOTLIN_LIB/kotlin-stdlib-2.0.21.jar"
+KOTLIN_COROUTINES="$KOTLIN_LIB/kotlinx-coroutines-core-jvm-1.6.4.jar"
+KOTLIN_COMPILER_CP="$(ls "$KOTLIN_LIB"/*.jar | tr '\n' ':')"
 
 rm -rf build dist
 mkdir -p build/classes build/test-classes build/examples "$DIST/$VERSION_DIR/mods"
@@ -93,6 +97,12 @@ unzip -o -q "$ASM_JAR" -d build/classes
 rm -f build/classes/module-info.class
 rm -f build/classes/META-INF/MANIFEST.MF
 
+echo "[2b/8] 合并（shade）Kotlin 运行时（stdlib + coroutines）到产物类路径，供模组父委派可见"
+for rt in "$KOTLIN_STDLIB" "$KOTLIN_COROUTINES"; do
+  unzip -o -q "$rt" -d build/classes
+done
+rm -f build/classes/META-INF/MANIFEST.MF
+
 echo "[3/8] 编译测试套件"
 find src/test/java -name '*.java' > build/test-sources.txt
 "$JH/javac" --release 17 -Xlint:all -encoding UTF-8 -cp build/classes \
@@ -102,9 +112,18 @@ echo "[4/8] 编译示例模组并打包 jar"
 EXAMPLES=(we-native-example fabric-format-example neoforge-format-example)
 for ex in "${EXAMPLES[@]}"; do
   mkdir -p "build/examples/$ex/classes"
-  find "examples/$ex/src" -name '*.java' > "build/examples/$ex/sources.txt"
-  "$JH/javac" --release 17 -Xlint:all -encoding UTF-8 -cp build/classes \
-    -d "build/examples/$ex/classes" @"build/examples/$ex/sources.txt"
+  mapfile -t KT_SRCS < <(find "examples/$ex/src" -name '*.kt')
+  mapfile -t JAVA_SRCS < <(find "examples/$ex/src" -name '*.java')
+  if [ "${#KT_SRCS[@]}" -gt 0 ]; then
+    "$JH/java" -cp "$KOTLIN_COMPILER_CP" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler \
+      -cp "build/classes:$KOTLIN_STDLIB" -no-stdlib -no-reflect \
+      -d "build/examples/$ex/classes" "${KT_SRCS[@]}"
+  fi
+  if [ "${#JAVA_SRCS[@]}" -gt 0 ]; then
+    printf '%s\n' "${JAVA_SRCS[@]}" > "build/examples/$ex/sources.txt"
+    "$JH/javac" --release 17 -Xlint:all -encoding UTF-8 -cp build/classes \
+      -d "build/examples/$ex/classes" @"build/examples/$ex/sources.txt"
+  fi
   cp -r "examples/$ex/resources/." "build/examples/$ex/classes/"
   "$JH/jar" cf "$ROOT/$MODS_DIR/$ex.jar" -C "build/examples/$ex/classes" .
 done

@@ -11,6 +11,7 @@ import io.weloader.compat.fabric.FabricMetadataParser;
 import io.weloader.compat.neoforge.NeoForgeMetadataParser;
 import io.weloader.compat.we.WeNativeMetadataParser;
 import io.weloader.core.compat.CompatRegistry;
+import io.weloader.core.compat.KotlinEntrypointResolver;
 import io.weloader.core.compat.neoforge.NeoBusRegistry;
 import io.weloader.core.resource.DirResourceAccessor;
 import net.fabricmc.fabric.api.client.lifecycle.v1.ClientLifecycleEvents;
@@ -23,6 +24,7 @@ import io.weloader.exception.ModLoadException;
 import io.weloader.exception.ModParseException;
 import io.weloader.exception.WeLoaderException;
 import io.weloader.inject.InjectorRegistry;
+import io.weloader.mod.EntrypointRef;
 import io.weloader.mod.LoadStage;
 import io.weloader.mod.ModContainer;
 import io.weloader.mod.ModMetadata;
@@ -339,12 +341,12 @@ public final class ModLoader {
             ModContainer container = runtime.container;
             ModMetadata metadata = container.getMetadata();
             try {
-                List<String> entrypointClasses = resolveEntrypointClasses(metadata);
-                if (entrypointClasses.isEmpty()) {
+                List<EntrypointRef> entrypointRefs = resolveEntrypointRefs(metadata);
+                if (entrypointRefs.isEmpty()) {
                     throw new ModLoadException("模组 [" + metadata.getId() + "] 未声明任何入口类");
                 }
-                for (String className : entrypointClasses) {
-                    loadEntrypoint(container, runtime, className);
+                for (EntrypointRef ref : entrypointRefs) {
+                    loadEntrypoint(container, runtime, ref);
                 }
                 container.setState(ModState.LOADED);
                 report.addLoaded(container);
@@ -361,38 +363,35 @@ public final class ModLoader {
                 + " 个模组，跳过 " + report.getSkippedCount() + " 个");
     }
 
-    private List<String> resolveEntrypointClasses(ModMetadata metadata) {
-        List<String> classes = new ArrayList<>(metadata.getEntrypointClasses());
-        for (List<String> sideClasses : metadata.getEntrypointsBySide().values()) {
-            for (String c : sideClasses) {
-                if (!classes.contains(c)) {
-                    classes.add(c);
+    private List<EntrypointRef> resolveEntrypointRefs(ModMetadata metadata) {
+        List<EntrypointRef> refs = new ArrayList<>(metadata.getEntrypointRefs());
+        for (List<EntrypointRef> sideRefs : metadata.getEntrypointRefsBySide().values()) {
+            for (EntrypointRef r : sideRefs) {
+                if (!refs.contains(r)) {
+                    refs.add(r);
                 }
             }
         }
-        return classes;
+        return refs;
     }
 
-    private void loadEntrypoint(ModContainer container, Runtime runtime, String className) {
+    private void loadEntrypoint(ModContainer container, Runtime runtime, EntrypointRef ref) {
         ModMetadata metadata = container.getMetadata();
         // weave 注入层挂载时机：类加载器就绪后、入口类加载前
         injectorRegistry.dispatchConstruct(container.getClassLoader(), metadata);
-        Class<?> mainClass;
-        try {
-            mainClass = container.getClassLoader().loadClass(className);
-        } catch (ClassNotFoundException e) {
-            throw new ModEntrypointException("模组 [" + metadata.getId() + "] 入口类不存在: " + className, e);
-        }
-        Object instance;
+        KotlinEntrypointResolver.Resolved resolved;
         try {
             CompatRegistry.setActive(metadata.getId());
-            instance = mainClass.getDeclaredConstructor().newInstance();
-        } catch (ReflectiveOperationException e) {
-            throw new ModEntrypointException("模组 [" + metadata.getId() + "] 入口类实例化失败: "
-                    + className, e);
+            resolved = KotlinEntrypointResolver.resolve(
+                    container.getClassLoader(), ref, metadata.getId());
+        } catch (ModEntrypointException e) {
+            throw new ModEntrypointException("模组 [" + metadata.getId() + "] 入口解析失败: "
+                    + ref.getValue(), e);
         } finally {
             CompatRegistry.setActive(null);
         }
+        Class<?> mainClass = resolved.type();
+        Object instance = resolved.instance();
         container.setMainClass(mainClass);
         container.setInstance(instance);
 
@@ -433,11 +432,12 @@ public final class ModLoader {
         for (Map.Entry<String, String> dep : metadata.getOptionalDepends().entrySet()) {
             b.optionalDepend(dep.getKey(), dep.getValue());
         }
-        for (String ep : metadata.getEntrypointClasses()) {
+        for (EntrypointRef ep : metadata.getEntrypointRefs()) {
             b.entrypoint(ep);
         }
-        for (Map.Entry<ModSide, List<String>> sideEntry : metadata.getEntrypointsBySide().entrySet()) {
-            for (String ep : sideEntry.getValue()) {
+        for (Map.Entry<ModSide, List<EntrypointRef>> sideEntry
+                : metadata.getEntrypointRefsBySide().entrySet()) {
+            for (EntrypointRef ep : sideEntry.getValue()) {
                 b.entrypoint(sideEntry.getKey(), ep);
             }
         }

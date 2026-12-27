@@ -11,6 +11,8 @@
 | 3 | ASM 9.7 | BSD-3-Clause | BSD-3-Clause | 是（shade 38 个类 + vendored jar） | OW2 ASM，http://asm.ow2.org ；本地副本 `vendor/weave/libs/asm-9.7.jar` | 字节码类经 shade 合并进主 jar（38 个 `.class`）；vendored jar 保留在源码树供编译与追溯 | `LICENSES/LICENSE-BSD-3-Clause.txt`（ASM 上游原文） |
 | 4 | Fabric Loader / Fabric API | Apache-2.0 | Apache-2.0 | 否（自研兼容门面，非上游分发） | https://github.com/FabricMC/fabric-loader | 不打包 fabric-loader / fabric-api jar；主 jar 内 `net/fabricmc/loader/api/**`、`net/fabricmc/fabric/api/client/lifecycle/v1/**` 为 WE 独立编写的兼容门面，委托内部容器/上下文/事件总线；不含上游源码字节 | `LICENSES/LICENSE-APACHE-2.0.txt`（备查；产物未包含 Apache 组件代码） |
 | 5 | NeoForge | LGPL-2.1-only | LGPL-2.1-only | 否（自研兼容门面，非上游分发） | https://github.com/neoforged/NeoForge | 不打包 NeoForge jar；主 jar 内 `net/neoforged/fml/**`、`net/neoforged/bus/api/**` 为 WE 独立编写的兼容门面，委托内部容器/上下文/FML 总线；不含上游源码字节 | `LICENSES/LICENSE-LGPL-2.1.txt`（备查；产物未包含 LGPL 组件代码） |
+| 6 | Kotlin 运行时（stdlib + coroutines） | Apache-2.0 | Apache-2.0 | 是（shade 进主 jar，供模组父委派可见） | Maven Central：`org.jetbrains.kotlin:kotlin-stdlib:2.0.21`、`org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.6.4`；本地 `vendor/kotlin/lib/` | `kotlin.**`、`kotlinx.coroutines.**` 运行时类经 shade 合并进主 jar；仅运行时构件，不含编译器/反射/守护进程 | `LICENSES/LICENSE-APACHE-2.0.txt`（Apache-2.0 原文） |
+| 7 | Kotlin 编译器工具链（embeddable/reflect/daemon/script-runtime/trove/annotations） | Apache-2.0 | Apache-2.0 | 否（仅离线构建期使用，不打入主 jar，不随产物分发） | Maven Central：`org.jetbrains.kotlin:kotlin-compiler-embeddable:2.0.21` 等；本地 `vendor/kotlin/lib/` | 仅在本机离线编译示例 `.kt` 时入编译器类路径；主 jar 与源码包均不含这些构件的 `.jar` / `.class` 二进制 | `LICENSES/LICENSE-APACHE-2.0.txt`（备查；产物未包含其代码） |
 
 ## 2. 各组件义务与法律边界
 
@@ -63,14 +65,20 @@
 - **LGPL 传染性边界**：因未包含任何 NeoForge 代码，LGPL copyleft 义务不延伸到本项目，本项目其余代码仍按各自 MIT / Weave Custom / BSD-3-Clause 条款发布。将来若引入任何 NeoForge 派生代码，必须将该部分单独隔离，并按 LGPL-2.1-only 履行对应源码提供、再许可与声明义务。
 - 保留 `LICENSES/LICENSE-LGPL-2.1.txt` 仅作合规备查。
 
+### 2.6 Kotlin 运行时与编译器工具链（Apache-2.0，vendored 离线构件）
+
+- **运行时（随主 jar 分发）**：`kotlin-stdlib:2.0.21` 与 `kotlinx-coroutines-core-jvm:1.6.4` 从 Maven Central 拉取，SHA-1 逐字节校验（清单见 `vendor/kotlin/UPSTREAM.txt` 与各 `*.jar.sha1`），经 shade 合并进主 jar，通过模组类加载器父委派对依赖 Kotlin 的模组可见。二者均为 Apache-2.0 许可；再分发保留版权与许可声明，Apache-2.0 全文留存于 `LICENSES/LICENSE-APACHE-2.0.txt`。
+- **编译器工具链（不随产物分发）**：`kotlin-compiler-embeddable`、`kotlin-reflect`、`kotlin-daemon-embeddable`、`kotlin-script-runtime`、`trove4j`、`annotations` 仅在离线构建期进入编译器类路径，不打入主 jar，也不进入源码包二进制清单；同样为 Apache-2.0。
+- **边界声明**：本项目不打包、不派生上游 `fabric-language-kotlin`（FLK）模组本体的 jar 或源码字节；主 jar 内不含任何 `fabric-language-kotlin` / FLK 包类。Kotlin 入口适配器为 WE 侧独立编写的兼容层（`io.weloader.core.compat.KotlinEntrypointResolver` 等），仅复用 vendored 的标准库运行时。
+
 ## 3. 多许可证结构说明
 
-- **随产物分发**：WE 自有代码（MIT）+ vendored weave（Weave Custom License / `LicenseRef-Weave-Custom`）+ ASM（BSD-3-Clause）。
-- **仅参考、不分发上游构件**：Fabric Loader / Fabric API（Apache-2.0）、NeoForge（LGPL-2.1-only）；产物不包含其 jar 与源码，主 jar 内出现的 `net/fabricmc/**`、`net/neoforged/**` 类均为 WE 独立编写的兼容门面。其许可证文本留存于 `LICENSES/` 备查。
+- **随产物分发**：WE 自有代码（MIT）+ vendored weave（Weave Custom License / `LicenseRef-Weave-Custom`）+ ASM（BSD-3-Clause）+ Kotlin stdlib/coroutines 运行时（Apache-2.0）。
+- **仅参考、不分发上游构件**：Fabric Loader / Fabric API（Apache-2.0）、NeoForge（LGPL-2.1-only）、Kotlin 编译器工具链（Apache-2.0）；产物不包含其 jar 与源码，主 jar 内出现的 `net/fabricmc/**`、`net/neoforged/**` 类均为 WE 独立编写的兼容门面。其许可证文本留存于 `LICENSES/` 备查。
 - **Minecraft EULA 边界**：本加载器不附带、不重分发 Minecraft 客户端、服务端或其资源；使用者运行模组时使用的 Minecraft 副本须自行获取，并遵守 Mojang EULA 与相关商业条款。
 
 ## 4. 完整性校验
 
 - 主 jar 扫描：`net/minecraftforge/**` 一律不允许；`net/fabricmc/**`、`net/neoforged/**` 仅允许 WE 自研门面白名单前缀（`net/fabricmc/loader/api/`、`net/fabricmc/fabric/api/`、`net/neoforged/fml/`、`net/neoforged/bus/api/`），白名单外的上游包名/构件即判失败；
-- 源码包仅含本仓库自有源码（含自研兼容门面 `.java`）、`vendor/weave` 自有 vendored 源码与 ASM vendored jar；不含 Fabric/NeoForge/Forge 上游仓库源码，也不含上游第三方 `.jar` / `.class` 二进制；
+- 源码包仅含本仓库自有源码（含自研兼容门面 `.java`）、`vendor/weave` 自有 vendored 源码与 ASM vendored jar，以及离线构建所需的 vendored Kotlin 构件（`vendor/kotlin/lib/`，Apache-2.0，清单与 SHA-1 见 `vendor/kotlin/UPSTREAM.txt`）；不含 Fabric/NeoForge/Forge 上游仓库源码，也不含上游 fabric-language-kotlin（FLK）本体 jar / `.class` 二进制；
 - 仓库内不存放任何 token、凭据或机密信息。

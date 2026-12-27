@@ -19,6 +19,13 @@ import java.util.Set;
  */
 public final class DependencyGraph {
 
+    /**
+     * 加载器/运行环境自带、不在 mods 目录以模组形式出现的虚拟依赖；缺失检查时视为已提供。
+     * 覆盖 Minecraft 本体、Fabric Loader 本体与 Fabric Language Kotlin 运行时。
+     */
+    private static final Set<String> PROVIDED = Set.of(
+            "minecraft", "fabricloader", "fabric-language-kotlin");
+
     private DependencyGraph() {
     }
 
@@ -44,6 +51,9 @@ public final class DependencyGraph {
         for (ModMetadata mod : mods) {
             for (Map.Entry<String, String> dep : mod.getDepends().entrySet()) {
                 String depId = dep.getKey();
+                if (PROVIDED.contains(depId)) {
+                    continue;
+                }
                 ModMetadata target = byId.get(depId);
                 if (target == null) {
                     throw new DependencyException("模组 [" + mod.getId() + "] 依赖缺失: [" + depId + "]，"
@@ -95,9 +105,12 @@ public final class DependencyGraph {
         Map<String, Integer> indegree = new HashMap<>();
         Map<String, Set<String>> dependents = new LinkedHashMap<>();
         for (ModMetadata mod : mods) {
-            indegree.put(mod.getId(), mod.getDepends().size());
+            long realDeps = mod.getDepends().keySet().stream().filter(d -> !PROVIDED.contains(d)).count();
+            indegree.put(mod.getId(), (int) realDeps);
             for (String dep : mod.getDepends().keySet()) {
-                dependents.computeIfAbsent(dep, k -> new LinkedHashSet<>()).add(mod.getId());
+                if (!PROVIDED.contains(dep)) {
+                    dependents.computeIfAbsent(dep, k -> new LinkedHashSet<>()).add(mod.getId());
+                }
             }
         }
 
