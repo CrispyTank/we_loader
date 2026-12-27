@@ -11,7 +11,7 @@
 - **内置 MOD 菜单 + 真实字节码植入**：Agent 形态保存 JVM `Instrumentation`，注册 JVM 层 `ClassFileTransformer`，在标题屏初始化方法头部织入静态 hook 调用；hook 经反射 + Proxy 在标题屏叠加入口按钮，点开进入 Mod Menu 风格双区面板（搜索框 + 可滚动列表 + 右详情 + 完成按钮），展示名称/版本/作者/简介/来源标签；界面文案随游戏语言解析，内置 `en_us` / `zh_cn` / `zh_classical` 并缺译回落 `en_us`。视图模型与 i18n 层为纯 Java 实现，不引用 MC 类型。
 - **版本描述层（多版本适配）**：注入层不再硬编码 1.20.1 混淆名，类/字段/方法混淆名按语义键存入 `VersionProfile`，运行时由 `gameVersion` 经 `VersionProfiles` 解析；未收录版本走 warning + no-op 降级，不猜混淆名、不抛到 MC 主线程。已无头实测复核 **1.20.1 基线**、**1.20.2 / 1.20.3 / 1.20.4** 与 **1.20.5 / 1.20.6 / 1.21 / 1.21.1**（Java21）；其余版本状态见 `wiki/12-多版本支持矩阵.md`（1.21.2+ `innerBlit`/`ResourceLocation` 签名漂移待适配，26.x 无官方映射，均如实标注）。
 - **离屏测试全绿**：内置测试套件共 **269 项检查全部通过**（既有用例不回归 + 原生注册表/配置/优先级/取消事件、门面元数据与总线取消映射探针，结果见 `dist/test-results.txt`）。
-- **真机探针状态（边界如实标注）**：在真实 MC 客户端 JVM 内启动过加载器。1.20.1 基线：日志确认 transformer 命中真实 `euw` 类、hook 挂载入口按钮并列出 3 个已加载模组；无头 E2E 截图可确认标题屏入口按钮、点开后的双区面板（搜索框/可滚动列表/右详情/完成按钮）可见，经 X11 坐标实测点击入口按钮打开面板、点条目切换详情、输入关键词过滤（含无匹配提示）、点完成关闭回标题屏。1.20.2–1.21.1（8 版）：无头启动到主标题屏，Mods 入口按钮渲染、两个 transformer 织入命中、图标纹理注册、3 个示例模组加载，无 hook 异常；面板点击受无头输入限制未在这些版本二次复核。标题屏在资源重载后会被框架二次 `init()`（先 `clearWidgets` 清空三表再重建 vanilla 挂件），hook 按当前渲染列表成员身份幂等重挂；关闭面板时从渲染/挂件/旁白三表按身份移除我方挂件，重开生成全新面板，不残留旧实例与文字。
+- **真机探针状态（边界如实标注）**：在真实 MC 客户端 JVM 内启动过加载器。1.20.1 基线：日志确认 transformer 命中真实 `euw` 类、hook 挂载入口按钮并列出 3 个已加载模组；无头 E2E 截图可确认标题屏入口按钮、点开后的双区面板（搜索框/可滚动列表/右详情/完成按钮）可见，经 X11 坐标实测点击入口按钮打开面板、点条目切换详情、输入关键词过滤（含无匹配提示）、点完成关闭回标题屏。1.20.2–1.21.1（8 版）：无头启动到主标题屏，Mods 入口按钮渲染、管线 transformer 两条绑定织入命中、图标纹理注册、3 个示例模组加载，无 hook 异常；面板点击受无头输入限制未在这些版本二次复核。标题屏在资源重载后会被框架二次 `init()`（先 `clearWidgets` 清空三表再重建 vanilla 挂件），hook 按当前渲染列表成员身份幂等重挂；关闭面板时从渲染/挂件/旁白三表按身份移除我方挂件，重开生成全新面板，不残留旧实例与文字。
 
 ## 目录布局
 
@@ -124,7 +124,7 @@ Agent 参数即模组目录，缺省 `./mods`。Agent 形态在 `premain`/`agent
 
 ### 启动加载屏右下角图标
 
-- 游戏刚启动时的 Mojang/启动加载屏（1.20.1 `net.minecraft.client.gui.screens.LoadingOverlay`，混淆 `eud`）渲染路径尾部，由另一条独立的 JVM 层 transformer `LoadingOverlayClassFileTransformer` 织入静态 hook；hook 懒加载注册我方纹理后在屏幕右下角绘制 WE Loader 立方体图标：距右/下边缘各约 10px，渲染尺寸 32px，透明底 PNG，不加背景色块、不描边。
+- 游戏刚启动时的 Mojang/启动加载屏（1.20.1 `net.minecraft.client.gui.screens.LoadingOverlay`，混淆 `eud`）render 尾部，由单条 weave 管线驱动的 `WeaveJvmTransformer` 以 RETURN 绑定织入 hook；hook 懒加载注册我方纹理后在屏幕右下角绘制 WE Loader 立方体图标：距右/下边缘各约 10px，渲染尺寸 32px，透明底 PNG，不加背景色块、不描边。
 - 资源随主 jar 打包：`assets/weloader/textures/icon.png`（256×256）与 `icon-32.png`（32×32，实际上传 GL 用图）；构建脚本在编译后把 `src/main/resources` 拷入编译目录再打主 jar。
 - 矢量源：位图由已批准轮廓轨迹的 SVG 导出，矢量源 `wiki/assets/we-loader-icon.svg`（炭灰 `#3A3A3A` / 橙 `#E8762A`，透明底）随 wiki/source 文档包分发；SVG 不进主 jar（GL 只认 PNG）。
 - 挂载边界：图标**只**挂在 `LoadingOverlay`（`eud`）。资源重载进度屏 `ProgressScreen`（混淆 `euo`）、模组菜单面板 `ModMenuPanel`、标题屏 `TitleScreen`（`euw`）均不出现图标；transformer 匹配范围由单测断言排除 `euo`/`euw`，hook 代码也无对 `euo` 的引用。

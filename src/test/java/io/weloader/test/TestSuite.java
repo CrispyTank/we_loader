@@ -19,8 +19,7 @@ import io.weloader.core.ModLoader;
 import io.weloader.core.compat.fabric.FabricMetadata;
 import io.weloader.core.compat.neoforge.NeoBus;
 import io.weloader.bootstrap.AgentRuntime;
-import io.weloader.inject.jvm.LoadingOverlayClassFileTransformer;
-import io.weloader.inject.jvm.TitleScreenClassFileTransformer;
+import io.weloader.inject.jvm.WeaveJvmTransformer;
 import io.weloader.inject.jvm.TransformObservation;
 import io.weloader.inject.profile.ObfKeys;
 import io.weloader.inject.profile.VersionProfile;
@@ -55,7 +54,6 @@ import io.weloader.util.Json;
 import io.weloader.util.Log;
 import weave.intercept.HookKind;
 import weave.intercept.InterceptionObservation;
-import weave.intercept.InterceptorCallback;
 import weave.intercept.InterceptorDispatcher;
 import weave.intercept.InterceptionOutcome;
 import weave.registration.MixinPhase;
@@ -96,13 +94,13 @@ public final class TestSuite {
     private static final List<String> FAILURE_MESSAGES = new ArrayList<>();
 
     private static final Path MODS_DIR = Paths.get(
-            System.getProperty("weloader.mods.dir", "dist/versions/WE-Loader-2.0.2/mods"));
+            System.getProperty("weloader.mods.dir", "dist/versions/WE-Loader-2.5.0/mods"));
     private static final Path MANIFEST_FILE = Paths.get(
-            System.getProperty("weloader.manifest", "dist/versions/WE-Loader-2.0.2/WE-Loader-2.0.2.json"));
+            System.getProperty("weloader.manifest", "dist/versions/WE-Loader-2.5.0/WE-Loader-2.5.0.json"));
     private static final Path LIB_ROOT = Paths.get("dist/libraries");
 
     /** 加载器主 jar（Release 资产名，位于 dist/ 根）。 */
-    private static final Path MAIN_JAR = Paths.get("dist/we-loader-2.0.2.jar");
+    private static final Path MAIN_JAR = Paths.get("dist/we-loader-2.5.0.jar");
 
     private TestSuite() {
     }
@@ -113,7 +111,7 @@ public final class TestSuite {
      * @param args 命令行参数（未使用）
      */
     public static void main(String[] args) {
-        Log.info("===== WE Loader 2.0 测试套件开始 =====");
+        Log.info("===== WE Loader 2.5.0 测试套件开始 =====");
         try {
             testDiscoveryAndMetadata();
             testDependencyResolution();
@@ -748,7 +746,7 @@ public final class TestSuite {
         Object root = Json.parse(Files.readString(MANIFEST_FILE, StandardCharsets.UTF_8));
         check(root instanceof Map, "清单根节点为对象");
         Map<String, Object> m = (Map<String, Object>) root;
-        check("WE-Loader-2.0.2".equals(m.get("id")), "清单 id 字段完整");
+        check("WE-Loader-2.5.0".equals(m.get("id")), "清单 id 字段完整");
         check("1.20.1".equals(m.get("inheritsFrom")), "清单 inheritsFrom 指向 1.20.1");
         check("net.minecraft.client.main.Main".equals(m.get("mainClass")),
                 "清单 mainClass 沿用原版 Main（agent 形态）: " + m.get("mainClass"));
@@ -841,7 +839,7 @@ public final class TestSuite {
         String asmSha1 = kv.getOrDefault("ASM_SHA1", "");
         check(commit.matches("[0-9a-f]{40}"), "COMMIT 为 40 位十六进制: " + commit);
         check(asmSha1.matches("[0-9a-f]{40}"), "ASM_SHA1 为 40 位十六进制: " + asmSha1);
-        check("b9c10da85d777715c17005960afc640c000168a0".equals(commit), "COMMIT 等于契约固定提交");
+        check("dfb2d06190bb8df4a82e1f762384d40db39fca15".equals(commit), "COMMIT 等于契约固定提交");
         check("073d7b3086e14beb604ced229c302feff6449723".equals(asmSha1), "ASM_SHA1 等于契约值");
 
         Path sourceFile = Paths.get("build/weave-source.txt");
@@ -875,7 +873,7 @@ public final class TestSuite {
             }
         }
         check(hasWeaveFramework, "主 jar 含 weave/core/WeaveFramework.class（weave 源码参与编译并入主 jar）");
-        check(hasW21Transformers, "主 jar 含 W-2.1 新增 CallSite/CombinedHead 转换器（vendor 镜像已对齐 b9c10da）");
+        check(hasW21Transformers, "主 jar 含 W-2.1 新增 CallSite/CombinedHead 转换器（vendor 镜像已对齐 dfb2d06）");
     }
 
     /**
@@ -951,17 +949,18 @@ public final class TestSuite {
         check("未知来源".equals(ModMenuViewModel.sourceLabel(null)), "未知来源标签归一");
 
         AgentRuntime.attach(null);
-        check(AgentRuntime.getTransformer() != null, "Agent 运行时已创建并持有 transformer");
-        check(TitleScreenClassFileTransformer.matches("euw"), "匹配器命中标题屏 euw");
-        check(!TitleScreenClassFileTransformer.matches("euq"), "匹配器不命中 Screen euq");
-        check(!TitleScreenClassFileTransformer.matches("net/minecraft/client/gui/screens/TitleScreen"),
+        WeaveJvmTransformer jvm = AgentRuntime.getJvmTransformer();
+        check(jvm != null, "Agent 运行时已创建并持有 weave 管线 transformer");
+        check(jvm.getBindingCount() == 2, "两条真实 MC 钩子绑定已登记: " + jvm.getBindingCount());
+        check(WeaveJvmTransformer.matchesTitle("euw"), "匹配器命中标题屏 euw");
+        check(!WeaveJvmTransformer.matchesTitle("euq"), "匹配器不命中 Screen euq");
+        check(!WeaveJvmTransformer.matchesTitle("net/minecraft/client/gui/screens/TitleScreen"),
                 "匹配器不命中具名 MC 类");
 
-        // 启动加载屏 transformer：仅命中 eud，排除资源重载进度屏 euo 与标题屏 euw。
-        check(AgentRuntime.getOverlayTransformer() != null, "Agent 运行时已创建并持有启动加载屏 transformer");
-        check(LoadingOverlayClassFileTransformer.matches("eud"), "加载屏匹配器命中 eud");
-        check(!LoadingOverlayClassFileTransformer.matches("euo"), "加载屏匹配器不命中进度屏 euo");
-        check(!LoadingOverlayClassFileTransformer.matches("euw"), "加载屏匹配器不命中标题屏 euw");
+        // 启动加载屏：仅命中 eud，排除资源重载进度屏 euo 与标题屏 euw。
+        check(WeaveJvmTransformer.matchesOverlay("eud"), "加载屏匹配器命中 eud");
+        check(!WeaveJvmTransformer.matchesOverlay("euo"), "加载屏匹配器不命中进度屏 euo");
+        check(!WeaveJvmTransformer.matchesOverlay("euw"), "加载屏匹配器不命中标题屏 euw");
 
         // 版本描述层：1.20.1 基线可解析；未收录版本返回 unsupported 空描述，不抛异常、不猜混淆名。
         VersionProfile base = VersionProfiles.forVersion("1.20.1");
@@ -1003,8 +1002,8 @@ public final class TestSuite {
         check(!modern.supported(), "26.4.1 无官方映射，标记 unsupported");
         check(modern.cls(ObfKeys.TITLE_SCREEN) == null, "26.x 类名返回 null");
 
-        TitleScreenClassFileTransformer transformer = AgentRuntime.getTransformer();
-        byte[] syntheticTarget = syntheticClassBytes("euw", "euq", "b");
+        WeaveJvmTransformer transformer = AgentRuntime.getJvmTransformer();
+        byte[] syntheticTarget = syntheticClassBytes("euw", "java/lang/Object", "b");
         byte[] transformed = transformer.transform(null, "euw", null, null, syntheticTarget);
         check(transformed != null && transformed.length > 0, "命中目标返回非空转换字节");
         List<TransformObservation> observations = transformer.getObservations();
@@ -1021,11 +1020,12 @@ public final class TestSuite {
         byte[] passthrough = transformer.transform(null, "foo/Bar", null, null, unrelated);
         check(passthrough == null, "无关类直通返回 null（不改写）");
         check(transformer.getObservations().size() == beforeHits, "无关类不记录为命中");
+        check(transformer.getGateFailureCount() == 0, "门禁未出现回落失败");
     }
 
     private static byte[] syntheticClassBytes(String internalName, String superName, String methodName) {
         ClassWriter cw = new ClassWriter(0);
-        cw.visit(Opcodes.ASM9, Opcodes.ACC_PUBLIC, internalName, null, superName, null);
+        cw.visit(Opcodes.V17, Opcodes.ACC_PUBLIC, internalName, null, superName, null);
         MethodVisitor mv = cw.visitMethod(Opcodes.ACC_PUBLIC, methodName, "()V", null, null);
         mv.visitCode();
         mv.visitInsn(Opcodes.RETURN);

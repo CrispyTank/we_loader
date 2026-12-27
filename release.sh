@@ -7,7 +7,7 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
 REPO="CrispyTank/we_loader"
-VERSION="2.0.2"
+VERSION="2.5.0"
 TAG="v${VERSION}"
 JAR="dist/we-loader-${VERSION}.jar"
 DIST_ZIP="dist/WE-Loader-${VERSION}-dist.zip"
@@ -34,16 +34,23 @@ try:
 except Exception:
   print('')")
 
-BODY="WE Loader ${VERSION}（补丁版）修复 PCL2 把本地库条目当远程 maven 下载导致的 404。
+BODY="WE Loader ${VERSION}：真实 MC 钩子改由 weave 管线驱动，回调取值链路贯通。
 
 ## 本批变更
-- 加载器 jar 预置到分发包 \`libraries/io/weloader/we-loader/${VERSION}/\` 本地镜像，PCL2 本地命中即跳过下载；libraries 条目不再携带远程 URL。
-- agent 参数改用 PCL2 识别的占位符 \`\${libraries_directory}\` / \`\${pure_directory}\`（旧版 \`\${version_directory}\` 未被识别会原样保留）。
-- mainClass 沿用原版 \`net.minecraft.client.main.Main\`，加载器经 \`-javaagent\` 在 premain 阶段挂载，MC Main 随后继续运行。
-- 补门禁/单测：artifact.path 指向的 jar 存在于本地镜像、无远程 URL、占位符合法、主 jar 清单 Premain/Agent-Class 齐全。
+- JVM 层只挂一条由内部 `WeaveFramework` 管线驱动的 `WeaveJvmTransformer`；未命中类直通返回 `null`，转换后再过有效性门禁，门禁失败或任意异常一律回落原字节，不在 MC 主线程抛错。
+- 按活动版本描述层（`VersionProfiles`）混淆名登记两条绑定：标题屏 init 方法 `()V` HEAD 回调 `ModMenuHook.onTitleScreenInit(receiver)`；启动加载屏 render 方法 `(L<guiGraphics>;IIF)V` RETURN 回调 `LoadingIconHook.onRender(overlay, graphics, mouseX, mouseY, partialTick)`。
+- 回调拿到取值载体 `InterceptionInvocation`：目标实例 `this` 与装箱形参；HEAD/RETURN 均带值，观测日志保留。
+- 下线早先两条手写 ASM transformer 访客；补 matcher 命中/留痕/门禁失败/绑定数探针，既有检查不回归（270 项检查 0 失败）。
+- 离线构建钉版 weave `dfb2d06`（取值链路补全提交），ASM 9.7 SHA-1 不变。
+
+## 残余与边界
+- 无头 Linux 无法运行真实 MC：本轮仅合成目标 + 既有 E2E 探针验证，真机注入行为待实机复核。
+- 内容描述符待 MC 世界挂接；ModConfig 内存态待配置文件挂接；NeoForge 总线优先级/泛型超类型匹配尚未实现。
 
 ## 安装方式
-解压 \`WE-Loader-${VERSION}-dist.zip\`，把其中的 \`versions/\` 与 \`libraries/\` 两个目录一并覆盖到启动器游戏根目录（.minecraft），前置 1.20.1 原版资产与 JDK 17；详见 wiki 包与 README。"
+解压 `WE-Loader-${VERSION}-dist.zip`，把其中的 `versions/` 与 `libraries/` 两个目录一并覆盖到启动器游戏根目录（.minecraft），前置 1.20.1 原版资产与 JDK 17；详见 wiki 包与 README。"
+
+# 说明：本 Release 只挂可运行主 jar 与 dist 分发包；wiki/source 压缩包留在 dist/，不挂 Release。
 
 if [ -z "$RELEASE_ID" ]; then
   echo "==> 创建 Release ${TAG}"

@@ -8,7 +8,7 @@ JH="$JAVA_HOME/bin"
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
-PRODUCT_VERSION=2.0.2
+PRODUCT_VERSION=2.5.0
 DIST=dist
 MAIN_JAR=we-loader-${PRODUCT_VERSION}.jar
 VERSION_DIR=versions/WE-Loader-${PRODUCT_VERSION}

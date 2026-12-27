@@ -150,8 +150,8 @@ adapter.registerInvoker("invoker-id", matcher, MixinPhase.AFTER_TARGET, 0,
 
 除上述 weave 适配器链路外，Agent 形态另有一条 JVM 层 `java.lang.instrument.ClassFileTransformer` 链路，用于在标题屏挂载 MOD 菜单：
 
-- 运行时装配：`io.weloader.bootstrap.AgentRuntime` 在 `premain`/`agentmain` 保存收到的 `Instrumentation`，创建并注册 `io.weloader.inject.jvm.TitleScreenClassFileTransformer`；`Instrumentation` 为 null 时跳过注册（测试路径）。
-- 字节码匹配：目标 internal name `euw`（TitleScreen）；定位方法 `b` `()V`，在方法体 HEAD 织入 `aload_0` + `INVOKESTATIC io/weloader/inject/ui/ModMenuHook#onTitleScreenInit(Ljava/lang/Object;)V`。其余类直通返回原字节。
+- 运行时装配：`io.weloader.bootstrap.AgentRuntime` 在 `premain`/`agentmain` 保存收到的 `Instrumentation`，创建并注册单条 `io.weloader.inject.jvm.WeaveJvmTransformer`（内部持一个 `WeaveFramework` 管线）；`Instrumentation` 为 null 时跳过注册（测试路径）。
+- 字节码匹配：目标 internal name `euw`（TitleScreen）；定位方法 `b` `()V`，HEAD 绑定经管线织入回调 `ModMenuHook#onTitleScreenInit(Object)`，回调取值载体 `InterceptionInvocation` 提供实例 receiver。其余类直通返回原字节。
 - ASM 管线：复用 vendored ASM 9.7，`ClassReader` + `ClassWriter(COMPUTE_MAXS)`；`.git`/`.gitignore` 不进入编译输入与产物。
 - 留痕探针：每次 transformer 调用记录目标 internal name；命中时记录转换前后字节长度、`modified` 布尔与时间戳（`TransformObservation`）；未命中类不记为命中。
 - 钩子反射：`io.weloader.inject.ui.ModMenuHook` 经反射引用 1.20.1 混淆类（Screen `euq`、Button `epi`、OnPress `epi$c`、narration `epi$b`、Component `sw`/`tj`、EditBox `epr`、LanguageManager `fwb`）；OnPress 用 `java.lang.reflect.Proxy` 生成 `epi$c` 实现，避免跨加载器直接 implements；构造器 protected 经 `setAccessible` 调用，narration 取静态字段 `epi.x`。
@@ -169,12 +169,12 @@ adapter.registerInvoker("invoker-id", matcher, MixinPhase.AFTER_TARGET, 0,
 | --- | --- | --- |
 | ![搜索过滤](assets/search-filter.png) | ![无匹配模组](assets/no-match.png) | ![关闭回标题屏](assets/closed.jpg) |
 
-## 11.9 JVM 层启动加载屏图标植入（独立链路）
+## 11.9 JVM 层启动加载屏图标植入（同一管线的第二条绑定）
 
-除标题屏 MOD 菜单链路外，Agent 形态注册第二条 JVM 层 transformer，在游戏刚启动的 Mojang/启动加载屏右下角绘制 WE Loader 立方体图标：
+除标题屏 MOD 菜单绑定外，同一条 `WeaveJvmTransformer` 按版本描述层登记第二条 RETURN 绑定，在游戏刚启动的 Mojang/启动加载屏右下角绘制 WE Loader 立方体图标：
 
-- 运行时装配：`AgentRuntime` 在 `premain`/`agentmain` 同时创建并注册 `TitleScreenClassFileTransformer` 与 `LoadingOverlayClassFileTransformer`；`Instrumentation` 为 null 时跳过（测试路径）。
-- 字节码匹配：目标 internal name `eud`（LoadingOverlay）；定位 render 方法 `a(Leox;IIF)V`，在每条 `RETURN` 前织入静态调用 `io/weloader/inject/ui/LoadingIconHook#onRender(Ljava/lang/Object;Ljava/lang/Object;IIF)V`。`ProgressScreen`（`euo`）同名 render 签名，但匹配范围不命中；单测断言 `eud` 命中、`euo`/`euw` 排除。
+- 运行时装配：`AgentRuntime` 只创建并注册上述 `WeaveJvmTransformer`；两条绑定在其内部框架登记，不再有独立手写访客。`Instrumentation` 为 null 时跳过（测试路径）。
+- 字节码匹配：目标 internal name `eud`（LoadingOverlay）；定位 render 方法 `a(Leox;IIF)V`，RETURN 绑定经管线织入回调 `LoadingIconHook#onRender(Object overlay, Object graphics, int mouseX, int mouseY, float partialTick)`，取值载体提供 receiver 与装箱形参。`ProgressScreen`（`euo`）同名 render 签名，但匹配范围不命中；单测断言 `eud` 命中、`euo`/`euw` 排除。
 - ASM 管线：`ClassWriter` 用 `COMPUTE_FRAMES`，自定义 `getCommonSuperClass` 统一返回 `java/lang/Object`（不加载 MC 类），规避尾部插桩分支栈帧缺新指令导致的 `VerifyError: Bad local variable type`。
 - 钩子反射：`LoadingIconHook` 经反射引用 1.20.1 混淆类——`enn`（Minecraft，取公开取值器 `X()` 拿 textureManager）、`fuw`（TextureManager，`register(acq,fug)`）、`fui`（DynamicTexture）、`ehk`（NativeImage，静态 `a(InputStream)` 解码）、`acq`（ResourceLocation）、`fug`（AbstractTexture）、`eox`（GuiGraphics）。纹理命名空间 `weloader`、路径 `icon`；纹理懒加载注册，重复 render 幂等复用。
 - 绘制：右下角 32px、距右/下边缘各 10px，透明底 PNG，不加底色块、不描边；blit 走 `eox` 最深层 innerBlit（描述符 `(Lacq;IIIIIFFFF)V`，参数 `(loc,left,right,top,bottom,z,u0,u1,v0,v1)`），UV 取整张贴图 0..1，不依赖上层重载对 256×256 的假设。
