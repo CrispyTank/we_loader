@@ -6,8 +6,8 @@ import net.fabricmc.loader.util.version.VersionParsingException;
  * 模组版本号兼容门面。对应 Fabric Loader API {@code net.fabricmc.loader.api.Version}。
  *
  * <p>自研兼容实现，由加载器内部 {@link io.weloader.mod.ModMetadata} 的版本字段支撑；
- * 比较采用可读串字典序兜底，未做完整语义版本号解析（语义版本组件见
- * {@code SemanticVersion} 门面壳，B1 仅对象模型，真实比较待复核）。</p>
+ * 语义分段比较委托 {@code io.weloader.resolve.VersionRange} 与 {@code SemanticVersion}，
+ * 区间/通配/`^`/`~`/比较符/AND 已实现；OR 组合与预发布边界仍待补齐。</p>
  */
 public interface Version extends Comparable<Version> {
 

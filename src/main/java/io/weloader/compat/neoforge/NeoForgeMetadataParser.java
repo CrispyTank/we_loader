@@ -174,11 +174,8 @@ public final class NeoForgeMetadataParser {
                 b.optionalDepend(depId, range);
                 b.optionalDependOrdering(depId, ordering);
             }
-            // side 字段：B1 仅记录到自定义值，不参与侧别阻断（待复核）
-            String side = asString(dep.get("side"));
-            if (side != null && !side.isBlank()) {
-                b.customValue("dep." + depId + ".side", side);
-            }
+            // side 取值 BOTH/CLIENT/SERVER，缺省 BOTH；解析进依赖模型（侧别阻断链路待复核）
+            b.dependSide(depId, asString(dep.get("side")));
         }
     }
 

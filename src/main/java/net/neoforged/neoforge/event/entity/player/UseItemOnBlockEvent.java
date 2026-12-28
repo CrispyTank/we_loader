@@ -15,5 +15,7 @@ public class UseItemOnBlockEvent extends Event implements ICancellableEvent {
 
     public UseItemOnBlockEvent() { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static enum UsePhase { }
+    public static enum UsePhase {
+        ITEM_BEFORE_BLOCK, BLOCK, ITEM_AFTER_BLOCK;
+    }
 }

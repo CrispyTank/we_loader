@@ -1,5 +1,6 @@
 package net.fabricmc.loader.api.metadata;
 
+import io.weloader.resolve.VersionRange;
 import net.fabricmc.loader.api.Version;
 
 import java.util.Optional;
@@ -8,8 +9,8 @@ import java.util.Optional;
  * 版本区间。对应 Fabric Loader API
  * {@code net.fabricmc.loader.api.metadata.version.VersionInterval}。
  *
- * <p>自研兼容对象模型：保留上下界与开闭标志位；区间组合（and/or/not）与
- * 通配符语义待 B1 用例落地后复核，当前壳内不做完整区间求值。</p>
+ * <p>自研兼容对象模型：保留上下界与开闭标志位；区间匹配委托内部 {@link VersionRange}
+ * 按开闭边界判定。区间组合（and/or/not）待真实链路复核。</p>
  */
 public final class VersionInterval {
 
@@ -35,10 +36,35 @@ public final class VersionInterval {
     }
 
     /**
-     * @return 是否为语义化版本区间（壳内恒 false，真实判定待复核）
+     * @return 是否为语义化版本区间（上下界可解析即视为语义化）
      */
     public boolean isSemantic() {
-        return false;
+        return (min == null || VersionRange.matches("*", min.getFriendlyString()))
+                && (max == null || VersionRange.matches("*", max.getFriendlyString()));
+    }
+
+    /**
+     * 判定版本是否落在区间内，委托 {@link VersionRange} 开闭边界判定。
+     *
+     * @param version 待判定版本
+     * @return 满足返回 true
+     */
+    public boolean matches(Version version) {
+        if (version == null) {
+            return false;
+        }
+        String target = version.getFriendlyString();
+        if (min != null) {
+            String op = minInclusive ? ">=" : ">";
+            if (!VersionRange.matches(op + min.getFriendlyString(), target)) {
+                return false;
+            }
+        }
+        if (max != null) {
+            String op = maxInclusive ? "<=" : "<";
+            return VersionRange.matches(op + max.getFriendlyString(), target);
+        }
+        return true;
     }
 
     /**

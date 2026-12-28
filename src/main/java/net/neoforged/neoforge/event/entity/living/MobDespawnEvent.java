@@ -6,5 +6,7 @@ import net.neoforged.neoforge.event.entity.living.MobSpawnEvent;
 public class MobDespawnEvent extends MobSpawnEvent {
     public MobDespawnEvent() { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static enum Result { }
+    public static enum Result {
+        ALLOW, DEFAULT, DENY;
+    }
 }

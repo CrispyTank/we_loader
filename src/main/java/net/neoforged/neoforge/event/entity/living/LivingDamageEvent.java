@@ -6,7 +6,7 @@ import net.neoforged.neoforge.event.entity.living.LivingEvent;
 public abstract class LivingDamageEvent extends LivingEvent {
     protected LivingDamageEvent() { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class Pre { }
+    public static class Pre extends LivingDamageEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class Post { }
+    public static class Post extends LivingDamageEvent { }
 }

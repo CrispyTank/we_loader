@@ -6,9 +6,11 @@ import net.neoforged.neoforge.event.level.BlockEvent;
 public abstract class CropGrowEvent extends BlockEvent {
     protected CropGrowEvent() { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class Pre { }
+    public static class Pre extends CropGrowEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static enum Result { }
+    public static enum Result {
+        GROW, DEFAULT, DO_NOT_GROW;
+    }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class Post { }
+    public static class Post extends CropGrowEvent { }
 }

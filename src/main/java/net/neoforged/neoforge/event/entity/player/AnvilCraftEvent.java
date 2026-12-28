@@ -1,4 +1,5 @@
 package net.neoforged.neoforge.event.entity.player;
+import net.neoforged.bus.api.ICancellableEvent;
 
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
@@ -6,7 +7,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 public abstract class AnvilCraftEvent extends PlayerEvent {
     protected AnvilCraftEvent() { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class Pre { }
+    public static class Pre extends AnvilCraftEvent implements ICancellableEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class Post { }
+    public static class Post extends AnvilCraftEvent { }
 }

@@ -1,4 +1,5 @@
 package net.neoforged.neoforge.event.entity.living;
+import net.neoforged.bus.api.ICancellableEvent;
 
 import net.neoforged.neoforge.event.entity.living.LivingEvent;
 
@@ -6,5 +7,5 @@ import net.neoforged.neoforge.event.entity.living.LivingEvent;
 public abstract class LivingSwapItemsEvent extends LivingEvent {
     protected LivingSwapItemsEvent() { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class Hands { }
+    public static class Hands extends LivingSwapItemsEvent implements ICancellableEvent { }
 }

@@ -7,6 +7,8 @@ import net.fabricmc.loader.api.metadata.CustomValue;
 import net.fabricmc.loader.api.metadata.ModDependency;
 import net.fabricmc.loader.api.metadata.ModEnvironment;
 import net.fabricmc.loader.api.metadata.Person;
+import net.fabricmc.loader.api.metadata.VersionPredicate;
+import net.fabricmc.loader.util.version.VersionParsingException;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -122,7 +124,13 @@ public final class FabricMetadata implements ModMetadata {
     private static void addDeps(List<ModDependency> target, ModDependency.Kind kind,
                                Map<String, String> ranges) {
         for (Map.Entry<String, String> e : ranges.entrySet()) {
-            target.add(new ModDependency(kind, e.getKey(), List.of(), List.of()));
+            List<VersionPredicate> requirements = new ArrayList<>();
+            try {
+                requirements.add(VersionPredicate.parse(e.getValue()));
+            } catch (VersionParsingException ex) {
+                // 非法范围串回落任意版本，不阻断依赖登记
+            }
+            target.add(new ModDependency(kind, e.getKey(), requirements, List.of()));
         }
     }
 

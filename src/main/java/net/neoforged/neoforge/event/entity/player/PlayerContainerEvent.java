@@ -6,7 +6,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 public class PlayerContainerEvent extends PlayerEvent {
     public PlayerContainerEvent() { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class Open { }
+    public static class Open extends PlayerContainerEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class Close { }
+    public static class Close extends PlayerContainerEvent { }
 }

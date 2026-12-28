@@ -1,4 +1,5 @@
 package net.neoforged.neoforge.event.tick;
+import net.neoforged.bus.api.ICancellableEvent;
 
 import net.neoforged.neoforge.event.entity.EntityEvent;
 
@@ -6,7 +7,7 @@ import net.neoforged.neoforge.event.entity.EntityEvent;
 public abstract class EntityTickEvent extends EntityEvent {
     protected EntityTickEvent() { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class Pre { }
+    public static class Pre extends EntityTickEvent implements ICancellableEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class Post { }
+    public static class Post extends EntityTickEvent { }
 }

@@ -116,9 +116,19 @@ public final class ModDependency {
 
     /**
      * @param version 待匹配版本
-     * @return 版本是否满足谓词（壳内恒 true，真实匹配待复核）
+     * @return 版本是否满足全部版本谓词；谓词为空时视为任意版本
      */
     public boolean matches(Version version) {
+        for (VersionPredicate predicate : requirements) {
+            if (!predicate.test(version)) {
+                return false;
+            }
+        }
+        for (VersionInterval interval : intervals) {
+            if (!interval.matches(version)) {
+                return false;
+            }
+        }
         return true;
     }
 

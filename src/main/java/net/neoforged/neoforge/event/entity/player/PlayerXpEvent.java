@@ -1,4 +1,5 @@
 package net.neoforged.neoforge.event.entity.player;
+import net.neoforged.bus.api.ICancellableEvent;
 
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
@@ -6,9 +7,9 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 public abstract class PlayerXpEvent extends PlayerEvent {
     protected PlayerXpEvent() { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class PickupXp { }
+    public static class PickupXp extends PlayerXpEvent implements ICancellableEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class XpChange { }
+    public static class XpChange extends PlayerXpEvent implements ICancellableEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class LevelChange { }
+    public static class LevelChange extends PlayerXpEvent implements ICancellableEvent { }
 }

@@ -16,8 +16,7 @@ import net.neoforged.fml.javafmlmod.FMLJavaModLoadingContext;
  * 订阅 {@link FMLCommonSetupEvent}；INIT 阶段由加载器派发该事件。初始化时经
  * {@link ModList} 回查容器与元数据。</p>
  */
-@Mod(modId = "neoforge-format-example", name = "NeoForge 格式示例模组",
-        version = "1.0.0", authors = "WE Loader Team")
+@Mod("neoforge-format-example")
 public class NeoForgeMod {
 
     /**

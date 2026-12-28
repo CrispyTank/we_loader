@@ -14,9 +14,9 @@ public abstract class EntityEvent extends Event {
     public Object getEntity() { return payload; }
 
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class EntityConstructing { }
+    public static class EntityConstructing extends EntityEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class EnteringSection { }
+    public static class EnteringSection extends EntityEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class Size { }
+    public static class Size extends EntityEvent { }
 }

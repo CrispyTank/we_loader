@@ -9,7 +9,7 @@ import java.util.List;
  * <p>支持的表达式：</p>
  * <ul>
  *   <li>{@code "*"} 或空串：任意版本；</li>
- *   <li>精确版本：{@code 1.2.3}；</li>
+ *   <li>精确版本：{@code 1.2.3}；通配段：{@code 1.2.*}、{@code 1.2.x}（末段及之后任意）；</li>
  *   <li>{@code ^主版本兼容}：{@code ^1.2.3}（同主版本，不低于基线）；</li>
  *   <li>{@code ~次版本兼容}：{@code ~1.2.3}（同主、次版本，不低于基线）；</li>
  *   <li>比较符：{@code >=1.2.3}、{@code <=1.2.3}、{@code >1.2.3}、{@code <1.2.3}；</li>
@@ -71,12 +71,14 @@ public final class VersionRange {
             } else if (c == ']' || c == ')') {
                 depth--;
             }
-            if (c == ',' && depth == 0) {
+            // AND 分隔支持逗号与空白（Fabric 谓词串以空格分隔，本层归一）；区间括号内逗号不拆分
+            if (((c == ',' && depth == 0) || (Character.isWhitespace(c) && depth == 0))
+                    && current.length() > 0) {
                 if (!current.toString().isBlank()) {
                     parts.add(current.toString().trim());
                 }
                 current.setLength(0);
-            } else {
+            } else if (!Character.isWhitespace(c) || depth > 0) {
                 current.append(c);
             }
         }
@@ -136,7 +138,8 @@ public final class VersionRange {
         if (exact == null) {
             return "范围表达式无法解析: " + constraint;
         }
-        return compare(actual, exact) == 0 ? null : "要求精确版本 " + exact.raw + "，实际 " + actual.raw;
+        return matchesExact(actual, exact) ? null
+                : "要求精确版本 " + exact.raw + "，实际 " + actual.raw;
     }
 
     private static String explainInterval(String constraint, Parsed actual) {
@@ -183,23 +186,63 @@ public final class VersionRange {
             pre = value.substring(dash + 1);
             value = value.substring(0, dash);
         }
+        int plus = value.indexOf('+');
+        if (plus >= 0) {
+            value = value.substring(0, plus);
+        }
         String[] parts = value.split("\\.");
         if (parts.length == 0 || parts.length > 3) {
             return null;
         }
         int[] seg = new int[3];
+        boolean[] wild = new boolean[3];
+        boolean hasWildcard = false;
         for (int i = 0; i < 3; i++) {
             if (i < parts.length) {
-                try {
-                    seg[i] = Integer.parseInt(parts[i].trim());
-                } catch (NumberFormatException e) {
-                    return null;
+                String token = parts[i].trim();
+                if ("*".equals(token) || "x".equalsIgnoreCase(token) || "?".equals(token)) {
+                    wild[i] = true;
+                    seg[i] = -1;
+                    hasWildcard = true;
+                } else {
+                    try {
+                        seg[i] = Integer.parseInt(token);
+                    } catch (NumberFormatException e) {
+                        return null;
+                    }
                 }
             } else {
                 seg[i] = 0;
             }
+            // 通配段之后的段同样视为通配
+            if (hasWildcard && i > 0 && wild[i - 1]) {
+                wild[i] = true;
+                seg[i] = -1;
+            }
         }
-        return new Parsed(seg[0], seg[1], seg[2], pre, raw.trim());
+        return new Parsed(seg[0], seg[1], seg[2], wild, pre, raw.trim(), hasWildcard);
+    }
+
+    /**
+     * 精确（含通配段）匹配：通配段任意，非通配段数值相等。
+     *
+     * @param actual 实际版本
+     * @param exact  基线版本（可含通配段）
+     * @return 匹配返回 true
+     */
+    static boolean matchesExact(Parsed actual, Parsed exact) {
+        for (int i = 0; i < 3; i++) {
+            if (exact.wild[i]) {
+                continue;
+            }
+            if (actual.wild[i] || actual.seg(i) != exact.seg(i)) {
+                return false;
+            }
+        }
+        if (!exact.pre.isEmpty() && !actual.pre.equals(exact.pre)) {
+            return false;
+        }
+        return true;
     }
 
     /**
@@ -210,17 +253,11 @@ public final class VersionRange {
      * @return 负数 a&lt;b，0 相等，正数 a&gt;b
      */
     static int compare(Parsed a, Parsed b) {
-        int cmp = Integer.compare(a.major, b.major);
-        if (cmp != 0) {
-            return cmp;
-        }
-        cmp = Integer.compare(a.minor, b.minor);
-        if (cmp != 0) {
-            return cmp;
-        }
-        cmp = Integer.compare(a.patch, b.patch);
-        if (cmp != 0) {
-            return cmp;
+        for (int i = 0; i < 3; i++) {
+            int cmp = Integer.compare(a.seg(i), b.seg(i));
+            if (cmp != 0) {
+                return cmp;
+            }
         }
         boolean aPre = !a.pre.isEmpty();
         boolean bPre = !b.pre.isEmpty();
@@ -235,15 +272,35 @@ public final class VersionRange {
         private final int major;
         private final int minor;
         private final int patch;
+        private final boolean[] wild;
         private final String pre;
         private final String raw;
+        private final boolean hasWildcard;
 
-        private Parsed(int major, int minor, int patch, String pre, String raw) {
+        private Parsed(int major, int minor, int patch, boolean[] wild, String pre,
+                        String raw, boolean hasWildcard) {
             this.major = major;
             this.minor = minor;
             this.patch = patch;
+            this.wild = wild;
             this.pre = pre;
             this.raw = raw;
+            this.hasWildcard = hasWildcard;
+        }
+
+        int seg(int i) {
+            return switch (i) {
+                case 0 -> major;
+                case 1 -> minor;
+                default -> patch;
+            };
+        }
+
+        /**
+         * @return 是否含通配段
+         */
+        public boolean hasWildcard() {
+            return hasWildcard;
         }
     }
 }

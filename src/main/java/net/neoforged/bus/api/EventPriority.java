@@ -1,22 +1,23 @@
 package net.neoforged.bus.api;
 
 /**
- * 总线优先级门面。对应 NeoForge {@code net.neoforged.bus.api.EventPriority}。
+ * 总线优先级门面。对应上游 {@code net.neoforged.bus.api.EventPriority}（bus 8.0.5）。
  *
- * <p>自研兼容实现：序位映射到 WE 核心 {@code EventPriority} 数值（数值越大越先派发）；
- * 上游常量精确序位待 EventBus 源码复核（BLOCKERS 已标注）。</p>
+ * <p>上游序位：{@code HIGHEST(0), HIGH(1), NORMAL(2), LOW(3), LOWEST(4)}，HIGHEST 最先执行。
+ * WE 核心序位为「数值越大越先派发」，方向与上游相反；本门面在 {@link #rank()} 处做换算，
+ * 核心序位常量本身不改。</p>
  */
 public enum EventPriority {
 
-    /** 最高优先级。 */
+    /** 最高优先级（上游序位 0，最先执行）。 */
     HIGHEST(io.weloader.api.event.EventPriority.HIGHEST),
-    /** 高优先级。 */
+    /** 高优先级（上游序位 1）。 */
     HIGH(io.weloader.api.event.EventPriority.HIGH),
-    /** 普通优先级（默认）。 */
+    /** 普通优先级（上游序位 2，默认）。 */
     NORMAL(io.weloader.api.event.EventPriority.NORMAL),
-    /** 低优先级。 */
+    /** 低优先级（上游序位 3）。 */
     LOW(io.weloader.api.event.EventPriority.LOW),
-    /** 最低优先级。 */
+    /** 最低优先级（上游序位 4，最后执行）。 */
     LOWEST(io.weloader.api.event.EventPriority.LOWEST);
 
     private final int rank;
@@ -26,7 +27,14 @@ public enum EventPriority {
     }
 
     /**
-     * @return 映射到 WE 核心的优先级数值（越大越先派发）
+     * @return 上游序位（0 最先，4 最后）
+     */
+    public int upstreamOrdinal() {
+        return ordinal();
+    }
+
+    /**
+     * @return 映射到 WE 核心的优先级数值（越大越先派发）；换算在门面层完成
      */
     public int rank() {
         return rank;

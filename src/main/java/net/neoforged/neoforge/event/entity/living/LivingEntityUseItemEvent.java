@@ -1,4 +1,5 @@
 package net.neoforged.neoforge.event.entity.living;
+import net.neoforged.bus.api.ICancellableEvent;
 
 import net.neoforged.neoforge.event.entity.living.LivingEvent;
 
@@ -6,11 +7,11 @@ import net.neoforged.neoforge.event.entity.living.LivingEvent;
 public class LivingEntityUseItemEvent extends LivingEvent {
     public LivingEntityUseItemEvent() { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class Start { }
+    public static class Start extends LivingEntityUseItemEvent implements ICancellableEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class Tick { }
+    public static class Tick extends LivingEntityUseItemEvent implements ICancellableEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class Stop { }
+    public static class Stop extends LivingEntityUseItemEvent implements ICancellableEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class Finish { }
+    public static class Finish extends LivingEntityUseItemEvent { }
 }

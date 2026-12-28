@@ -1,4 +1,5 @@
 package net.neoforged.neoforge.event.entity.player;
+import net.neoforged.bus.api.ICancellableEvent;
 
 import net.neoforged.neoforge.event.entity.living.LivingEvent;
 
@@ -14,35 +15,35 @@ public abstract class PlayerEvent extends LivingEvent {
     public Object getEntity() { return payload; }
 
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class HarvestCheck { }
+    public static class HarvestCheck extends PlayerEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class BreakSpeed { }
+    public static class BreakSpeed extends PlayerEvent implements ICancellableEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class NameFormat { }
+    public static class NameFormat extends PlayerEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class TabListNameFormat { }
+    public static class TabListNameFormat extends PlayerEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class Clone { }
+    public static class Clone extends PlayerEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class StartTracking { }
+    public static class StartTracking extends PlayerEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class StopTracking { }
+    public static class StopTracking extends PlayerEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class LoadFromFile { }
+    public static class LoadFromFile extends PlayerEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class SaveToFile { }
+    public static class SaveToFile extends PlayerEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class ItemCraftedEvent { }
+    public static class ItemCraftedEvent extends PlayerEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class ItemSmeltedEvent { }
+    public static class ItemSmeltedEvent extends PlayerEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class PlayerLoggedInEvent { }
+    public static class PlayerLoggedInEvent extends PlayerEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class PlayerLoggedOutEvent { }
+    public static class PlayerLoggedOutEvent extends PlayerEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class PlayerRespawnEvent { }
+    public static class PlayerRespawnEvent extends PlayerEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class PlayerChangedDimensionEvent { }
+    public static class PlayerChangedDimensionEvent extends PlayerEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class PlayerChangeGameModeEvent { }
+    public static class PlayerChangeGameModeEvent extends PlayerEvent implements ICancellableEvent { }
 }

@@ -6,5 +6,7 @@ import net.neoforged.bus.api.Event;
 public class TagsUpdatedEvent extends Event {
     public TagsUpdatedEvent() { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static enum UpdateCause { }
+    public static enum UpdateCause {
+        SERVER_DATA_LOAD, CLIENT_PACKET_RECEIVED;
+    }
 }

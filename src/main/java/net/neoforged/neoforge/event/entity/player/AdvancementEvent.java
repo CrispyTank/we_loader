@@ -6,9 +6,11 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 public abstract class AdvancementEvent extends PlayerEvent {
     protected AdvancementEvent() { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class AdvancementEarnEvent { }
+    public static class AdvancementEarnEvent extends AdvancementEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class AdvancementProgressEvent { }
+    public static class AdvancementProgressEvent extends AdvancementEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static enum ProgressType { }
+    public static enum ProgressType {
+        GRANT, REVOKE;
+    }
 }

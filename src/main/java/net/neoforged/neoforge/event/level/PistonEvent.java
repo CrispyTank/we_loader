@@ -1,4 +1,5 @@
 package net.neoforged.neoforge.event.level;
+import net.neoforged.bus.api.ICancellableEvent;
 
 import net.neoforged.neoforge.event.level.BlockEvent;
 
@@ -6,9 +7,11 @@ import net.neoforged.neoforge.event.level.BlockEvent;
 public abstract class PistonEvent extends BlockEvent {
     protected PistonEvent() { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class Post { }
+    public static class Post extends PistonEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class Pre { }
+    public static class Pre extends PistonEvent implements ICancellableEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static enum PistonMoveType { }
+    public static enum PistonMoveType {
+        EXTEND, RETRACT;
+    }
 }

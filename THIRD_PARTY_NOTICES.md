@@ -56,11 +56,11 @@
 - 兼容层包含两类自研内容：Fabric 元数据解析（`io.weloader.compat.fabric.*`）与独立编写的 Fabric Loader / Fabric API 兼容门面。门面类沿用上游 API 全限定名以方便模组引用，位于 `net/fabricmc/api/**`、`net/fabricmc/loader/api/**`、`net/fabricmc/loader/util/version/**`、`net/fabricmc/fabric/api/**`，实现类位于 `io/weloader/core/compat/fabric/**`，内部委托 WE 自有容器、元数据、上下文与事件总线。
 - **独立编写、不派生**：门面接口签名按上游 API 对齐，但方法体全部由 WE 自行实现；未复制、未反编译、未派生 fabric-loader / fabric-api 任何源码；产物不打包上游 fabric-loader、fabric-api 或其他 Fabric 构件 jar。
 - Apache-2.0 的专利授权与署名义务**仅在实际包含 Apache 组件代码时适用**；当前产物不含其代码，该义务不触发。保留 `LICENSES/LICENSE-APACHE-2.0.txt` 仅作合规备查。
-- Fabric API 运行时模块门面（网络/渲染/世界/实体/命令/资源/数据生成等）当前为可编译、可引用的保守占位：MC 对象以 `Object`/泛型占位，事件静态字段初始化为 null，绑定真实 MC 运行时的回调与求值标注 `BLOCKED-on-real-MC（无头环境未验证）`，不属于已落地实测功能。
+- Fabric API 运行时模块门面（网络/渲染/世界/实体/命令/资源/数据生成等）当前为可编译、可引用的引用层：公开方法/构造器/字段/枚举/继承链/可取消标记按上游源码方法级镜像，但 MC 对象以 `Object`/泛型占位，事件静态字段初始化为 null，绑定真实 MC 运行时的回调与求值标注 `BLOCKED-on-real-MC（无头环境未验证）`，不属于已落地实测功能。
 
 ### 2.5 NeoForge（LGPL-2.1-only，自研兼容门面，非上游分发）
 
-- 兼容层包含两类自研内容：NeoForge 元数据解析（`io.weloader.compat.neoforge.*`）与独立编写的 FML / NeoForge 事件兼容门面。门面类沿用上游 API 全限定名，位于 `net/neoforged/fml/**`、`net/neoforged/bus/api/**`、`net/neoforged/neoforge/**`，实现类位于 `io/weloader/core/compat/neoforge/**`，内部委托 WE 自有容器、元数据、上下文与每模组私有总线。NeoForge E1–E11 游戏事件门面当前为保守占位，绑定真实 MC 世界/实体/客户端的回调标注 `BLOCKED-on-real-MC（无头环境未验证）`。
+- 兼容层包含两类自研内容：NeoForge 元数据解析（`io.weloader.compat.neoforge.*`）与独立编写的 FML / NeoForge 事件兼容门面。门面类沿用上游 API 全限定名，位于 `net/neoforged/fml/**`、`net/neoforged/bus/api/**`、`net/neoforged/neoforge/**`，实现类位于 `io/weloader/core/compat/neoforge/**`，内部委托 WE 自有容器、元数据、上下文与每模组私有总线。NeoForge E1–E11 游戏事件门面已按上游源码方法级镜像（继承链/可取消标记/枚举/嵌套类型对齐），绑定真实 MC 世界/实体/客户端的回调标注 `BLOCKED-on-real-MC（无头环境未验证）`。
 - **独立编写、不派生**：门面接口签名按上游 FML API 对齐，方法体全部由 WE 自行实现；未复制、未反编译、未派生 NeoForge 任何源码；产物不打包 NeoForge、Forge 或其他上游构件 jar。
 - **LGPL 传染性边界**：因未包含任何 NeoForge 代码，LGPL copyleft 义务不延伸到本项目，本项目其余代码仍按各自 MIT / Weave Custom / BSD-3-Clause 条款发布。将来若引入任何 NeoForge 派生代码，必须将该部分单独隔离，并按 LGPL-2.1-only 履行对应源码提供、再许可与声明义务。
 - 保留 `LICENSES/LICENSE-LGPL-2.1.txt` 仅作合规备查。

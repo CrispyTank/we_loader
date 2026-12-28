@@ -15,7 +15,7 @@ public class PlayLevelSoundEvent extends Event implements ICancellableEvent {
 
     public PlayLevelSoundEvent() { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class AtEntity { }
+    public static class AtEntity extends PlayLevelSoundEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class AtPosition { }
+    public static class AtPosition extends PlayLevelSoundEvent { }
 }

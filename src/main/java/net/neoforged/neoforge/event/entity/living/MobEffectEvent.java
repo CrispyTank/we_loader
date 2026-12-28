@@ -1,4 +1,5 @@
 package net.neoforged.neoforge.event.entity.living;
+import net.neoforged.bus.api.ICancellableEvent;
 
 import net.neoforged.neoforge.event.entity.living.LivingEvent;
 
@@ -6,13 +7,15 @@ import net.neoforged.neoforge.event.entity.living.LivingEvent;
 public abstract class MobEffectEvent extends LivingEvent {
     protected MobEffectEvent() { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class Remove { }
+    public static class Remove extends MobEffectEvent implements ICancellableEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class Applicable { }
+    public static class Applicable extends MobEffectEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static enum Result { }
+    public static enum Result {
+        APPLY, DEFAULT, DO_NOT_APPLY;
+    }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class Added { }
+    public static class Added extends MobEffectEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class Expired { }
+    public static class Expired extends MobEffectEvent implements ICancellableEvent { }
 }

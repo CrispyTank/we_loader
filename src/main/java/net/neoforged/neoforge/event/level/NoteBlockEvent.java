@@ -1,4 +1,5 @@
 package net.neoforged.neoforge.event.level;
+import net.neoforged.bus.api.ICancellableEvent;
 
 import net.neoforged.neoforge.event.level.BlockEvent;
 
@@ -6,11 +7,15 @@ import net.neoforged.neoforge.event.level.BlockEvent;
 public abstract class NoteBlockEvent extends BlockEvent {
     protected NoteBlockEvent() { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class Play { }
+    public static class Play extends NoteBlockEvent implements ICancellableEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class Change { }
+    public static class Change extends NoteBlockEvent implements ICancellableEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static enum Note { }
+    public static enum Note {
+        F_SHARP, G, G_SHARP, A, A_SHARP, B, C, C_SHARP, D, D_SHARP, E, F;
+    }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static enum Octave { }
+    public static enum Octave {
+        LOW, MID, HIGH;
+    }
 }

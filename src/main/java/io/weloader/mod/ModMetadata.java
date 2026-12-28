@@ -26,6 +26,7 @@ public final class ModMetadata {
     private final Map<String, String> depends;
     private final Map<String, String> optionalDepends;
     private final Map<String, String> dependencyOrdering;
+    private final Map<String, String> dependencySides;
     private final String modLoader;
     private final String loaderVersion;
     private final List<String> entrypointClasses;
@@ -63,6 +64,7 @@ public final class ModMetadata {
         this.depends = Collections.unmodifiableMap(new LinkedHashMap<>(b.depends));
         this.optionalDepends = Collections.unmodifiableMap(new LinkedHashMap<>(b.optionalDepends));
         this.dependencyOrdering = Collections.unmodifiableMap(new LinkedHashMap<>(b.dependencyOrdering));
+        this.dependencySides = Collections.unmodifiableMap(new LinkedHashMap<>(b.dependencySides));
         this.modLoader = b.modLoader;
         this.loaderVersion = b.loaderVersion;
         this.entrypointRefs = Collections.unmodifiableList(new ArrayList<>(b.entrypointRefs));
@@ -164,6 +166,13 @@ public final class ModMetadata {
      */
     public Map<String, String> getDependencyOrdering() {
         return dependencyOrdering;
+    }
+
+    /**
+     * @return 依赖侧别表：依赖模组 id → 侧别（BOTH/CLIENT/SERVER，缺省 BOTH）；不可变视图
+     */
+    public Map<String, String> getDependencySides() {
+        return dependencySides;
     }
 
     /**
@@ -355,6 +364,7 @@ public final class ModMetadata {
         private final Map<String, String> depends = new LinkedHashMap<>();
         private final Map<String, String> optionalDepends = new LinkedHashMap<>();
         private final Map<String, String> dependencyOrdering = new LinkedHashMap<>();
+        private final Map<String, String> dependencySides = new LinkedHashMap<>();
         private String modLoader = "";
         private String loaderVersion = "";
         private final List<String> entrypointClasses = new ArrayList<>();
@@ -502,6 +512,29 @@ public final class ModMetadata {
 
         private static String normalizeOrdering(String ordering) {
             return (ordering == null || ordering.isBlank()) ? "NONE" : ordering;
+        }
+
+        /**
+         * 添加依赖侧别（BOTH/CLIENT/SERVER，缺省 BOTH）。
+         *
+         * @param depId 依赖模组 id
+         * @param side  侧别声明
+         * @return 构建器自身
+         */
+        public Builder dependSide(String depId, String side) {
+            this.dependencySides.put(depId, normalizeSide(side));
+            return this;
+        }
+
+        private static String normalizeSide(String side) {
+            if (side == null || side.isBlank()) {
+                return "BOTH";
+            }
+            String normalized = side.trim().toUpperCase();
+            return switch (normalized) {
+                case "CLIENT", "SERVER" -> normalized;
+                default -> "BOTH";
+            };
         }
 
         /**

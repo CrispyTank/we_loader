@@ -1,4 +1,5 @@
 package net.neoforged.neoforge.event.entity.player;
+import net.neoforged.bus.api.ICancellableEvent;
 
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
@@ -6,19 +7,21 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 public abstract class PlayerInteractEvent extends PlayerEvent {
     protected PlayerInteractEvent() { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class EntityInteractSpecific { }
+    public static class EntityInteractSpecific extends PlayerInteractEvent implements ICancellableEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class EntityInteract { }
+    public static class EntityInteract extends PlayerInteractEvent implements ICancellableEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class RightClickBlock { }
+    public static class RightClickBlock extends PlayerInteractEvent implements ICancellableEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class RightClickItem { }
+    public static class RightClickItem extends PlayerInteractEvent implements ICancellableEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class RightClickEmpty { }
+    public static class RightClickEmpty extends PlayerInteractEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class LeftClickBlock { }
+    public static class LeftClickBlock extends PlayerInteractEvent implements ICancellableEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static enum Action { }
+    public static enum Action {
+        START, STOP, ABORT, CLIENT_HOLD;
+    }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class LeftClickEmpty { }
+    public static class LeftClickEmpty extends PlayerInteractEvent { }
 }

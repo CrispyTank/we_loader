@@ -14,7 +14,7 @@ public abstract class LivingEvent extends EntityEvent {
     public Object getEntity() { return payload; }
 
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class LivingJumpEvent { }
+    public static class LivingJumpEvent extends LivingEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class LivingVisibilityEvent { }
+    public static class LivingVisibilityEvent extends LivingEvent { }
 }

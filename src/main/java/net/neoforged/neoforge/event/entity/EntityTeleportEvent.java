@@ -15,13 +15,13 @@ public class EntityTeleportEvent extends EntityEvent implements ICancellableEven
 
     public EntityTeleportEvent() { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class TeleportCommand { }
+    public static class TeleportCommand extends EntityTeleportEvent implements ICancellableEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class SpreadPlayersCommand { }
+    public static class SpreadPlayersCommand extends EntityTeleportEvent implements ICancellableEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class EnderEntity { }
+    public static class EnderEntity extends EntityTeleportEvent implements ICancellableEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class EnderPearl { }
+    public static class EnderPearl extends EntityTeleportEvent implements ICancellableEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class ItemConsumption { }
+    public static class ItemConsumption extends EntityTeleportEvent implements ICancellableEvent { }
 }

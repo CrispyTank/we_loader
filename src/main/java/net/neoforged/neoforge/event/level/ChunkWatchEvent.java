@@ -6,9 +6,9 @@ import net.neoforged.bus.api.Event;
 public abstract class ChunkWatchEvent extends Event {
     protected ChunkWatchEvent() { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class Watch { }
+    public static class Watch extends ChunkWatchEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class Sent { }
+    public static class Sent extends ChunkWatchEvent { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static class UnWatch { }
+    public static class UnWatch extends ChunkWatchEvent { }
 }

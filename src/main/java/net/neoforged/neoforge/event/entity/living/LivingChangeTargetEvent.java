@@ -17,5 +17,7 @@ public class LivingChangeTargetEvent extends LivingEvent implements ICancellable
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
     public static interface ILivingTargetType { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static enum LivingTargetType { }
+    public static enum LivingTargetType {
+        MOB_TARGET, BEHAVIOR_TARGET;
+    }
 }

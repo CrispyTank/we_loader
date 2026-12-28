@@ -51,9 +51,13 @@ import net.fabricmc.loader.api.metadata.ContactInformation;
 import net.fabricmc.loader.api.metadata.CustomValue;
 import net.fabricmc.loader.api.metadata.ModDependency;
 import net.fabricmc.loader.api.metadata.ModEnvironment;
+import net.fabricmc.loader.api.metadata.SemanticVersion;
+import net.fabricmc.loader.api.metadata.VersionComparisonOperator;
+import net.fabricmc.loader.api.metadata.VersionInterval;
+import net.fabricmc.loader.api.metadata.VersionPredicate;
 import net.neoforged.bus.api.ICancellableEvent;
-import net.neoforged.bus.api.IFilter;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.IModBusEvent;
 import net.neoforged.neoforge.capabilities.ICapabilityProvider;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -69,6 +73,7 @@ import io.weloader.mod.ModMetadata;
 import io.weloader.mod.ModSide;
 import io.weloader.mod.ModSource;
 import io.weloader.test.fixture.DemoAmbiguity;
+import io.weloader.test.fixture.DemoBiFunction;
 import io.weloader.test.fixture.DemoCompanion;
 import io.weloader.test.fixture.DemoCompanionMember;
 import io.weloader.test.fixture.DemoFieldHolder;
@@ -76,8 +81,12 @@ import io.weloader.test.fixture.DemoFnHolder;
 import io.weloader.test.fixture.DemoFunctional;
 import io.weloader.test.fixture.DemoInstanceMethodHolder;
 import io.weloader.test.fixture.DemoMethodHolder;
+import io.weloader.test.fixture.DemoMultiFnHolder;
 import io.weloader.test.fixture.DemoObject;
 import io.weloader.test.fixture.DemoPlain;
+import io.weloader.core.aw.AccessWidenerModel;
+import io.weloader.core.aw.AccessWidenerParser;
+import io.weloader.core.aw.AccessWidenerTransformer;
 import io.weloader.resolve.DependencyGraph;
 import io.weloader.resolve.VersionRange;
 import io.weloader.util.Json;
@@ -99,14 +108,21 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.jar.JarFile;
+import java.util.stream.Collectors;
 
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.MethodVisitor;
@@ -162,7 +178,10 @@ public final class TestSuite {
             testNeoBusV2();
             testRegistryShells();
             testB2Facades();
+            testB2FacadeParity();
             testVersionRanges();
+            testVersionPredicateFacade();
+            testAccessWidenerPipeline();
             testBadModIsolation();
             testMalformedRejection();
             testManifest();
@@ -415,14 +434,14 @@ public final class TestSuite {
 
         NeoBus neoBus = new NeoBus();
         List<String> invoked = new ArrayList<>();
-        neoBus.addListener(TestPriorityEvent.class, e -> invoked.add("neo"));
-        TestPriorityEvent event = new TestPriorityEvent();
-        boolean active = neoBus.post(event);
-        check(active, "未取消事件 NeoForge 总线 post 返回 true");
+        BusCancellableFixture event = new BusCancellableFixture();
+        neoBus.addListener(BusCancellableFixture.class, e -> invoked.add("neo"));
+        BusCancellableFixture returned = neoBus.post(event);
+        check(returned == event, "NeoForge 总线 post 返回事件本身");
         check(invoked.contains("neo"), "NeoForge 总线监听被派发");
-        event.cancel();
-        boolean canceled = neoBus.post(event);
-        check(!canceled, "可取消事件取消后 NeoForge 总线 post 返回 false");
+        event.setCanceled(true);
+        neoBus.post(event);
+        check(event.isCanceled(), "可取消事件取消标志在派发后保留");
     }
 
     /**
@@ -765,7 +784,7 @@ public final class TestSuite {
                 loader, EntrypointRef.of("kotlin", DemoCompanionMember.class.getName() + "::value"), "v2");
         check("companion 成员引用", "companion-member", companion.instance());
 
-        // 函数式接口句柄代理
+        // 函数式接口句柄代理（单参/无参）
         KotlinEntrypointResolver.Resolved proxy = KotlinEntrypointResolver.resolve(
                 loader,
                 EntrypointRef.of("kotlin", DemoFnHolder.class.getName() + "::handler"),
@@ -773,6 +792,22 @@ public final class TestSuite {
                 DemoFunctional.class);
         check("函数式代理类型", true, proxy.instance() instanceof DemoFunctional);
         check("函数式代理回调", "proxy-ok", ((DemoFunctional) proxy.instance()).run());
+
+        // 多参方法引用代理
+        KotlinEntrypointResolver.Resolved multi = KotlinEntrypointResolver.resolve(
+                loader,
+                EntrypointRef.of("kotlin", DemoMultiFnHolder.class.getName() + "::join"),
+                "v2",
+                DemoBiFunction.class);
+        check("多参代理类型", true, multi.instance() instanceof DemoBiFunction);
+        check("多参代理回调", "a-b", ((DemoBiFunction) multi.instance()).apply("a", "b"));
+
+        // 负例：参数数量与 SAM 不符
+        expectEntrypointErrorTyped("多参代理参数数量不符",
+                DemoMultiFnHolder.class.getName() + "::single", DemoBiFunction.class);
+        // 负例：参数类型与 SAM 不符
+        expectEntrypointErrorTyped("多参代理参数类型不符",
+                DemoMultiFnHolder.class.getName() + "::numeric", DemoBiFunction.class);
 
         // 负例：字段与方法同名歧义
         expectEntrypointError("歧义成员",
@@ -788,8 +823,16 @@ public final class TestSuite {
     }
 
     private static void expectEntrypointError(String label, EntrypointRef ref) {
+        expectEntrypointErrorTyped(label, ref, null);
+    }
+
+    private static void expectEntrypointErrorTyped(String label, String value, Class<?> targetType) {
+        expectEntrypointErrorTyped(label, EntrypointRef.of("kotlin", value), targetType);
+    }
+
+    private static void expectEntrypointErrorTyped(String label, EntrypointRef ref, Class<?> targetType) {
         try {
-            KotlinEntrypointResolver.resolve(TestSuite.class.getClassLoader(), ref, "v2");
+            KotlinEntrypointResolver.resolve(TestSuite.class.getClassLoader(), ref, "v2", targetType);
             check(label + " 应抛异常", false, true);
         } catch (ModEntrypointException e) {
             check(label + " 抛 ModEntrypointException", true, true);
@@ -797,15 +840,15 @@ public final class TestSuite {
     }
 
     /**
-     * B1 总线补强：优先级排序、子类/超类型匹配、@SubscribeEvent 扫描、可取消事件、
-     * 过滤器重载占位；负例（null 监听/订阅者）。
+     * B1 总线补强：优先级排序、子类/超类型匹配、@SubscribeEvent 扫描、可取消事件与
+     * receiveCanceled 语义、8 重载登记、unregister；负例（null 监听/订阅者）。
      */
     private static void testNeoBusV2() {
         NeoBus bus = new NeoBus();
         List<String> order = new ArrayList<>();
-        bus.addListener(NeoBusBaseEvent.class, net.neoforged.bus.api.EventPriority.LOW, e -> order.add("low"));
-        bus.addListener(NeoBusBaseEvent.class, net.neoforged.bus.api.EventPriority.HIGHEST, e -> order.add("highest"));
-        bus.addListener(NeoBusBaseEvent.class, net.neoforged.bus.api.EventPriority.NORMAL, e -> order.add("normal"));
+        bus.addListener(net.neoforged.bus.api.EventPriority.LOW, NeoBusBaseEvent.class, e -> order.add("low"));
+        bus.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, NeoBusBaseEvent.class, e -> order.add("highest"));
+        bus.addListener(net.neoforged.bus.api.EventPriority.NORMAL, NeoBusBaseEvent.class, e -> order.add("normal"));
         bus.post(new NeoBusBaseEvent());
         check("NeoBus 优先级排序", List.of("highest", "normal", "low"), new ArrayList<>(order));
 
@@ -819,30 +862,49 @@ public final class TestSuite {
         // @SubscribeEvent 方法扫描
         NeoBus scanBus = new NeoBus();
         ScanSubscriber subscriber = new ScanSubscriber();
-        scanBus.addListener(subscriber);
+        scanBus.register(subscriber);
         scanBus.post(new NeoBusBaseEvent());
         check("SubscribeEvent 扫描方法命中", 1, subscriber.hits);
 
-        // 可取消事件（门面 ICancellableEvent）
+        // 可取消事件：默认不接收已取消事件，receiveCanceled=true 才继续收到
         NeoBus cancelBus = new NeoBus();
-        CancellableFixture event = new CancellableFixture();
-        cancelBus.addListener(CancellableFixture.class, e -> e.setCanceled(true));
-        check("ICancellableEvent 派发后被监听取消", false, cancelBus.post(event));
-        check("ICancellableEvent 已取消", true, event.isCanceled());
-        check("ICancellableEvent 取消后 post 返回 false", false, cancelBus.post(event));
+        BusCancellableFixture event = new BusCancellableFixture();
+        List<String> cancelHits = new ArrayList<>();
+        cancelBus.addListener(BusCancellableFixture.class, e -> cancelHits.add("default"));
+        cancelBus.addListener(net.neoforged.bus.api.EventPriority.NORMAL, true,
+                BusCancellableFixture.class, e -> cancelHits.add("recv-canceled"));
+        cancelBus.addListener(false, BusCancellableFixture.class, e -> cancelHits.add("no-cancel"));
+        cancelBus.post(event);
+        check("未取消时三类监听均命中", 3, cancelHits.size());
+        event.setCanceled(true);
+        cancelHits.clear();
+        cancelBus.post(event);
+        check("取消后仅 receiveCanceled 监听收到", List.of("recv-canceled"), new ArrayList<>(cancelHits));
 
-        // 过滤器重载占位：不抛错，登记一条监听
-        NeoBus filterBus = new NeoBus();
-        IFilter<NeoBusBaseEvent> filter = e -> true;
-        filterBus.addListener(NeoBusBaseEvent.class, net.neoforged.bus.api.EventPriority.NORMAL,
-                e -> { }, filter);
-        check("过滤器重载占位登记", 1, filterBus.listenerCount());
+        // post 返回事件本身
+        BusCancellableFixture again = new BusCancellableFixture();
+        check("post 返回同一事件", again, cancelBus.post(again));
+
+        // 新重载登记：优先级+receiveCanceled+类型；receiveCanceled+类型
+        NeoBus overloadBus = new NeoBus();
+        overloadBus.addListener(net.neoforged.bus.api.EventPriority.HIGH, false,
+                NeoBusBaseEvent.class, e -> { });
+        overloadBus.addListener(true, NeoBusBaseEvent.class, e -> { });
+        check("新重载登记两条监听", 2, overloadBus.listenerCount());
+
+        // unregister 注销
+        NeoBus unregBus = new NeoBus();
+        java.util.function.Consumer<NeoBusBaseEvent> consumer = e -> { };
+        unregBus.addListener(NeoBusBaseEvent.class, consumer);
+        check("注销前登记一条", 1, unregBus.listenerCount());
+        unregBus.unregister(consumer);
+        check("unregister 后归零", 0, unregBus.listenerCount());
 
         // 负例：null 监听/订阅者不登记
         NeoBus nullBus = new NeoBus();
-        nullBus.addListener(NeoBusBaseEvent.class, (net.neoforged.bus.api.IEventListener<NeoBusBaseEvent>) null);
-        nullBus.addListener(null, null);
-        nullBus.addListener((Object) null);
+        nullBus.addListener(NeoBusBaseEvent.class,
+                (java.util.function.Consumer<NeoBusBaseEvent>) null);
+        nullBus.register(null);
         check("null 监听/订阅者不登记", 0, nullBus.listenerCount());
     }
 
@@ -960,17 +1022,105 @@ public final class TestSuite {
         // NeoBus 派发到生成事件类型
         NeoBus b2 = new NeoBus();
         List<String> neoHits = new ArrayList<>();
-        b2.addListener(pe, e -> neoHits.add("hit"));
+        @SuppressWarnings("unchecked")
+        Class<net.neoforged.bus.api.Event> peType = (Class<net.neoforged.bus.api.Event>) pe;
+        b2.addListener(peType, e -> neoHits.add("hit"));
         Object peInstance = pe.getDeclaredConstructor().newInstance();
-        check("非取消事件 post 返回 true", true, b2.post(peInstance));
+        check("非取消事件 post 返回事件本身", peInstance,
+                b2.post((net.neoforged.bus.api.Event) peInstance));
         check("总线监听命中生成事件", 1, neoHits.size());
 
         // 可取消生成事件的取消标志传播
         NeoBus b3 = new NeoBus();
-        b3.addListener(pe, e -> ((ICancellableEvent) e).setCanceled(true));
+        b3.addListener(peType, e -> ((ICancellableEvent) e).setCanceled(true));
         Object peCancel = pe.getDeclaredConstructor().newInstance();
-        check("可取消生成事件 post 返回 false", false, b3.post(peCancel));
+        b3.post((net.neoforged.bus.api.Event) peCancel);
         check("生成事件已被标记取消", true, ((ICancellableEvent) peCancel).isCanceled());
+    }
+
+    /**
+     * B2 门面对账无头切片：新增 fapi 记录/注解纯 JVM 行为、Neo 模组总线事件继承链与可取消标记、
+     * 区块事件继承链、LevelEvent 嵌套可取消标记、嵌套枚举常量取值。绑定真实 MC 的行为仍为 BLOCKED-on-real-MC。
+     */
+    private static void testB2FacadeParity() throws Exception {
+        // --- fapi ResourceAmount 记录纯 JVM 值对象 ---
+        Class<?> resourceAmount = Class.forName(
+                "net.fabricmc.fabric.api.transfer.v1.storage.base.ResourceAmount");
+        check("ResourceAmount 为 record", true, resourceAmount.isRecord());
+        Object amountA = resourceAmount.getConstructor(Object.class, long.class).newInstance("sword", 42L);
+        Object amountB = resourceAmount.getConstructor(Object.class, long.class).newInstance("sword", 42L);
+        Object amountC = resourceAmount.getConstructor(Object.class, long.class).newInstance("other", 1L);
+        check("ResourceAmount.resource 取值", "sword", resourceAmount.getMethod("resource").invoke(amountA));
+        check("ResourceAmount.amount 取值", 42L, resourceAmount.getMethod("amount").invoke(amountA));
+        check("ResourceAmount 等值", true, amountA.equals(amountB));
+        check("ResourceAmount 不等值", false, amountA.equals(amountC));
+
+        // --- fapi AutoInvokingEvent 注解保留期与挂载目标 ---
+        Class<?> autoAnn = Class.forName("net.fabricmc.fabric.api.event.AutoInvokingEvent");
+        check("AutoInvokingEvent 为注解类型", true, autoAnn.isAnnotation());
+        check("AutoInvokingEvent RUNTIME 保留", RetentionPolicy.RUNTIME,
+                autoAnn.getAnnotation(Retention.class).value());
+        Set<ElementType> annTargets = Arrays.asList(autoAnn.getAnnotation(Target.class).value())
+                .stream().collect(Collectors.toSet());
+        check("AutoInvokingEvent 目标含 FIELD 与 METHOD",
+                true, annTargets.contains(ElementType.FIELD) && annTargets.contains(ElementType.METHOD));
+
+        // --- Neo 模组总线事件：继承 Event、实现 IModBusEvent、不可取消 ---
+        String[] modBusEvents = {
+                "net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent",
+                "net.neoforged.neoforge.event.ModifyDefaultComponentsEvent",
+                "net.neoforged.neoforge.event.AddPackFindersEvent",
+                "net.neoforged.neoforge.event.BlockEntityTypeAddBlocksEvent",
+                "net.neoforged.neoforge.event.ModMismatchEvent",
+                "net.neoforged.neoforge.event.RegisterGameTestsEvent",
+                "net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent",
+                "net.neoforged.neoforge.event.entity.EntityAttributeModificationEvent",
+                "net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent"
+        };
+        for (String fqn : modBusEvents) {
+            Class<?> type = Class.forName(fqn);
+            check(fqn + " 继承 bus Event", true,
+                    net.neoforged.bus.api.Event.class.isAssignableFrom(type));
+            check(fqn + " 实现 IModBusEvent", true, IModBusEvent.class.isAssignableFrom(type));
+            check(fqn + " 不可取消", false, ICancellableEvent.class.isAssignableFrom(type));
+        }
+
+        // --- 区块事件继承链：ChunkDataEvent → ChunkEvent → LevelEvent ---
+        Class<?> chunkData = Class.forName("net.neoforged.neoforge.event.level.ChunkDataEvent");
+        Class<?> chunk = Class.forName("net.neoforged.neoforge.event.level.ChunkEvent");
+        Class<?> level = Class.forName("net.neoforged.neoforge.event.level.LevelEvent");
+        check("ChunkDataEvent 继承 ChunkEvent", true, chunk.isAssignableFrom(chunkData));
+        check("ChunkEvent 继承 LevelEvent", true, level.isAssignableFrom(chunk));
+
+        // --- LevelEvent 上游可取消嵌套事件标记 ---
+        Class<?> createSpawn = Class.forName("net.neoforged.neoforge.event.level.LevelEvent$CreateSpawnPosition");
+        Class<?> potentialSpawn = Class.forName("net.neoforged.neoforge.event.level.LevelEvent$PotentialSpawns");
+        check("CreateSpawnPosition 实现 ICancellableEvent", true, ICancellableEvent.class.isAssignableFrom(createSpawn));
+        check("PotentialSpawns 实现 ICancellableEvent", true, ICancellableEvent.class.isAssignableFrom(potentialSpawn));
+        Class<?> breakEvent = Class.forName("net.neoforged.neoforge.event.level.BlockEvent$BreakEvent");
+        check("BlockEvent.BreakEvent 实现 ICancellableEvent", true, ICancellableEvent.class.isAssignableFrom(breakEvent));
+        Class<?> entityInteract = Class.forName(
+                "net.neoforged.neoforge.event.entity.player.PlayerInteractEvent$EntityInteract");
+        check("PlayerInteractEvent.EntityInteract 实现 ICancellableEvent", true,
+                ICancellableEvent.class.isAssignableFrom(entityInteract));
+
+        // --- 嵌套枚举常量取值对齐上游 ---
+        Class<?> spawnResult = Class.forName("net.neoforged.neoforge.event.entity.living.MobSpawnEvent$Result");
+        Set<String> spawnResultConstants = Arrays.stream(spawnResult.getEnumConstants())
+                .map(Object::toString).collect(Collectors.toSet());
+        check("MobSpawnEvent.Result 常量为 SUCCEED/DEFAULT/FAIL",
+                Set.of("SUCCEED", "DEFAULT", "FAIL"), spawnResultConstants);
+
+        Class<?> pistonMove = Class.forName("net.neoforged.neoforge.event.level.PistonEvent$PistonMoveType");
+        Set<String> pistonConstants = Arrays.stream(pistonMove.getEnumConstants())
+                .map(Object::toString).collect(Collectors.toSet());
+        check("PistonMoveType 常量为 EXTEND/RETRACT", Set.of("EXTEND", "RETRACT"), pistonConstants);
+
+        // --- 新增门面可加载（MC 绑定行为 BLOCKED-on-real-MC） ---
+        check("fapi AutoInvokingEvent 可加载", true,
+                Class.forName("net.fabricmc.fabric.api.event.AutoInvokingEvent") != null);
+        check("fapi ResourceAmount 可加载", true,
+                Class.forName("net.fabricmc.fabric.api.transfer.v1.storage.base.ResourceAmount") != null);
     }
 
     /** B2 EventFactory 测试用回调函数式接口。 */
@@ -990,26 +1140,15 @@ public final class TestSuite {
     }
 
     /** 总线测试基事件。 */
-    private static class NeoBusBaseEvent {
+    private static class NeoBusBaseEvent extends net.neoforged.bus.api.Event {
     }
 
     /** 总线测试子事件。 */
     private static final class NeoBusSubEvent extends NeoBusBaseEvent {
     }
 
-    /** 可取消事件夹具。 */
-    private static final class CancellableFixture implements ICancellableEvent {
-        private boolean canceled;
-
-        @Override
-        public boolean isCanceled() {
-            return canceled;
-        }
-
-        @Override
-        public void setCanceled(boolean canceled) {
-            this.canceled = canceled;
-        }
+    /** 可取消事件夹具：继承 Event，经 ICancellableEvent 默认字段承载取消标志。 */
+    private static final class BusCancellableFixture extends net.neoforged.bus.api.Event implements ICancellableEvent {
     }
 
     private static void testVersionRanges() {
@@ -1029,6 +1168,85 @@ public final class TestSuite {
         check(VersionRange.matches("*", "any-version"), "* 任意版本满足");
         check(VersionRange.matches("1.2.3", "1.2.3"), "精确版本相等满足");
         check(VersionRange.explain("^1.0.0", "abc") != null, "非法版本串给出可读原因");
+    }
+
+    /**
+     * 测试 13b：版本谓词门面真实匹配（区间/通配/^/~/比较符/AND）、区间开闭、语义版本数值比较、
+     * 运算符；正例与负例。
+     *
+     * @throws VersionParsingException 语义版本解析保留签名位
+     */
+    private static void testVersionPredicateFacade() throws Exception {
+        Log.info("--- 测试组 13b：版本谓词门面真实匹配 ---");
+        VersionPredicate range = VersionPredicate.parse(">=1.2.0 <2.0.0");
+        check("谓词区间内版本满足", true, range.test(Version.of("1.5.0")));
+        check("谓词上界版本不满足", false, range.test(Version.of("2.0.0")));
+        check("谓词下界版本不满足", false, range.test(Version.of("1.1.9")));
+
+        VersionPredicate wildcard = VersionPredicate.parse("1.2.*");
+        check("通配段命中同次版本", true, wildcard.test(Version.of("1.2.7")));
+        check("通配段次版本跃升不命中", false, wildcard.test(Version.of("1.3.0")));
+
+        check("^ 谓词同主版本满足", true, VersionPredicate.parse("^1.2.3").test(Version.of("1.9.0")));
+        check("^ 谓词主版本跃升不满足", false, VersionPredicate.parse("^1.2.3").test(Version.of("2.0.0")));
+        check("~ 谓词同次版本满足", true, VersionPredicate.parse("~1.2.3").test(Version.of("1.2.9")));
+        check("~ 谓词次版本跃升不满足", false, VersionPredicate.parse("~1.2.3").test(Version.of("1.3.0")));
+
+        VersionInterval closed = new VersionInterval(Version.of("1.0.0"), true, Version.of("2.0.0"), false);
+        check("区间闭下界命中", true, closed.matches(Version.of("1.0.0")));
+        check("区间开下界不命中", false,
+                new VersionInterval(Version.of("1.0.0"), false, Version.of("2.0.0"), true)
+                        .matches(Version.of("1.0.0")));
+
+        SemanticVersion a = SemanticVersion.parse("1.10.0");
+        SemanticVersion b = SemanticVersion.parse("1.2.0");
+        check("语义版本数值比较 1.10 > 1.2", true, a.compareTo(b) > 0);
+
+        check("运算符 >= 命中等号", true,
+                VersionComparisonOperator.GREATER_EQUAL.test(Version.of("1.2.0"), Version.of("1.2.0")));
+        check("运算符 < 不等号不命中", false,
+                VersionComparisonOperator.LESS.test(Version.of("1.2.0"), Version.of("1.2.0")));
+        check("运算符 > 命中更高版本", true,
+                VersionComparisonOperator.GREATER.test(Version.of("1.2.0"), Version.of("1.3.0")));
+
+        check("非法版本串谓词不匹配", false,
+                VersionPredicate.parse("^1.2.3").test(Version.of("abc")));
+    }
+
+    /**
+     * 测试 13c：访问加宽（AW）解析模型与类转换接缝结构落地；解析正例、坏行负例；字节直通。
+     */
+    private static void testAccessWidenerPipeline() {
+        Log.info("--- 测试组 13c：访问加宽解析与转换接缝 ---");
+        String good = "accessWidener v2 named\n"
+                + "accessible class com/example/Foo\n"
+                + "accessible field com/example/Foo fieldI Z\n"
+                + "mutable field com/example/Foo fieldI Z\n"
+                + "extendable method com/example/Foo m ()V\n";
+        AccessWidenerModel model = AccessWidenerParser.parse(good);
+        check("AW 解析命名空间", "named", model.getNamespace());
+        check("AW 解析条目数", 4, model.getEntries().size());
+        check("AW 按类内部名检索同主类全部条目", 4, model.entriesForOwner("com.example.Foo").size());
+
+        AccessWidenerTransformer transformer = new AccessWidenerTransformer(model);
+        byte[] passthrough = transformer.transform("com/example/Foo",
+                new byte[]{1, 2, 3}, TestSuite.class.getClassLoader());
+        check("AW 接缝直通原始字节", 3, passthrough.length);
+        check("AW 接缝命中留痕", 1, transformer.getTouchedOwners().size());
+
+        expectAwError("未知访问器", "accessWidener v2 named\nfoo class com/example/X\n");
+        expectAwError("未知目标类型", "accessWidener v2 named\naccessible classx com/example/X\n");
+        expectAwError("字段条目缺描述符", "accessWidener v2 named\naccessible field com/example/X f\n");
+        expectAwError("缺少头行", "accessible class com/example/X\n");
+    }
+
+    private static void expectAwError(String label, String text) {
+        try {
+            AccessWidenerParser.parse(text);
+            check(label + " 应抛异常", false, true);
+        } catch (ModParseException e) {
+            check(label + " 抛 ModParseException", true, true);
+        }
     }
 
     /**

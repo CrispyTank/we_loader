@@ -263,15 +263,25 @@ public final class KotlinEntrypointResolver {
     }
 
     /**
-     * 尝试把方法引用代理为函数式接口实例。
+     * 尝试把方法引用代理为函数式接口实例（支持单参 / 多参方法引用）。
      *
-     * <p>B1 离线可实现：目标类型必须是接口；否则返回 null（调用侧继续走常规解析）。
-     * 真实函数式接口单方法签名校验在真实链路复核（待复核）。</p>
+     * <p>目标类型必须是含唯一抽象方法的接口；否则返回 null（调用侧继续走常规解析）。
+     * 代理前校验 SAM 与引用方法的参数数量、参数类型可赋值性与返回类型可赋值性；
+     * 签名不符抛 {@link ModEntrypointException}。</p>
      */
     private static Object tryProxy(Class<?> targetType, Class<?> owner, Method method,
                                    Object instance, String value) {
         if (targetType == null || !targetType.isInterface()) {
             return null;
+        }
+        Method sam = findSingleAbstract(targetType);
+        if (sam == null) {
+            throw new ModEntrypointException("目标类型不是函数式接口（缺少唯一抽象方法）: "
+                    + targetType.getName());
+        }
+        if (!signatureCompatible(sam, method)) {
+            throw new ModEntrypointException("方法引用签名与函数式接口不符: " + value
+                    + "（接口 " + sam.getName() + "，引用 " + method + "）");
         }
         try {
             MethodHandles.Lookup lookup = MethodHandles.lookup();
@@ -280,9 +290,45 @@ public final class KotlinEntrypointResolver {
                 handle = handle.bindTo(instance);
             }
             return java.lang.invoke.MethodHandleProxies.asInterfaceInstance(targetType, handle);
+        } catch (ModEntrypointException e) {
+            throw e;
         } catch (Throwable t) {
             throw new ModEntrypointException("函数式接口代理失败: " + value, t);
         }
+    }
+
+    /**
+     * 取接口的唯一抽象方法；非函数式接口（0 个或多个抽象方法）返回 null。
+     */
+    private static Method findSingleAbstract(Class<?> type) {
+        List<Method> abstracts = new ArrayList<>();
+        for (Method m : type.getMethods()) {
+            if (Modifier.isAbstract(m.getModifiers())) {
+                abstracts.add(m);
+            }
+        }
+        return abstracts.size() == 1 ? abstracts.get(0) : null;
+    }
+
+    /**
+     * 校验引用方法能否适配 SAM：参数数量一致、每个实参类型可赋给形参、返回类型可赋给 SAM 返回。
+     */
+    private static boolean signatureCompatible(Method sam, Method reference) {
+        Class<?>[] samParams = sam.getParameterTypes();
+        Class<?>[] refParams = reference.getParameterTypes();
+        if (samParams.length != refParams.length) {
+            return false;
+        }
+        for (int i = 0; i < samParams.length; i++) {
+            if (!samParams[i].isAssignableFrom(refParams[i])) {
+                return false;
+            }
+        }
+        Class<?> samReturn = sam.getReturnType();
+        if (samReturn != void.class && !samReturn.isAssignableFrom(reference.getReturnType())) {
+            return false;
+        }
+        return true;
     }
 
     /**

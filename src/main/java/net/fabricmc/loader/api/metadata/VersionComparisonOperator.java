@@ -1,13 +1,14 @@
 package net.fabricmc.loader.api.metadata;
 
+import io.weloader.resolve.VersionRange;
 import net.fabricmc.loader.api.Version;
 
 /**
  * 版本比较运算符。对应 Fabric Loader API
  * {@code net.fabricmc.loader.api.metadata.version.VersionComparisonOperator}。
  *
- * <p>自研兼容实现：运算符序列化标识与开闭区间语义保留；版本比较采用可读串
- * 字典序兜底，完整语义版本比较待复核。</p>
+ * <p>自研兼容实现：运算符序列化标识与开闭区间语义保留；比较委托内部
+ * {@link VersionRange} 的语义化分段比较，不再使用可读串字典序兜底。</p>
  */
 public enum VersionComparisonOperator {
 
@@ -58,7 +59,7 @@ public enum VersionComparisonOperator {
     }
 
     /**
-     * 按运算符比较两个版本。
+     * 按运算符比较两个版本，委托 {@link VersionRange} 语义化判定。
      *
      * @param a 参考版本
      * @param b 待比较版本
@@ -68,15 +69,16 @@ public enum VersionComparisonOperator {
         if (a == null || b == null) {
             return false;
         }
-        int cmp = a.compareTo(b);
+        String ref = a.getFriendlyString();
+        String target = b.getFriendlyString();
         return switch (this) {
-            case GREATER_EQUAL -> cmp >= 0;
-            case LESS_EQUAL -> cmp <= 0;
-            case GREATER -> cmp > 0;
-            case LESS -> cmp < 0;
-            case EQUAL -> cmp == 0;
-            // ~ / ^ 在 B1 壳内按相等兜底，真实范围匹配待复核
-            case TILDE, CARET -> cmp == 0;
+            case GREATER_EQUAL -> VersionRange.matches(">=" + ref, target);
+            case LESS_EQUAL -> VersionRange.matches("<=" + ref, target);
+            case GREATER -> VersionRange.matches(">" + ref, target);
+            case LESS -> VersionRange.matches("<" + ref, target);
+            case EQUAL -> VersionRange.matches(ref, target);
+            case TILDE -> VersionRange.matches("~" + ref, target);
+            case CARET -> VersionRange.matches("^" + ref, target);
         };
     }
 

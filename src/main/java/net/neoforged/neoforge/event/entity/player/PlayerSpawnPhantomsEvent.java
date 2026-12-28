@@ -6,5 +6,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 public class PlayerSpawnPhantomsEvent extends PlayerEvent {
     public PlayerSpawnPhantomsEvent() { }
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
-    public static enum Result { }
+    public static enum Result {
+        ALLOW, DEFAULT, DENY;
+    }
 }

@@ -92,20 +92,20 @@
 [BOOT] [INFO] CHECK OK: 高优先级订阅者标注取消后标志传播
 [BOOT] [INFO] --- 测试组：兼容门面元数据与总线 ---
 [BOOT] [INFO] CHECK OK: Fabric 门面暴露必需依赖 id 列表
-[BOOT] [INFO] CHECK OK: 未取消事件 NeoForge 总线 post 返回 true
+[BOOT] [INFO] CHECK OK: NeoForge 总线 post 返回事件本身
 [BOOT] [INFO] CHECK OK: NeoForge 总线监听被派发
-[BOOT] [INFO] CHECK OK: 可取消事件取消后 NeoForge 总线 post 返回 false
+[BOOT] [INFO] CHECK OK: 可取消事件取消标志在派发后保留
 [BOOT] [INFO] --- 测试组 6：类隔离 ---
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate10114246470632414498/one/src/probe/Shared.java
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate18180394443204491925/one/src/probe/Shared.java
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate10114246470632414498/two/src/probe/Shared.java
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate18180394443204491925/two/src/probe/Shared.java
 [BOOT] [INFO] CHECK OK: 同名类分属不同模组加载器，不串类
 [BOOT] [INFO] CHECK OK: 第一个模组探针类标记正确: ONE
 [BOOT] [INFO] CHECK OK: 核心 API 类通过父加载器委派对模组可见
 [BOOT] [INFO] --- 测试组 10：weave 适配器接入 ---
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-weave11158831139264377436/src/probe/weave/TargetPojo.java
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-weave8476649183159093250/src/probe/weave/TargetPojo.java
 [BOOT] [INFO] 注册注入器: weave-adapter
 [BOOT] [INFO] CHECK OK: 适配器注册一条 interceptor 绑定
 [BOOT] [INFO] weave 适配器已挂载模组加载器: weave-fixture
@@ -167,6 +167,13 @@
 [BOOT] [INFO] adapter=kotlin 解析入口: io.weloader.test.fixture.DemoFnHolder::handler
 [BOOT] [INFO] CHECK OK: 函数式代理类型
 [BOOT] [INFO] CHECK OK: 函数式代理回调
+[BOOT] [INFO] adapter=kotlin 解析入口: io.weloader.test.fixture.DemoMultiFnHolder::join
+[BOOT] [INFO] CHECK OK: 多参代理类型
+[BOOT] [INFO] CHECK OK: 多参代理回调
+[BOOT] [INFO] adapter=kotlin 解析入口: io.weloader.test.fixture.DemoMultiFnHolder::single
+[BOOT] [INFO] CHECK OK: 多参代理参数数量不符 抛 ModEntrypointException
+[BOOT] [INFO] adapter=kotlin 解析入口: io.weloader.test.fixture.DemoMultiFnHolder::numeric
+[BOOT] [INFO] CHECK OK: 多参代理参数类型不符 抛 ModEntrypointException
 [BOOT] [INFO] adapter=kotlin 解析入口: io.weloader.test.fixture.DemoAmbiguity::foo
 [BOOT] [INFO] CHECK OK: 歧义成员 抛 ModEntrypointException
 [BOOT] [INFO] CHECK OK: 非法句柄格式 抛 ModEntrypointException
@@ -214,10 +221,12 @@
 [BOOT] [INFO] CHECK OK: NeoBus 优先级排序
 [BOOT] [INFO] CHECK OK: NeoBus 子类匹配父类监听
 [BOOT] [INFO] CHECK OK: SubscribeEvent 扫描方法命中
-[BOOT] [INFO] CHECK OK: ICancellableEvent 派发后被监听取消
-[BOOT] [INFO] CHECK OK: ICancellableEvent 已取消
-[BOOT] [INFO] CHECK OK: ICancellableEvent 取消后 post 返回 false
-[BOOT] [INFO] CHECK OK: 过滤器重载占位登记
+[BOOT] [INFO] CHECK OK: 未取消时三类监听均命中
+[BOOT] [INFO] CHECK OK: 取消后仅 receiveCanceled 监听收到
+[BOOT] [INFO] CHECK OK: post 返回同一事件
+[BOOT] [INFO] CHECK OK: 新重载登记两条监听
+[BOOT] [INFO] CHECK OK: 注销前登记一条
+[BOOT] [INFO] CHECK OK: unregister 后归零
 [BOOT] [INFO] CHECK OK: null 监听/订阅者不登记
 [BOOT] [INFO] CHECK OK: DeferredRegister.getEntries 数量
 [BOOT] [INFO] CHECK OK: DeferredHolder.getId
@@ -260,10 +269,54 @@
 [BOOT] [INFO] CHECK OK: Neo 服务端事件继承 ServerLifecycleEvent
 [BOOT] [INFO] CHECK OK: Neo 爆炸事件继承 Event
 [BOOT] [INFO] CHECK OK: Neo 生活事件继承 LivingEvent
-[BOOT] [INFO] CHECK OK: 非取消事件 post 返回 true
+[BOOT] [INFO] CHECK OK: 非取消事件 post 返回事件本身
 [BOOT] [INFO] CHECK OK: 总线监听命中生成事件
-[BOOT] [INFO] CHECK OK: 可取消生成事件 post 返回 false
 [BOOT] [INFO] CHECK OK: 生成事件已被标记取消
+[BOOT] [INFO] CHECK OK: ResourceAmount 为 record
+[BOOT] [INFO] CHECK OK: ResourceAmount.resource 取值
+[BOOT] [INFO] CHECK OK: ResourceAmount.amount 取值
+[BOOT] [INFO] CHECK OK: ResourceAmount 等值
+[BOOT] [INFO] CHECK OK: ResourceAmount 不等值
+[BOOT] [INFO] CHECK OK: AutoInvokingEvent 为注解类型
+[BOOT] [INFO] CHECK OK: AutoInvokingEvent RUNTIME 保留
+[BOOT] [INFO] CHECK OK: AutoInvokingEvent 目标含 FIELD 与 METHOD
+[BOOT] [INFO] CHECK OK: net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent 继承 bus Event
+[BOOT] [INFO] CHECK OK: net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent 实现 IModBusEvent
+[BOOT] [INFO] CHECK OK: net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent 不可取消
+[BOOT] [INFO] CHECK OK: net.neoforged.neoforge.event.ModifyDefaultComponentsEvent 继承 bus Event
+[BOOT] [INFO] CHECK OK: net.neoforged.neoforge.event.ModifyDefaultComponentsEvent 实现 IModBusEvent
+[BOOT] [INFO] CHECK OK: net.neoforged.neoforge.event.ModifyDefaultComponentsEvent 不可取消
+[BOOT] [INFO] CHECK OK: net.neoforged.neoforge.event.AddPackFindersEvent 继承 bus Event
+[BOOT] [INFO] CHECK OK: net.neoforged.neoforge.event.AddPackFindersEvent 实现 IModBusEvent
+[BOOT] [INFO] CHECK OK: net.neoforged.neoforge.event.AddPackFindersEvent 不可取消
+[BOOT] [INFO] CHECK OK: net.neoforged.neoforge.event.BlockEntityTypeAddBlocksEvent 继承 bus Event
+[BOOT] [INFO] CHECK OK: net.neoforged.neoforge.event.BlockEntityTypeAddBlocksEvent 实现 IModBusEvent
+[BOOT] [INFO] CHECK OK: net.neoforged.neoforge.event.BlockEntityTypeAddBlocksEvent 不可取消
+[BOOT] [INFO] CHECK OK: net.neoforged.neoforge.event.ModMismatchEvent 继承 bus Event
+[BOOT] [INFO] CHECK OK: net.neoforged.neoforge.event.ModMismatchEvent 实现 IModBusEvent
+[BOOT] [INFO] CHECK OK: net.neoforged.neoforge.event.ModMismatchEvent 不可取消
+[BOOT] [INFO] CHECK OK: net.neoforged.neoforge.event.RegisterGameTestsEvent 继承 bus Event
+[BOOT] [INFO] CHECK OK: net.neoforged.neoforge.event.RegisterGameTestsEvent 实现 IModBusEvent
+[BOOT] [INFO] CHECK OK: net.neoforged.neoforge.event.RegisterGameTestsEvent 不可取消
+[BOOT] [INFO] CHECK OK: net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent 继承 bus Event
+[BOOT] [INFO] CHECK OK: net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent 实现 IModBusEvent
+[BOOT] [INFO] CHECK OK: net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent 不可取消
+[BOOT] [INFO] CHECK OK: net.neoforged.neoforge.event.entity.EntityAttributeModificationEvent 继承 bus Event
+[BOOT] [INFO] CHECK OK: net.neoforged.neoforge.event.entity.EntityAttributeModificationEvent 实现 IModBusEvent
+[BOOT] [INFO] CHECK OK: net.neoforged.neoforge.event.entity.EntityAttributeModificationEvent 不可取消
+[BOOT] [INFO] CHECK OK: net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent 继承 bus Event
+[BOOT] [INFO] CHECK OK: net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent 实现 IModBusEvent
+[BOOT] [INFO] CHECK OK: net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent 不可取消
+[BOOT] [INFO] CHECK OK: ChunkDataEvent 继承 ChunkEvent
+[BOOT] [INFO] CHECK OK: ChunkEvent 继承 LevelEvent
+[BOOT] [INFO] CHECK OK: CreateSpawnPosition 实现 ICancellableEvent
+[BOOT] [INFO] CHECK OK: PotentialSpawns 实现 ICancellableEvent
+[BOOT] [INFO] CHECK OK: BlockEvent.BreakEvent 实现 ICancellableEvent
+[BOOT] [INFO] CHECK OK: PlayerInteractEvent.EntityInteract 实现 ICancellableEvent
+[BOOT] [INFO] CHECK OK: MobSpawnEvent.Result 常量为 SUCCEED/DEFAULT/FAIL
+[BOOT] [INFO] CHECK OK: PistonMoveType 常量为 EXTEND/RETRACT
+[BOOT] [INFO] CHECK OK: fapi AutoInvokingEvent 可加载
+[BOOT] [INFO] CHECK OK: fapi ResourceAmount 可加载
 [BOOT] [INFO] --- 测试组 13：版本范围判定 ---
 [BOOT] [INFO] CHECK OK: ^ 基线版本满足
 [BOOT] [INFO] CHECK OK: ^ 同主版本更高次补丁满足
@@ -280,10 +333,37 @@
 [BOOT] [INFO] CHECK OK: * 任意版本满足
 [BOOT] [INFO] CHECK OK: 精确版本相等满足
 [BOOT] [INFO] CHECK OK: 非法版本串给出可读原因
+[BOOT] [INFO] --- 测试组 13b：版本谓词门面真实匹配 ---
+[BOOT] [INFO] CHECK OK: 谓词区间内版本满足
+[BOOT] [INFO] CHECK OK: 谓词上界版本不满足
+[BOOT] [INFO] CHECK OK: 谓词下界版本不满足
+[BOOT] [INFO] CHECK OK: 通配段命中同次版本
+[BOOT] [INFO] CHECK OK: 通配段次版本跃升不命中
+[BOOT] [INFO] CHECK OK: ^ 谓词同主版本满足
+[BOOT] [INFO] CHECK OK: ^ 谓词主版本跃升不满足
+[BOOT] [INFO] CHECK OK: ~ 谓词同次版本满足
+[BOOT] [INFO] CHECK OK: ~ 谓词次版本跃升不满足
+[BOOT] [INFO] CHECK OK: 区间闭下界命中
+[BOOT] [INFO] CHECK OK: 区间开下界不命中
+[BOOT] [INFO] CHECK OK: 语义版本数值比较 1.10 > 1.2
+[BOOT] [INFO] CHECK OK: 运算符 >= 命中等号
+[BOOT] [INFO] CHECK OK: 运算符 < 不等号不命中
+[BOOT] [INFO] CHECK OK: 运算符 > 命中更高版本
+[BOOT] [INFO] CHECK OK: 非法版本串谓词不匹配
+[BOOT] [INFO] --- 测试组 13c：访问加宽解析与转换接缝 ---
+[BOOT] [INFO] CHECK OK: AW 解析命名空间
+[BOOT] [INFO] CHECK OK: AW 解析条目数
+[BOOT] [INFO] CHECK OK: AW 按类内部名检索同主类全部条目
+[BOOT] [INFO] CHECK OK: AW 接缝直通原始字节
+[BOOT] [INFO] CHECK OK: AW 接缝命中留痕
+[BOOT] [INFO] CHECK OK: 未知访问器 抛 ModParseException
+[BOOT] [INFO] CHECK OK: 未知目标类型 抛 ModParseException
+[BOOT] [INFO] CHECK OK: 字段条目缺描述符 抛 ModParseException
+[BOOT] [INFO] CHECK OK: 缺少头行 抛 ModParseException
 [BOOT] [INFO] --- 测试组 14：坏模组隔离与加载报告 ---
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate-mods10001437704844632338/good-src/src/probe/GoodMod.java
-[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods10001437704844632338（游戏版本 1.20.1）
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate-mods2200952726322756712/good-src/src/probe/GoodMod.java
+[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods2200952726322756712（游戏版本 1.20.1）
 [DISCOVER] [ERROR] 模组解析失败，已跳过: bad-json，原因: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] 识别模组: good（WE，1.0.0）
 [DISCOVER] [WARN] 未识别为 WE / Fabric / NeoForge 模组，已跳过: good-src
@@ -307,14 +387,14 @@
 [BOOT] [INFO] CHECK OK: 坏 JSON 记录在 DISCOVER 阶段
 [BOOT] [INFO] CHECK OK: 错误计数等于跳过记录数: 2
 [BOOT] [INFO] 执行关闭钩子，释放模组资源
-[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods10001437704844632338（游戏版本 1.20.1）
+[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods2200952726322756712（游戏版本 1.20.1）
 [DISCOVER] [ERROR] 模组解析失败，已跳过: bad-json，原因: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] CHECK OK: 严格模式首个失败即中断: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] --- 测试组 7：畸形拒绝 ---
 [DISCOVER] [INFO] CHECK OK: 坏 JSON 抛出 ModParseException: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] CHECK OK: 缺 id 报错指向 id 字段: Fabric 模组缺少必填字段: id
 [DISCOVER] [INFO] CHECK OK: 缺 modId 报错指向 modId 字段: NeoForge 模组缺少必填字段: modId
-[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-malformed2861411257524415778/missingclass（游戏版本 1.20.1）
+[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-malformed7378208399956098406/missingclass（游戏版本 1.20.1）
 [DISCOVER] [INFO] 识别模组: missing-class-mod（WE，1.0.0）
 [DISCOVER] [INFO] 发现完成，共 1 个模组，跳过 0 个
 [DISCOVER] [INFO] 依赖解析完成，加载顺序: [missing-class-mod]
@@ -475,4 +555,4 @@
 [DISCOVER] [INFO] CHECK OK: zh_classical 未泄漏 key: list.empty
 [DISCOVER] [INFO] CHECK OK: zh_classical 未泄漏 key: list.noMatch
 [DISCOVER] [INFO] CHECK OK: 未知 key 防御不崩
-[DISCOVER] [INFO] ===== 测试结束: 369 项检查, 0 项失败 =====
+[DISCOVER] [INFO] ===== 测试结束: 444 项检查, 0 项失败 =====
