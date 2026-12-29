@@ -184,6 +184,18 @@ public final class InterceptorTransformer implements Transformer {
         }
 
         private void wrapReturn() {
+            if (returnType.getSort() == Type.VOID) {
+                // 无返回值目标：onReturn 收到 current=null，不预留返回值局部槽；
+                // 否则对不存在的返回值做存储/取值会破坏 COMPUTE_FRAMES 的局部帧推导。
+                mv.visitLdcInsn(binding.id());
+                BytecodeSupport.pushReceiverArgsArray(mv, targetIsStatic, isConstructor, argTypes);
+                mv.visitInsn(Opcodes.ACONST_NULL);
+                mv.visitMethodInsn(Opcodes.INVOKESTATIC, DISPATCHER, "onReturn",
+                        "(Ljava/lang/String;[Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+                        false);
+                mv.visitInsn(Opcodes.RETURN);
+                return;
+            }
             int storeOp = storeOpcode(returnType);
             mv.visitVarInsn(storeOp, valueSlot);
             mv.visitLdcInsn(binding.id());

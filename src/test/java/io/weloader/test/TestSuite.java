@@ -92,6 +92,7 @@ import io.weloader.resolve.VersionRange;
 import io.weloader.util.Json;
 import io.weloader.util.Log;
 import weave.intercept.HookKind;
+import weave.core.WeaveFramework;
 import weave.intercept.InterceptionObservation;
 import weave.intercept.InterceptorDispatcher;
 import weave.intercept.InterceptionOutcome;
@@ -1656,6 +1657,25 @@ public final class TestSuite {
         check(passthrough == null, "无关类直通返回 null（不改写）");
         check(transformer.getObservations().size() == beforeHits, "无关类不记录为命中");
         check(transformer.getGateFailureCount() == 0, "门禁未出现回落失败");
+
+        // 回归锁定：void 返回方法上的 RETURN_MODIFY 绑定必须通过 ASM 帧推导，不抛 ArrayIndexOutOfBounds。
+        WeaveFramework fw = new WeaveFramework();
+        TargetMatcher voidMatcher = t -> "demo/VoidTarget".equals(t.internalName());
+        fw.registerInterceptor("retmod-void", voidMatcher, MixinPhase.BEFORE_TARGET, 2,
+                "render", "()V", HookKind.RETURN_MODIFY,
+                inv -> InterceptionOutcome.passThrough());
+        byte[] voidTarget = syntheticClassBytes("demo/VoidTarget", "java/lang/Object", "render");
+        Throwable voidFailure = null;
+        byte[] voidTransformed = null;
+        try {
+            voidTransformed = fw.pipeline().apply("demo/VoidTarget", voidTarget,
+                    TestSuite.class.getClassLoader());
+        } catch (Throwable t) {
+            voidFailure = t;
+        }
+        check(voidFailure == null, "void 返回 RETURN_MODIFY 不抛帧推导异常: "
+                + (voidFailure == null ? "" : voidFailure));
+        check(voidTransformed != null && voidTransformed.length > 0, "void 目标返回非空转换字节");
     }
 
     private static byte[] syntheticClassBytes(String internalName, String superName, String methodName) {
