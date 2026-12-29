@@ -88,6 +88,7 @@ import io.weloader.core.aw.AccessWidenerModel;
 import io.weloader.core.aw.AccessWidenerParser;
 import io.weloader.core.aw.AccessWidenerTransformer;
 import io.weloader.resolve.DependencyGraph;
+import io.weloader.resolve.FabricApiRegistry;
 import io.weloader.resolve.VersionRange;
 import io.weloader.util.Json;
 import io.weloader.util.Log;
@@ -192,6 +193,7 @@ public final class TestSuite {
             testFabricEntrypointKeys();
             testNeoForgeCreateStyle();
             testFailureClassification();
+            testFabricApiProvided();
             testManifest();
             testUpstreamProvenance();
             testModMenuProbes();
@@ -1517,6 +1519,77 @@ public final class TestSuite {
         check(depBlocked != null && "absent-lib".equals(depBlocked.getMissingDepId()),
                 "缺失依赖 id 结构化记录: absent-lib");
         check(missing != null, "依赖缺失隔离不影响其余模组继续加载");
+        loader.shutdown();
+    }
+
+    /**
+     * 测试 14d：Fabric API 提供面登记表——已登记门面模块与 fabric-api 元模块在解析阶段放行；
+     * 未登记模块仍判缺失；跨模组依赖（sodium 等）不属于提供面；登记表包路径可追溯。
+     */
+    private static void testFabricApiProvided() throws Exception {
+        Log.info("--- 测试组 14d：Fabric API 提供面解析放行 ---");
+
+        // 登记表可追溯：每个已登记模块 id 都有非空门面包路径；未登记 id 返回 null。
+        for (String id : FabricApiRegistry.moduleIds()) {
+            check(FabricApiRegistry.facadePackage(id) != null, "门面包路径可追溯: " + id);
+        }
+        check(FabricApiRegistry.facadePackage("fabric-not-registered-v1") == null,
+                "未登记模块无门面包映射");
+        check(FabricApiRegistry.isProvided("fabric-api"), "fabric-api 元模块视为已提供");
+        check(!FabricApiRegistry.isProvided("sodium"), "跨模组依赖 sodium 不属于提供面");
+        check(FabricApiRegistry.isRuntimeProvided("java"), "java 运行环境视为已提供");
+        check(FabricApiRegistry.isRuntimeProvided("minecraft"), "minecraft 运行环境视为已提供");
+
+        // 已提供的 Fabric API 模块 + 运行环境依赖：解析阶段放行，不抛缺失异常。
+        ModMetadata provided = new ModMetadata.Builder().source(ModSource.FABRIC).id("provided-mod")
+                .version("1.0.0")
+                .depend("fabric-api", ">=0.92.11+1.20.1")
+                .depend("fabric-rendering-data-attachment-v1", ">=0.1")
+                .depend("fabric-rendering-fluids-v1", ">=0.1")
+                .depend("fabricloader", ">=0.12.0")
+                .depend("minecraft", "1.20.1")
+                .depend("java", ">=17")
+                .build();
+        List<ModMetadata> ordered = DependencyGraph.resolve(List.of(provided));
+        check(ordered.size() == 1, "已提供 Fabric API 依赖在解析阶段放行");
+
+        // 未登记门面模块仍判为缺失依赖。
+        ModMetadata ghost = new ModMetadata.Builder().source(ModSource.FABRIC).id("ghost-mod")
+                .version("1.0.0").depend("fabric-unknown-module-v1", "*").build();
+        try {
+            DependencyGraph.resolve(List.of(ghost));
+            check(false, "未登记门面模块应判缺失依赖");
+        } catch (DependencyException e) {
+            check(e.getMessage().contains("fabric-unknown-module-v1"),
+                    "缺失报错包含未登记模块 id: " + e.getMessage());
+        }
+
+        // ModLoader 级隔离：提供面依赖的模组不在 RESOLVE 判 MISSING_DEP；未登记模块仍被隔离。
+        Path tmp = Files.createTempDirectory("weloader-fapi-provided");
+        Path ok = tmp.resolve("ok-mod");
+        Files.createDirectories(ok);
+        Files.writeString(ok.resolve("we.mod.json"),
+                "{\"id\":\"ok-mod\",\"entrypoint\":\"com.example.Ok\",\"depends\":{\"fabric-api\":\">=0.92.11\"}}",
+                StandardCharsets.UTF_8);
+        Path miss = tmp.resolve("miss-mod");
+        Files.createDirectories(miss);
+        Files.writeString(miss.resolve("we.mod.json"),
+                "{\"id\":\"miss-mod\",\"entrypoint\":\"com.example.Miss\",\"depends\":{\"fabric-unknown-module-v1\":\"*\"}}",
+                StandardCharsets.UTF_8);
+
+        ModLoader loader = new ModLoader(tmp, "1.20.1");
+        loader.discover();
+        loader.resolve();
+        LoadReport report = loader.getReport();
+
+        LoadReport.SkipRecord blocked = report.getSkipped().stream()
+                .filter(x -> "miss-mod".equals(x.getModId())).findFirst().orElse(null);
+        check(blocked != null && blocked.getKind() == FailureKind.MISSING_DEP,
+                "未登记模块在 RESOLVE 隔离为 MISSING_DEP");
+        check(blocked != null && "fabric-unknown-module-v1".equals(blocked.getMissingDepId()),
+                "缺失模块 id 结构化记录: " + (blocked == null ? "-" : blocked.getMissingDepId()));
+        check(report.getSkipped().stream().noneMatch(x -> "ok-mod".equals(x.getModId())),
+                "提供面依赖的 ok-mod 未在解析阶段被隔离");
         loader.shutdown();
     }
 

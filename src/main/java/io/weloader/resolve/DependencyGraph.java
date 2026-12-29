@@ -19,24 +19,19 @@ import java.util.Set;
  */
 public final class DependencyGraph {
 
-    /**
-     * 加载器/运行环境自带、不在 mods 目录以模组形式出现的虚拟依赖；缺失检查时视为已提供。
-     * 覆盖 Minecraft 本体、Fabric Loader 本体与 Fabric Language Kotlin 运行时。
-     */
-    private static final Set<String> PROVIDED = Set.of(
-            "minecraft", "fabricloader", "fabric-language-kotlin");
-
     private DependencyGraph() {
     }
 
     /**
      * 判断依赖 id 是否为加载器/运行环境自带的虚拟依赖（不在 mods 目录以模组形式出现）。
+     * 委托 {@link FabricApiRegistry}：覆盖 MC 本体、Fabric Loader、FLK、JVM 运行环境，
+     * 以及已登记门面的 Fabric API 元模块与模块。
      *
      * @param id 依赖 id
      * @return 视为已提供返回 true
      */
     public static boolean isProvided(String id) {
-        return PROVIDED.contains(id);
+        return FabricApiRegistry.isProvided(id);
     }
 
     /**
@@ -61,7 +56,18 @@ public final class DependencyGraph {
         for (ModMetadata mod : mods) {
             for (Map.Entry<String, String> dep : mod.getDepends().entrySet()) {
                 String depId = dep.getKey();
-                if (PROVIDED.contains(depId)) {
+                if (FabricApiRegistry.isRuntimeProvided(depId)) {
+                    // 运行环境（MC 本体 / Loader / FLK / JVM）：缺失与版本范围均不在此校验。
+                    continue;
+                }
+                if (FabricApiRegistry.isProvided(depId)) {
+                    // 门面提供面：缺失检查放行；版本谓词按我方名义门面版本判定（名义对齐，非功能等价）。
+                    String reason = VersionRange.explain(dep.getValue(), FabricApiRegistry.FACADE_API_VERSION);
+                    if (reason != null) {
+                        throw new DependencyException("模组 [" + mod.getId() + "] 依赖门面模块 [" + depId
+                                + "] 版本不满足门面名义版本 " + FabricApiRegistry.FACADE_API_VERSION
+                                + "（" + reason + "）");
+                    }
                     continue;
                 }
                 ModMetadata target = byId.get(depId);
@@ -115,10 +121,10 @@ public final class DependencyGraph {
         Map<String, Integer> indegree = new HashMap<>();
         Map<String, Set<String>> dependents = new LinkedHashMap<>();
         for (ModMetadata mod : mods) {
-            long realDeps = mod.getDepends().keySet().stream().filter(d -> !PROVIDED.contains(d)).count();
+            long realDeps = mod.getDepends().keySet().stream().filter(d -> !isProvided(d)).count();
             indegree.put(mod.getId(), (int) realDeps);
             for (String dep : mod.getDepends().keySet()) {
-                if (!PROVIDED.contains(dep)) {
+                if (!isProvided(dep)) {
                     dependents.computeIfAbsent(dep, k -> new LinkedHashSet<>()).add(mod.getId());
                 }
             }

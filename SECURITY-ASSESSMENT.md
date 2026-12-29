@@ -37,6 +37,7 @@
 - **供应链来源**：weave 框架源码构建基准为上游仓库 https://github.com/CrispyTank/weave 固定提交 `dfb2d06190bb8df4a82e1f762384d40db39fca15`（记录于 `vendor/weave/UPSTREAM.txt`），本地 `vendor/weave/src` 为离线镜像与审计兜底；构建默认克隆上游固定提交，镜像仅兜底；构建过程不联网拉取 ASM、Kotlin 或任何其他构件。
 - **JVM 钩子链路**：Agent 形态保存 `Instrumentation`，只注册单条由内部 `WeaveFramework` 管线驱动的 `WeaveJvmTransformer`；按活动版本描述层混淆名登记两条绑定——标题屏 init 方法 HEAD 回调 ModMenu 入口挂载，加载屏 render 方法 RETURN 回调图标绘制。未命中类直通返回 `null`；管线转换后再过有效性门禁，门禁失败或任意异常回落原字节，不在 MC 主线程抛错。hook 内反射失败/异常被 catch 并走日志隔离，该链路不联网、不下载构件。
 - Fabric Loader（Apache-2.0）、NeoForge（LGPL-2.1-only）仅作为元数据格式与入口惯例的只读参考，**无代码随产物分发**；其许可证全文留存于 `LICENSES/` 备查。
+- **Fabric API 提供面口径**：自研门面中真实存在对应包的上游 Fabric API 模块 id 与 `fabric-api` 元模块在依赖解析阶段视为内置提供（登记表见 `wiki/08-兼容层说明.md`）。该登记只放行解析阶段的依赖缺失判断；门面为 API 签名层，方法体多为委托占位/空实现，**不代表上游模块完整运行时已落地**，版本谓词按我方名义门面版本 `2.5.0` 判定，不构成与上游 0.92.x 的功能等价声明。
 - 测试套件为 main 驱动内置断言，不依赖 JUnit 或任何测试框架。
 - 构建仅依赖 JDK 17 自带的 `javac` / `jar` / `java` 与系统 `zip`，无其他第三方库引入面。
 
