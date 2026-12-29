@@ -26,6 +26,7 @@ import net.fabricmc.fabric.api.client.lifecycle.v1.ClientLifecycleEvents;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import io.weloader.core.resource.JarResourceAccessor;
 import io.weloader.core.resource.ResourceAccessor;
+import io.weloader.core.LoadReport.FailureKind;
 import io.weloader.exception.DependencyException;
 import io.weloader.exception.ModEntrypointException;
 import io.weloader.exception.ModLoadException;
@@ -48,9 +49,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.jar.JarFile;
 
 /**
@@ -189,8 +192,10 @@ public final class ModLoader {
             try {
                 discoverCandidate(candidate);
             } catch (Throwable t) {
-                String reason = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
-                report.addSkip(candidate.getFileName().toString(), null, "DISCOVER", reason, t);
+                Throwable root = unwrap(t);
+                String reason = root.getMessage() == null ? root.getClass().getSimpleName() : root.getMessage();
+                report.addSkip(candidate.getFileName().toString(), null, "DISCOVER", reason, root,
+                        classify(root), null, null);
                 Log.error("模组解析失败，已跳过: " + candidate.getFileName() + "，原因: " + reason);
                 rethrowIfStrict(t);
             }
@@ -297,22 +302,63 @@ public final class ModLoader {
     }
 
     /**
-     * 依赖解析与拓扑排序，重排容器顺序。
+     * 依赖解析与拓扑排序：强制依赖缺失（含被排除依赖的传递依赖）的模组单模组隔离并跳过，
+     * 不拖垮其余模组；依赖图仍抛错时清空待加载集合，避免把整批送入加载。
      */
     public void resolve() {
         Log.setStage("DISCOVER");
+        Set<String> present = new HashSet<>();
+        for (ModContainer c : containers) {
+            present.add(c.getMetadata().getId());
+        }
+
+        // 迭代排除：依赖缺失或依赖本身被排除的模组一并隔离，直到稳定。
+        Set<String> excluded = new HashSet<>();
+        boolean changed = true;
+        while (changed) {
+            changed = false;
+            for (ModContainer c : containers) {
+                String id = c.getMetadata().getId();
+                if (excluded.contains(id)) {
+                    continue;
+                }
+                String missing = firstMissingMandatoryDep(c.getMetadata(), present, excluded);
+                if (missing != null) {
+                    excluded.add(id);
+                    changed = true;
+                }
+            }
+        }
+
+        List<ModContainer> survivors = new ArrayList<>();
+        for (ModContainer c : containers) {
+            String id = c.getMetadata().getId();
+            if (excluded.contains(id)) {
+                String missing = firstMissingMandatoryDep(c.getMetadata(), present, excluded);
+                report.addSkip(String.valueOf(c.getSource().getFileName()), id, "RESOLVE",
+                        "依赖缺失: [" + missing + "]，该模组未出现在 mods 目录中", null,
+                        FailureKind.MISSING_DEP, null, missing);
+                Log.error("模组依赖缺失，已隔离: " + id + "，缺: " + missing);
+                continue;
+            }
+            survivors.add(c);
+        }
+
         List<ModMetadata> ordered;
         try {
-            ordered = DependencyGraph.resolve(new ArrayList<>(extractMetadata(containers)));
+            ordered = DependencyGraph.resolve(extractMetadata(survivors));
         } catch (DependencyException e) {
-            report.addSkip("-", null, "RESOLVE", e.getMessage(), e);
+            report.addSkip("-", null, "RESOLVE", e.getMessage(), e, FailureKind.MISSING_DEP, null,
+                    extractDepId(e.getMessage()));
             Log.error("依赖解析失败: " + e.getMessage());
+            containers.clear();
+            runtimes.clear();
             rethrowIfStrict(e);
             return;
         }
         Map<String, ModContainer> byId = new LinkedHashMap<>();
-        for (ModContainer container : containers) {
-            byId.put(container.getMetadata().getId(), container);
+        for (ModContainer c : survivors) {
+            byId.put(c.getMetadata().getId(), c);
         }
         containers.clear();
         runtimes.clear();
@@ -322,6 +368,20 @@ public final class ModLoader {
             runtimes.add(new Runtime(container));
         }
         Log.info("依赖解析完成，加载顺序: " + orderedIds());
+    }
+
+    /** 返回首个缺失的强制依赖 id；缺失 = 不在环境中、未被内置提供、或其依赖本身被排除。 */
+    private static String firstMissingMandatoryDep(ModMetadata metadata, Set<String> present,
+                                                   Set<String> excluded) {
+        for (String dep : metadata.getDepends().keySet()) {
+            if (DependencyGraph.isProvided(dep)) {
+                continue;
+            }
+            if (!present.contains(dep) || excluded.contains(dep)) {
+                return dep;
+            }
+        }
+        return null;
     }
 
     private List<ModMetadata> extractMetadata(List<ModContainer> list) {
@@ -359,12 +419,7 @@ public final class ModLoader {
                 container.setState(ModState.LOADED);
                 report.addLoaded(container);
             } catch (Throwable t) {
-                container.setState(ModState.FAILED);
-                String reason = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
-                report.addSkip(String.valueOf(container.getSource().getFileName()),
-                        metadata.getId(), "LOAD", reason, t);
-                Log.error("模组加载失败，已跳过: " + metadata.getId() + "，原因: " + reason);
-                rethrowIfStrict(t);
+                recordFailure(container, "LOAD", t);
             }
         }
         Log.info("类加载与实例化完成，成功 " + report.getLoadedCount()
@@ -526,13 +581,7 @@ public final class ModLoader {
                 try {
                     invokeStageEntrypoints(runtime, stage);
                 } catch (Throwable t) {
-                    container.setState(ModState.FAILED);
-                    String reason = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
-                    report.addSkip(String.valueOf(container.getSource().getFileName()),
-                            container.getMetadata().getId(), "LIFECYCLE", reason, t);
-                    Log.error("模组生命周期失败，已隔离: " + container.getMetadata().getId()
-                            + "，原因: " + reason);
-                    rethrowIfStrict(t);
+                    recordFailure(container, "LIFECYCLE", t);
                 }
             }
             dispatchCompatStage(stage);
@@ -629,6 +678,137 @@ public final class ModLoader {
             default:
                 return "INIT";
         }
+    }
+
+    /**
+     * 记录单模组失败并结构化归类；非严格模式下继续加载其余模组，不把裸异常抛到主线程。
+     *
+     * @param container 模组容器
+     * @param stage     失败阶段
+     * @param t         原始异常
+     */
+    private void recordFailure(ModContainer container, String stage, Throwable t) {
+        container.setState(ModState.FAILED);
+        Throwable root = unwrap(t);
+        FailureKind kind = classify(root);
+        String missingClass = kind == FailureKind.MISSING_CLASS ? resolveClassName(root) : null;
+        String reason = describeReason(root, missingClass);
+        report.addSkip(String.valueOf(container.getSource().getFileName()),
+                container.getMetadata().getId(), stage, reason, root, kind, missingClass, null);
+        Log.error("模组加载失败，已隔离: " + container.getMetadata().getId() + "，阶段 " + stage
+                + "，归类 " + kind + "，原因: " + reason);
+        rethrowIfStrict(t);
+    }
+
+    /** 生成可读原因：缺类时把二进制名/资源名归一为点分 FQN。 */
+    private static String describeReason(Throwable root, String missingClass) {
+        if (missingClass != null) {
+            return "入口类不存在: " + missingClass;
+        }
+        String raw = root.getMessage();
+        return raw == null || raw.isBlank() ? root.getClass().getSimpleName() : raw;
+    }
+
+    /** 沿因果链取最深层异常。 */
+    private static Throwable unwrap(Throwable t) {
+        Throwable cur = t;
+        while (cur.getCause() != null && cur.getCause() != cur) {
+            cur = cur.getCause();
+        }
+        return cur;
+    }
+
+    /** 沿因果链扫描归类：缺类异常优先，其次解析/依赖/运行期，最后门面缺口。 */
+    private static FailureKind classify(Throwable t) {
+        for (Throwable cur = t; cur != null; cur = cur.getCause()) {
+            if (cur instanceof ClassNotFoundException || cur instanceof NoClassDefFoundError
+                    || cur instanceof NoSuchMethodError || cur instanceof NoSuchFieldError) {
+                return FailureKind.MISSING_CLASS;
+            }
+        }
+        for (Throwable cur = t; cur != null; cur = cur.getCause()) {
+            String msg = cur.getMessage();
+            if (msg != null && (msg.contains("NoClassDefFoundError")
+                    || msg.contains("ClassNotFoundException"))) {
+                return FailureKind.MISSING_CLASS;
+            }
+        }
+        for (Throwable cur = t; cur != null; cur = cur.getCause()) {
+            if (cur instanceof ModParseException) {
+                return FailureKind.PARSE;
+            }
+            if (cur instanceof DependencyException) {
+                return FailureKind.MISSING_DEP;
+            }
+        }
+        if (containsMessage(t, "未声明任何入口类")) {
+            return FailureKind.FACADE;
+        }
+        for (Throwable cur = t; cur != null; cur = cur.getCause()) {
+            if (cur instanceof ModEntrypointException || cur instanceof ModLoadException) {
+                return FailureKind.RUNTIME;
+            }
+        }
+        return FailureKind.OTHER;
+    }
+
+    /** 沿因果链找缺失类名；异常消息嵌入 {@code NoClassDefFoundError: X} 时回退解析。 */
+    private static String resolveClassName(Throwable t) {
+        for (Throwable cur = t; cur != null; cur = cur.getCause()) {
+            if (cur instanceof ClassNotFoundException || cur instanceof NoClassDefFoundError) {
+                String msg = cur.getMessage();
+                if (msg != null && !msg.isBlank()) {
+                    return normalizeClass(msg);
+                }
+            }
+        }
+        String msg = t.getMessage();
+        if (msg != null) {
+            for (String tag : new String[]{"NoClassDefFoundError", "ClassNotFoundException"}) {
+                int i = msg.indexOf(tag);
+                if (i >= 0) {
+                    int colon = msg.indexOf(':', i);
+                    if (colon >= 0) {
+                        String tok = msg.substring(colon + 1).trim().split("[\\s\\],\\[]")[0];
+                        if (!tok.isBlank()) {
+                            return normalizeClass(tok);
+                        }
+                    }
+                }
+            }
+            return normalizeClass(msg);
+        }
+        return t.getClass().getName();
+    }
+
+    private static String normalizeClass(String s) {
+        String out = s;
+        if (out.endsWith(".class")) {
+            out = out.substring(0, out.length() - 6);
+        }
+        return out.replace('/', '.');
+    }
+
+    private static boolean containsMessage(Throwable t, String fragment) {
+        for (Throwable cur = t; cur != null; cur = cur.getCause()) {
+            if (cur.getMessage() != null && cur.getMessage().contains(fragment)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 从依赖异常消息中提取首个方括号内的依赖 id。 */
+    private static String extractDepId(String message) {
+        if (message == null) {
+            return null;
+        }
+        int l = message.indexOf('[');
+        int r = message.indexOf(']', l + 1);
+        if (l >= 0 && r > l) {
+            return message.substring(l + 1, r);
+        }
+        return null;
     }
 
     /**

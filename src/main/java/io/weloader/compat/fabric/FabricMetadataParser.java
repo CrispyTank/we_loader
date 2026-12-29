@@ -88,56 +88,87 @@ public final class FabricMetadataParser {
         Object entrypoints = m.get("entrypoints");
         if (entrypoints instanceof Map) {
             Map<String, Object> ep = (Map<String, Object>) entrypoints;
-            bindEntrypoints(b, ep, "main", ModSide.MAIN);
-            bindEntrypoints(b, ep, "client", ModSide.CLIENT);
-            bindEntrypoints(b, ep, "server", ModSide.SERVER);
+            for (Map.Entry<String, Object> entry : ep.entrySet()) {
+                String key = entry.getKey();
+                ModSide side = sideOfEntrypointKey(key);
+                List<Object> items = entry.getValue() instanceof List
+                        ? (List<Object>) entry.getValue()
+                        : java.util.Collections.singletonList(entry.getValue());
+                for (Object item : items) {
+                    EntrypointRef ref = toEntrypointRef(key, item);
+                    b.entrypoint(side, ref);
+                    b.entrypoint(ref);
+                }
+            }
         }
     }
 
-    @SuppressWarnings("unchecked")
-    private static void bindEntrypoints(ModMetadata.Builder b, Map<String, Object> ep,
-                                        String key, ModSide side) {
-        Object value = ep.get(key);
-        if (value == null) {
-            return;
-        }
-        List<Object> items = value instanceof List
-                ? (List<Object>) value : java.util.Collections.singletonList(value);
-        for (Object item : items) {
-            EntrypointRef ref = toEntrypointRef(item);
-            b.entrypoint(side, ref);
-            b.entrypoint(ref);
-        }
+    /**
+     * 入口键 → 运行侧别映射；未知键（{@code modmenu}、{@code jei_mod_plugin} 等）
+     * 不丢弃，按通用侧登记并保留原始键名。
+     *
+     * @param key Fabric 入口键
+     * @return 对应侧别
+     */
+    private static ModSide sideOfEntrypointKey(String key) {
+        return switch (key) {
+            case "client" -> ModSide.CLIENT;
+            case "server" -> ModSide.SERVER;
+            default -> ModSide.MAIN;
+        };
     }
 
     /**
      * 解析入口条目为引用：字符串默认 java 适配器；对象条目读取 {@code adapter} 与 {@code value}。
      *
+     * @param key  原始入口键
      * @param item 原始条目（字符串或对象）
      * @return 入口引用
      */
     @SuppressWarnings("unchecked")
-    private static EntrypointRef toEntrypointRef(Object item) {
+    private static EntrypointRef toEntrypointRef(String key, Object item) {
         if (item instanceof Map) {
             Map<String, Object> m = (Map<String, Object>) item;
             String adapter = asString(m.get("adapter"));
             String val = asString(m.get("value"));
-            return EntrypointRef.of(adapter, val);
+            return EntrypointRef.of(adapter, key, val);
         }
-        return EntrypointRef.java(asString(item));
+        return EntrypointRef.java(key, asString(item));
     }
 
     @SuppressWarnings("unchecked")
     private static void bindDepends(Object depends, java.util.function.BiConsumer<String, String> consumer) {
         if (depends instanceof Map) {
             for (Map.Entry<String, Object> e : ((Map<String, Object>) depends).entrySet()) {
-                consumer.accept(e.getKey(), asStringOrDefault(e.getValue(), "*"));
+                consumer.accept(e.getKey(), versionPredicate(e.getValue()));
             }
         } else if (depends instanceof List) {
             for (Object dep : (List<Object>) depends) {
                 consumer.accept(asString(dep), "*");
             }
         }
+    }
+
+    /**
+     * 版本谓词取值：字符串直接保留；数组按 Fabric 语义视为 OR 备选（以 {@code ||} 连接），
+     * 避免把 {@code ["0.5.x"]} 的数组字面量括号误当区间谓词。
+     *
+     * @param value 原始版本值（字符串或数组）
+     * @return 版本范围串
+     */
+    @SuppressWarnings("unchecked")
+    private static String versionPredicate(Object value) {
+        if (value instanceof List) {
+            List<String> parts = new ArrayList<>();
+            for (Object o : (List<Object>) value) {
+                String s = asString(o);
+                if (s != null && !s.isBlank()) {
+                    parts.add(s);
+                }
+            }
+            return parts.isEmpty() ? "*" : String.join(" || ", parts);
+        }
+        return asStringOrDefault(value, "*");
     }
 
     @SuppressWarnings("unchecked")

@@ -97,15 +97,15 @@
 [BOOT] [INFO] CHECK OK: 可取消事件取消标志在派发后保留
 [BOOT] [INFO] --- 测试组 6：类隔离 ---
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate2731965440688205928/one/src/probe/Shared.java
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate176509942373216578/one/src/probe/Shared.java
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate2731965440688205928/two/src/probe/Shared.java
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate176509942373216578/two/src/probe/Shared.java
 [BOOT] [INFO] CHECK OK: 同名类分属不同模组加载器，不串类
 [BOOT] [INFO] CHECK OK: 第一个模组探针类标记正确: ONE
 [BOOT] [INFO] CHECK OK: 核心 API 类通过父加载器委派对模组可见
 [BOOT] [INFO] --- 测试组 10：weave 适配器接入 ---
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-weave2713603407904050108/src/probe/weave/TargetPojo.java
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-weave15267259493827318035/src/probe/weave/TargetPojo.java
 [BOOT] [INFO] 注册注入器: weave-adapter
 [BOOT] [INFO] CHECK OK: 适配器注册一条 interceptor 绑定
 [BOOT] [INFO] weave 适配器已挂载模组加载器: weave-fixture
@@ -362,15 +362,15 @@
 [BOOT] [INFO] CHECK OK: 缺少头行 抛 ModParseException
 [BOOT] [INFO] --- 测试组 14：坏模组隔离与加载报告 ---
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate-mods11460480618431999654/good-src/src/probe/GoodMod.java
-[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods11460480618431999654（游戏版本 1.20.1）
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate-mods12539754687859105880/good-src/src/probe/GoodMod.java
+[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods12539754687859105880（游戏版本 1.20.1）
 [DISCOVER] [ERROR] 模组解析失败，已跳过: bad-json，原因: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] 识别模组: good（WE，1.0.0）
 [DISCOVER] [WARN] 未识别为 WE / Fabric / NeoForge 模组，已跳过: good-src
 [DISCOVER] [INFO] 识别模组: miss（WE，1.0.0）
 [DISCOVER] [INFO] 发现完成，共 2 个模组，跳过 1 个
 [DISCOVER] [INFO] 依赖解析完成，加载顺序: [good, miss]
-[LOAD] [ERROR] 模组加载失败，已跳过: miss，原因: 模组 [miss] 入口解析失败: ghost.Missing
+[LOAD] [ERROR] 模组加载失败，已隔离: miss，阶段 LOAD，归类 MISSING_CLASS，原因: 入口类不存在: ghost.Missing
 [LOAD] [INFO] 类加载与实例化完成，成功 1 个模组，跳过 2 个
 [LOAD] [INFO] 进入生命周期阶段: CONSTRUCT
 [INIT] [INFO] 进入生命周期阶段: PRE_INIT
@@ -387,60 +387,109 @@
 [BOOT] [INFO] CHECK OK: 坏 JSON 记录在 DISCOVER 阶段
 [BOOT] [INFO] CHECK OK: 错误计数等于跳过记录数: 2
 [BOOT] [INFO] 执行关闭钩子，释放模组资源
-[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods11460480618431999654（游戏版本 1.20.1）
+[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods12539754687859105880（游戏版本 1.20.1）
 [DISCOVER] [ERROR] 模组解析失败，已跳过: bad-json，原因: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] CHECK OK: 严格模式首个失败即中断: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] --- 测试组 7：畸形拒绝 ---
 [DISCOVER] [INFO] CHECK OK: 坏 JSON 抛出 ModParseException: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] CHECK OK: 缺 id 报错指向 id 字段: Fabric 模组缺少必填字段: id
 [DISCOVER] [INFO] CHECK OK: 缺 modId 报错指向 modId 字段: NeoForge 模组缺少必填字段: modId
-[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-malformed15004018361706075684/missingclass（游戏版本 1.20.1）
+[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-malformed13801364011474191875/missingclass（游戏版本 1.20.1）
 [DISCOVER] [INFO] 识别模组: missing-class-mod（WE，1.0.0）
 [DISCOVER] [INFO] 发现完成，共 1 个模组，跳过 0 个
 [DISCOVER] [INFO] 依赖解析完成，加载顺序: [missing-class-mod]
-[LOAD] [ERROR] 模组加载失败，已跳过: missing-class-mod，原因: 模组 [missing-class-mod] 入口解析失败: ghost.Missing
+[LOAD] [ERROR] 模组加载失败，已隔离: missing-class-mod，阶段 LOAD，归类 MISSING_CLASS，原因: 入口类不存在: ghost.Missing
 [LOAD] [INFO] 类加载与实例化完成，成功 0 个模组，跳过 1 个
 [LOAD] [INFO] CHECK OK: 缺入口类模组被跳过并记录，实际 1
 [LOAD] [INFO] CHECK OK: 跳过原因包含缺失类名: ghost.Missing
-[LOAD] [INFO] --- 测试组 9：分发包清单（agent 形态 / 本地 libraries 镜像） ---
-[LOAD] [INFO] CHECK OK: 版本清单文件存在: /home/user/Doubao/chats/38461925659041282/we-loader/dist/versions/WE-Loader-2.5.0/WE-Loader-2.5.0.json
-[LOAD] [INFO] CHECK OK: 清单根节点为对象
-[LOAD] [INFO] CHECK OK: 清单 id 字段完整
-[LOAD] [INFO] CHECK OK: 清单 inheritsFrom 指向 1.20.1
-[LOAD] [INFO] CHECK OK: 清单 mainClass 沿用原版 Main（agent 形态）: net.minecraft.client.main.Main
-[LOAD] [INFO] CHECK OK: 清单 mainClass 不指向加载器自身主类
-[LOAD] [INFO] CHECK OK: 清单 libraries 非空
-[LOAD] [INFO] CHECK OK: library 根节点无远程下载 URL: io.weloader:we-loader:2.5.0
-[LOAD] [INFO] CHECK OK: artifact 无远程下载 URL
-[LOAD] [INFO] CHECK OK: artifact.path 不越界: io/weloader/we-loader/2.5.0/we-loader-2.5.0.jar
-[LOAD] [INFO] CHECK OK: library jar 存在于分发包 libraries 镜像: io/weloader/we-loader/2.5.0/we-loader-2.5.0.jar
-[LOAD] [INFO] CHECK OK: 清单 jvm 参数非空
-[LOAD] [INFO] CHECK OK: agent 参数不使用未识别占位符 ${version_directory}
-[LOAD] [INFO] CHECK OK: agent jar 路径用 ${libraries_directory}
-[LOAD] [INFO] CHECK OK: mods 目录用 ${pure_directory}
-[LOAD] [INFO] CHECK OK: -javaagent 引用 jar 存在于 libraries 镜像: io/weloader/we-loader/2.5.0/we-loader-2.5.0.jar
-[LOAD] [INFO] CHECK OK: 清单 jvm 参数包含 -javaagent 挂载条目
-[LOAD] [INFO] CHECK OK: 清单 mods 引用三个示例模组: [we-native-example.jar, fabric-format-example.jar, neoforge-format-example.jar]
-[LOAD] [INFO] CHECK OK: 主 jar 存在: dist/we-loader-2.5.0.jar
-[LOAD] [INFO] CHECK OK: 主 jar Main-Class 保留独立入口
-[LOAD] [INFO] CHECK OK: 主 jar Premain-Class 指向 AgentEntry
-[LOAD] [INFO] CHECK OK: 主 jar Agent-Class 指向 AgentEntry
-[LOAD] [INFO] --- 测试组 15：上游溯源与构建来源探针 ---
-[LOAD] [INFO] CHECK OK: UPSTREAM.txt 存在
-[LOAD] [INFO] CHECK OK: REPO 非空: https://github.com/CrispyTank/weave
-[LOAD] [INFO] CHECK OK: BRANCH 非空: main
-[LOAD] [INFO] CHECK OK: FETCHED_DATE 非空: 2026-12-27
-[LOAD] [INFO] CHECK OK: COMMIT 为 40 位十六进制: dfb2d06190bb8df4a82e1f762384d40db39fca15
-[LOAD] [INFO] CHECK OK: ASM_SHA1 为 40 位十六进制: 073d7b3086e14beb604ced229c302feff6449723
-[LOAD] [INFO] CHECK OK: COMMIT 等于契约固定提交
-[LOAD] [INFO] CHECK OK: ASM_SHA1 等于契约值
-[LOAD] [INFO] CHECK OK: weave-source.txt 存在
-[LOAD] [INFO] CHECK OK: SOURCE 为 upstream 或 fallback: fallback
-[LOAD] [INFO] CHECK OK: 来源 COMMIT 非空: fallback-vendor-mirror
-[LOAD] [INFO] CHECK OK: 主 jar 存在
-[LOAD] [INFO] CHECK OK: 主 jar 含 weave/core/WeaveFramework.class（weave 源码参与编译并入主 jar）
-[LOAD] [INFO] CHECK OK: 主 jar 含 W-2.1 新增 CallSite/CombinedHead 转换器（vendor 镜像已对齐 dfb2d06）
-[LOAD] [INFO] --- 测试组 16：MOD 菜单视图模型与字节码植入探针 ---
+[LOAD] [INFO] --- 测试组 14b：TOML 三引号多行串 ---
+[LOAD] [INFO] CHECK OK: 三单引号描述
+[LOAD] [INFO] CHECK OK: 三双引号多行保留内部行
+[LOAD] [INFO] CHECK OK: 内联三引号
+[LOAD] [INFO] CHECK OK: 未闭合三引号串抛 ModParseException
+[LOAD] [INFO] --- 测试组 13d：版本谓词通配段 ---
+[LOAD] [INFO] CHECK OK: 0.5.x 命中 0.5.12-beta.2+mc1.20.1
+[LOAD] [INFO] CHECK OK: 0.5.* 命中补丁任意
+[LOAD] [INFO] CHECK OK: 1.2.x 命中同次版本补丁
+[LOAD] [INFO] CHECK OK: 0.5.x 不命中次版本跃升
+[LOAD] [INFO] CHECK OK: 1.2.x 不命中更低次版本
+[LOAD] [INFO] CHECK OK: * 任意版本
+[LOAD] [INFO] CHECK OK: 闭区间内版本满足（回归）
+[LOAD] [INFO] CHECK OK: ^ 同主版本更高满足（回归）
+[LOAD] [INFO] CHECK OK: ~ 同次版本更高满足（回归）
+[LOAD] [INFO] CHECK OK: AND 两条件满足（回归）
+[LOAD] [INFO] --- 测试组 11c：Fabric 未知入口键登记 ---
+[LOAD] [INFO] CHECK OK: main 入口登记
+[LOAD] [INFO] CHECK OK: client 入口归类 CLIENT
+[LOAD] [INFO] CHECK OK: modmenu 未知键登记保留类名
+[LOAD] [INFO] CHECK OK: 自定义插件键登记
+[LOAD] [INFO] CHECK OK: 数组版本谓词去括号记为 0.5.x
+[LOAD] [INFO] --- 测试组 12b：Create 风格 FML 元数据 ---
+[LOAD] [INFO] CHECK OK: modId
+[LOAD] [INFO] CHECK OK: modLoader
+[LOAD] [INFO] CHECK OK: loaderVersion
+[LOAD] [INFO] CHECK OK: 三引号描述
+[LOAD] [INFO] CHECK OK: forge 必需依赖
+[LOAD] [INFO] CHECK OK: flywheel 必需依赖
+[LOAD] [INFO] CHECK OK: flywheel 排序
+[LOAD] [INFO] CHECK OK: flywheel 侧别
+[LOAD] [INFO] CHECK OK: jei 可选依赖
+[LOAD] [INFO] --- 测试组 14c：失败结构化归类与隔离 ---
+[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-classify18073761095180419889（游戏版本 1.20.1）
+[DISCOVER] [ERROR] 模组解析失败，已跳过: bad，原因: JSON 期望字符 '"'，位置 1
+[DISCOVER] [INFO] 识别模组: dep-miss（WE，1.0.0）
+[DISCOVER] [INFO] 识别模组: miss（WE，1.0.0）
+[DISCOVER] [INFO] 发现完成，共 2 个模组，跳过 1 个
+[DISCOVER] [ERROR] 模组依赖缺失，已隔离: dep-miss，缺: absent-lib
+[DISCOVER] [INFO] 依赖解析完成，加载顺序: [miss]
+[LOAD] [ERROR] 模组加载失败，已隔离: miss，阶段 LOAD，归类 MISSING_CLASS，原因: 入口类不存在: ghost.Missing
+[LOAD] [INFO] 类加载与实例化完成，成功 0 个模组，跳过 3 个
+[LOAD] [INFO] CHECK OK: 坏 JSON 归类 PARSE 并记录阶段
+[LOAD] [INFO] CHECK OK: 缺类归类 MISSING_CLASS
+[LOAD] [INFO] CHECK OK: 缺失类名结构化记录: ghost.Missing
+[LOAD] [INFO] CHECK OK: 缺失强制依赖在 RESOLVE 阶段隔离
+[LOAD] [INFO] CHECK OK: 缺失依赖 id 结构化记录: absent-lib
+[LOAD] [INFO] CHECK OK: 依赖缺失隔离不影响其余模组继续加载
+[BOOT] [INFO] 执行关闭钩子，释放模组资源
+[BOOT] [INFO] --- 测试组 9：分发包清单（agent 形态 / 本地 libraries 镜像） ---
+[BOOT] [INFO] CHECK OK: 版本清单文件存在: /home/user/Doubao/chats/38461925659041282/we-loader/dist/versions/WE-Loader-2.5.0/WE-Loader-2.5.0.json
+[BOOT] [INFO] CHECK OK: 清单根节点为对象
+[BOOT] [INFO] CHECK OK: 清单 id 字段完整
+[BOOT] [INFO] CHECK OK: 清单 inheritsFrom 指向 1.20.1
+[BOOT] [INFO] CHECK OK: 清单 mainClass 沿用原版 Main（agent 形态）: net.minecraft.client.main.Main
+[BOOT] [INFO] CHECK OK: 清单 mainClass 不指向加载器自身主类
+[BOOT] [INFO] CHECK OK: 清单 libraries 非空
+[BOOT] [INFO] CHECK OK: library 根节点无远程下载 URL: io.weloader:we-loader:2.5.0
+[BOOT] [INFO] CHECK OK: artifact 无远程下载 URL
+[BOOT] [INFO] CHECK OK: artifact.path 不越界: io/weloader/we-loader/2.5.0/we-loader-2.5.0.jar
+[BOOT] [INFO] CHECK OK: library jar 存在于分发包 libraries 镜像: io/weloader/we-loader/2.5.0/we-loader-2.5.0.jar
+[BOOT] [INFO] CHECK OK: 清单 jvm 参数非空
+[BOOT] [INFO] CHECK OK: agent 参数不使用未识别占位符 ${version_directory}
+[BOOT] [INFO] CHECK OK: agent jar 路径用 ${libraries_directory}
+[BOOT] [INFO] CHECK OK: mods 目录用 ${pure_directory}
+[BOOT] [INFO] CHECK OK: -javaagent 引用 jar 存在于 libraries 镜像: io/weloader/we-loader/2.5.0/we-loader-2.5.0.jar
+[BOOT] [INFO] CHECK OK: 清单 jvm 参数包含 -javaagent 挂载条目
+[BOOT] [INFO] CHECK OK: 清单 mods 引用三个示例模组: [we-native-example.jar, fabric-format-example.jar, neoforge-format-example.jar]
+[BOOT] [INFO] CHECK OK: 主 jar 存在: dist/we-loader-2.5.0.jar
+[BOOT] [INFO] CHECK OK: 主 jar Main-Class 保留独立入口
+[BOOT] [INFO] CHECK OK: 主 jar Premain-Class 指向 AgentEntry
+[BOOT] [INFO] CHECK OK: 主 jar Agent-Class 指向 AgentEntry
+[BOOT] [INFO] --- 测试组 15：上游溯源与构建来源探针 ---
+[BOOT] [INFO] CHECK OK: UPSTREAM.txt 存在
+[BOOT] [INFO] CHECK OK: REPO 非空: https://github.com/CrispyTank/weave
+[BOOT] [INFO] CHECK OK: BRANCH 非空: main
+[BOOT] [INFO] CHECK OK: FETCHED_DATE 非空: 2026-12-27
+[BOOT] [INFO] CHECK OK: COMMIT 为 40 位十六进制: dfb2d06190bb8df4a82e1f762384d40db39fca15
+[BOOT] [INFO] CHECK OK: ASM_SHA1 为 40 位十六进制: 073d7b3086e14beb604ced229c302feff6449723
+[BOOT] [INFO] CHECK OK: COMMIT 等于契约固定提交
+[BOOT] [INFO] CHECK OK: ASM_SHA1 等于契约值
+[BOOT] [INFO] CHECK OK: weave-source.txt 存在
+[BOOT] [INFO] CHECK OK: SOURCE 为 upstream 或 fallback: fallback
+[BOOT] [INFO] CHECK OK: 来源 COMMIT 非空: fallback-vendor-mirror
+[BOOT] [INFO] CHECK OK: 主 jar 存在
+[BOOT] [INFO] CHECK OK: 主 jar 含 weave/core/WeaveFramework.class（weave 源码参与编译并入主 jar）
+[BOOT] [INFO] CHECK OK: 主 jar 含 W-2.1 新增 CallSite/CombinedHead 转换器（vendor 镜像已对齐 dfb2d06）
+[BOOT] [INFO] --- 测试组 16：MOD 菜单视图模型与字节码植入探针 ---
 [DISCOVER] [INFO] 开始扫描模组目录: /home/user/Doubao/chats/38461925659041282/we-loader/dist/versions/WE-Loader-2.5.0/mods（游戏版本 1.20.1）
 [DISCOVER] [INFO] 识别模组: fabric-format-example（FABRIC，1.0.0）
 [DISCOVER] [INFO] 识别模组: neoforge-format-example（NEOFORGE，1.0.0）
@@ -746,4 +795,4 @@
 [DISCOVER] [INFO] CHECK OK: MappingResolver 为接口
 [DISCOVER] [INFO] CHECK OK: MappingResolver 六个映射访问器齐全
 [DISCOVER] [INFO] CHECK OK: MappingResolver 保留 EMPTY 占位
-[DISCOVER] [INFO] ===== 测试结束: 635 项检查, 0 项失败 =====
+[DISCOVER] [INFO] ===== 测试结束: 669 项检查, 0 项失败 =====

@@ -11,8 +11,9 @@ import java.util.Map;
  * 手写极简 TOML 子集解析器（零外部依赖）。
  *
  * <p>支持：普通键值对（字符串 / 整数 / 布尔 / 字符串数组）、单行注释、
- * 普通表 {@code [table]}、数组表 {@code [[table]]}。足以解析
- * {@code neoforge.mods.toml} / {@code mods.toml} 元数据。</p>
+ * 普通表 {@code [table]}、数组表 {@code [[table]]}，以及 {@code '''} / {@code """}
+ * 三引号包裹的多行字符串（去首行换行、保留内部行、收尾引号前换行处理）。
+ * 足以解析 {@code neoforge.mods.toml} / {@code mods.toml} 元数据。</p>
  */
 public final class Toml {
 
@@ -42,26 +43,34 @@ public final class Toml {
     @SuppressWarnings("unchecked")
     private void run() {
         Map<String, Object> current = root;
-        for (int i = 0; i < lines.size(); i++) {
+        int i = 0;
+        while (i < lines.size()) {
             String raw = lines.get(i);
             String line = stripComment(raw).trim();
             if (line.isEmpty()) {
+                i++;
                 continue;
             }
             if (line.startsWith("[[") && line.endsWith("]]")) {
-                String key = line.substring(2, line.length() - 2).trim();
+                String rawKey = line.substring(2, line.length() - 2).trim();
+                // 数组表名可能带子键（如 [[dependencies.create]]），顶层数组表取首段
+                String key = rawKey.split("\\.")[0].trim();
                 List<Map<String, Object>> list = ensureArrayTable(root, key);
                 Map<String, Object> table = new LinkedHashMap<>();
                 list.add(table);
                 current = table;
+                i++;
             } else if (line.startsWith("[") && line.endsWith("]")) {
                 String key = line.substring(1, line.length() - 1).trim();
                 current = ensureTable(root, key);
+                i++;
             } else if (line.contains("=")) {
                 int eq = line.indexOf('=');
                 String key = line.substring(0, eq).trim();
                 String value = line.substring(eq + 1).trim();
-                current.put(key, parseValue(value));
+                int[] next = {i + 1};
+                current.put(key, parseValue(value, next));
+                i = next[0];
             } else {
                 throw new ModParseException("TOML 第 " + (i + 1) + " 行无法解析: " + raw);
             }
@@ -96,7 +105,7 @@ public final class Toml {
         return (Map<String, Object>) existing;
     }
 
-    private Object parseValue(String value) {
+    private Object parseValue(String value, int[] next) {
         if (value.startsWith("[") && value.endsWith("]")) {
             String inner = value.substring(1, value.length() - 1).trim();
             List<Object> list = new ArrayList<>();
@@ -108,10 +117,20 @@ public final class Toml {
             }
             return list;
         }
-        return parseScalar(value);
+        return parseScalar(value, next);
     }
 
     private Object parseScalar(String value) {
+        return parseScalar(value, new int[]{0});
+    }
+
+    private Object parseScalar(String value, int[] next) {
+        if (isTripleStart(value, "'''")) {
+            return parseMultiline("'''", value, next);
+        }
+        if (isTripleStart(value, "\"\"\"")) {
+            return parseMultiline("\"\"\"", value, next);
+        }
         if (value.startsWith("\"") && value.endsWith("\"") && value.length() >= 2) {
             return value.substring(1, value.length() - 1);
         }
@@ -124,6 +143,55 @@ public final class Toml {
             // 落到字符串
         }
         return value;
+    }
+
+    private static boolean isTripleStart(String value, String delimiter) {
+        return value.length() >= 3 && value.startsWith(delimiter);
+    }
+
+    /**
+     * 解析三引号多行串：首行剩余内容 + 后续行直到闭合引号。
+     * 去首行换行（开引号后紧跟的换行）、去收尾换行（闭引号前的换行），内部行保留。
+     */
+    private String parseMultiline(String delimiter, String firstRemainder, int[] next) {
+        StringBuilder body = new StringBuilder();
+        String afterOpen = firstRemainder.substring(delimiter.length());
+        if (!afterOpen.isEmpty()) {
+            body.append(afterOpen);
+        }
+        int i = next[0];
+        boolean closed = afterOpen.contains(delimiter);
+        while (!closed && i < lines.size()) {
+            String line = lines.get(i);
+            body.append('\n').append(line);
+            if (line.contains(delimiter)) {
+                closed = true;
+                i++;
+                break;
+            }
+            i++;
+        }
+        if (!closed) {
+            throw new ModParseException("TOML 三引号字符串未闭合: " + delimiter);
+        }
+        next[0] = i;
+
+        String text = body.toString();
+        // 去除开引号后紧跟的首行换行
+        if (text.startsWith("\r\n")) {
+            text = text.substring(2);
+        } else if (text.startsWith("\n")) {
+            text = text.substring(1);
+        }
+        // 去除闭引号前的收尾换行
+        int close = text.lastIndexOf(delimiter);
+        String beforeClose = close > 0 ? text.substring(0, close) : text;
+        if (beforeClose.endsWith("\r\n")) {
+            beforeClose = beforeClose.substring(0, beforeClose.length() - 2);
+        } else if (beforeClose.endsWith("\n")) {
+            beforeClose = beforeClose.substring(0, beforeClose.length() - 1);
+        }
+        return beforeClose;
     }
 
     private String stripComment(String line) {

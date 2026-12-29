@@ -91,6 +91,8 @@ import io.weloader.resolve.DependencyGraph;
 import io.weloader.resolve.VersionRange;
 import io.weloader.util.Json;
 import io.weloader.util.Log;
+import io.weloader.util.Toml;
+import io.weloader.core.LoadReport.FailureKind;
 import weave.intercept.HookKind;
 import weave.core.WeaveFramework;
 import weave.intercept.InterceptionObservation;
@@ -185,6 +187,11 @@ public final class TestSuite {
             testAccessWidenerPipeline();
             testBadModIsolation();
             testMalformedRejection();
+            testTomlMultiline();
+            testVersionWildcards();
+            testFabricEntrypointKeys();
+            testNeoForgeCreateStyle();
+            testFailureClassification();
             testManifest();
             testUpstreamProvenance();
             testModMenuProbes();
@@ -1360,6 +1367,157 @@ public final class TestSuite {
         check(loader.getReport().getSkipped().stream()
                         .anyMatch(r -> r.getReason().contains("ghost.Missing")),
                 "跳过原因包含缺失类名: ghost.Missing");
+    }
+
+    /**
+     * 测试 14b：TOML 三引号多行串：去首行换行、保留内部行、收尾引号前换行；内联与未闭合负例。
+     */
+    private static void testTomlMultiline() {
+        Log.info("--- 测试组 14b：TOML 三引号多行串 ---");
+        String tripleSingle = "modId=\"x\"\ndescription = '''\nTechnology that empowers the player.\n'''\n";
+        Map<String, Object> r1 = Toml.parse(tripleSingle);
+        check("三单引号描述", "Technology that empowers the player.", r1.get("description"));
+
+        String tripleDouble = "description = \"\"\"\nLine one\nLine two\n\"\"\"\n";
+        Map<String, Object> r2 = Toml.parse(tripleDouble);
+        check("三双引号多行保留内部行", "Line one\nLine two", r2.get("description"));
+
+        String inline = "description = '''inline text'''\n";
+        Map<String, Object> r3 = Toml.parse(inline);
+        check("内联三引号", "inline text", r3.get("description"));
+
+        boolean closed = true;
+        try {
+            Toml.parse("description = '''\nnever closed");
+        } catch (ModParseException e) {
+            closed = false;
+        }
+        check(!closed, "未闭合三引号串抛 ModParseException");
+    }
+
+    /**
+     * 测试 13d：版本谓词分段通配（x/* 单段）命中/不命中；回归区间/^/~/AND 不被破坏。
+     */
+    private static void testVersionWildcards() {
+        Log.info("--- 测试组 13d：版本谓词通配段 ---");
+        check(VersionRange.matches("0.5.x", "0.5.12-beta.2+mc1.20.1"),
+                "0.5.x 命中 0.5.12-beta.2+mc1.20.1");
+        check(VersionRange.matches("0.5.*", "0.5.0"), "0.5.* 命中补丁任意");
+        check(VersionRange.matches("1.2.x", "1.2.3"), "1.2.x 命中同次版本补丁");
+        check(!VersionRange.matches("0.5.x", "0.6.0"), "0.5.x 不命中次版本跃升");
+        check(!VersionRange.matches("1.2.x", "1.1.9"), "1.2.x 不命中更低次版本");
+        check(VersionRange.matches("*", "any-thing"), "* 任意版本");
+        // 回归：既有区间/^/~/AND 语义不被通配改动破坏
+        check(VersionRange.matches("[1.0.0,2.0.0]", "1.5.0"), "闭区间内版本满足（回归）");
+        check(VersionRange.matches("^1.2.3", "1.9.9"), "^ 同主版本更高满足（回归）");
+        check(VersionRange.matches("~1.2.3", "1.2.9"), "~ 同次版本更高满足（回归）");
+        check(VersionRange.matches(">=1.0.0, <2.0.0", "1.5.0"), "AND 两条件满足（回归）");
+    }
+
+    /**
+     * 测试 11c：Fabric 未知入口键（modmenu / 自定义插件键）正常登记并保留类名；数组版本谓词去括号。
+     */
+    private static void testFabricEntrypointKeys() throws Exception {
+        Log.info("--- 测试组 11c：Fabric 未知入口键登记 ---");
+        Path tmp = Files.createTempDirectory("weloader-epkeys");
+        Path mod = tmp.resolve("ep");
+        Files.createDirectories(mod);
+        String json = "{\n"
+                + "\"id\":\"ep-demo\",\"version\":\"1.0.0\",\n"
+                + "\"entrypoints\":{\"main\":[\"com.example.Main\"],\"client\":[\"com.example.Client\"],\n"
+                + "\"modmenu\":[\"com.example.ModMenu\"],\"jei_mod_plugin\":[\"com.example.JeiPlugin\"]},\n"
+                + "\"depends\":{\"sodium\":[\"0.5.x\"]}}\n";
+        Files.writeString(mod.resolve("fabric.mod.json"), json, StandardCharsets.UTF_8);
+
+        ModMetadata m = FabricMetadataParser.parse(new DirResourceAccessor(mod));
+        check(m.getEntrypointRefs().stream().anyMatch(
+                r -> "main".equals(r.getKind()) && "com.example.Main".equals(r.getValue())),
+                "main 入口登记");
+        check(m.getEntrypointRefsBySide().get(ModSide.CLIENT).stream().anyMatch(
+                r -> "client".equals(r.getKind())), "client 入口归类 CLIENT");
+        check(m.getEntrypointRefs().stream().anyMatch(
+                r -> "modmenu".equals(r.getKind()) && "com.example.ModMenu".equals(r.getValue())),
+                "modmenu 未知键登记保留类名");
+        check(m.getEntrypointRefs().stream().anyMatch(
+                r -> "jei_mod_plugin".equals(r.getKind())), "自定义插件键登记");
+        check("0.5.x".equals(m.getDepends().get("sodium")), "数组版本谓词去括号记为 0.5.x");
+    }
+
+    /**
+     * 测试 12b：Create 风格 NeoForge/FML 元数据：点分子表 [[dependencies.create]]、三引号描述、
+     * mandatory/optional、versionRange/ordering/side 读取。
+     */
+    private static void testNeoForgeCreateStyle() throws Exception {
+        Log.info("--- 测试组 12b：Create 风格 FML 元数据 ---");
+        Path tmp = Files.createTempDirectory("weloader-nf-create");
+        Path mod = tmp.resolve("nf");
+        Files.createDirectories(mod.resolve("META-INF"));
+        String toml = "modLoader=\"javafml\"\nloaderVersion=\"[47,)\"\n\n"
+                + "[[mods]]\nmodId=\"create\"\nversion=\"6.0.8\"\ndisplayName=\"Create\"\n"
+                + "description = '''\nTechnology that empowers the player.\n'''\n\n"
+                + "[[dependencies.create]]\nmodId=\"forge\"\nmandatory = true\nversionRange=\"[47.1.3,)\"\n"
+                + "ordering=\"NONE\"\nside=\"BOTH\"\n\n"
+                + "[[dependencies.create]]\nmodId=\"flywheel\"\nmandatory = true\nversionRange=\"[1.0.0,2.0)\"\n"
+                + "ordering=\"AFTER\"\nside=\"CLIENT\"\n\n"
+                + "[[dependencies.create]]\nmodId=\"jei\"\nmandatory = false\nversionRange=\"[15.19.0,)\"\n"
+                + "side=\"CLIENT\"\n";
+        Files.writeString(mod.resolve("META-INF/mods.toml"), toml, StandardCharsets.UTF_8);
+
+        ModMetadata m = NeoForgeMetadataParser.parse(new DirResourceAccessor(mod));
+        check("modId", "create", m.getId());
+        check("modLoader", "javafml", m.getModLoader());
+        check("loaderVersion", "[47,)", m.getLoaderVersion());
+        check("三引号描述", "Technology that empowers the player.", m.getDescription());
+        check("forge 必需依赖", "[47.1.3,)", m.getDepends().get("forge"));
+        check("flywheel 必需依赖", "[1.0.0,2.0)", m.getDepends().get("flywheel"));
+        check("flywheel 排序", "AFTER", m.getDependencyOrdering().get("flywheel"));
+        check("flywheel 侧别", "CLIENT", m.getDependencySides().get("flywheel"));
+        check("jei 可选依赖", "[15.19.0,)", m.getOptionalDepends().get("jei"));
+    }
+
+    /**
+     * 测试 14c：失败结构化归类：坏 JSON → PARSE；缺类 → MISSING_CLASS 且结构化记录缺失类名；
+     * 单模组失败隔离不拖垮其余加载。
+     */
+    private static void testFailureClassification() throws Exception {
+        Log.info("--- 测试组 14c：失败结构化归类与隔离 ---");
+        Path tmp = Files.createTempDirectory("weloader-classify");
+        Path badJson = tmp.resolve("bad");
+        Files.createDirectories(badJson);
+        Files.writeString(badJson.resolve("we.mod.json"), "{oops", StandardCharsets.UTF_8);
+        Path miss = tmp.resolve("miss");
+        Files.createDirectories(miss);
+        Files.writeString(miss.resolve("we.mod.json"),
+                "{\"id\":\"miss\",\"entrypoint\":\"ghost.Missing\"}", StandardCharsets.UTF_8);
+        Path depMiss = tmp.resolve("dep-miss");
+        Files.createDirectories(depMiss);
+        Files.writeString(depMiss.resolve("we.mod.json"),
+                "{\"id\":\"dep-miss\",\"depends\":{\"absent-lib\":\"*\"}}", StandardCharsets.UTF_8);
+
+        ModLoader loader = new ModLoader(tmp, "1.20.1");
+        loader.discover();
+        loader.resolve();
+        loader.load();
+        LoadReport report = loader.getReport();
+
+        LoadReport.SkipRecord parse = report.getSkipped().stream()
+                .filter(x -> x.getKind() == FailureKind.PARSE).findFirst().orElse(null);
+        check(parse != null && "DISCOVER".equals(parse.getStage()), "坏 JSON 归类 PARSE 并记录阶段");
+
+        LoadReport.SkipRecord missing = report.getSkipped().stream()
+                .filter(x -> x.getKind() == FailureKind.MISSING_CLASS).findFirst().orElse(null);
+        check(missing != null, "缺类归类 MISSING_CLASS");
+        check(missing != null && "ghost.Missing".equals(missing.getMissingClass()),
+                "缺失类名结构化记录: ghost.Missing");
+
+        LoadReport.SkipRecord depBlocked = report.getSkipped().stream()
+                .filter(x -> x.getKind() == FailureKind.MISSING_DEP).findFirst().orElse(null);
+        check(depBlocked != null && "RESOLVE".equals(depBlocked.getStage()),
+                "缺失强制依赖在 RESOLVE 阶段隔离");
+        check(depBlocked != null && "absent-lib".equals(depBlocked.getMissingDepId()),
+                "缺失依赖 id 结构化记录: absent-lib");
+        check(missing != null, "依赖缺失隔离不影响其余模组继续加载");
+        loader.shutdown();
     }
 
     /**

@@ -30,6 +30,16 @@ public final class DependencyGraph {
     }
 
     /**
+     * 判断依赖 id 是否为加载器/运行环境自带的虚拟依赖（不在 mods 目录以模组形式出现）。
+     *
+     * @param id 依赖 id
+     * @return 视为已提供返回 true
+     */
+    public static boolean isProvided(String id) {
+        return PROVIDED.contains(id);
+    }
+
+    /**
      * 解析依赖并返回加载顺序。
      *
      * @param mods 待解析元数据列表

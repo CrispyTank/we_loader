@@ -82,3 +82,4 @@
 - 主 jar 扫描：`net/minecraftforge/**` 一律不允许；`net/fabricmc/**`、`net/neoforged/**` 仅允许 WE 自研门面白名单前缀（`net/fabricmc/api/`、`net/fabricmc/loader/api/`、`net/fabricmc/loader/util/version/`、`net/fabricmc/fabric/api/`、`net/neoforged/fml/`、`net/neoforged/bus/api/`、`net/neoforged/api/`、`net/neoforged/neoforge/`、`net/neoforged/neoforgespi/`），白名单外的上游包名/构件即判失败；
 - 源码包仅含本仓库自有源码（含自研兼容门面 `.java`）、`vendor/weave` 自有 vendored 源码与 ASM vendored jar，以及离线构建所需的 vendored Kotlin 构件（`vendor/kotlin/lib/`，Apache-2.0，清单与 SHA-1 见 `vendor/kotlin/UPSTREAM.txt`）；不含 Fabric/NeoForge/Forge 上游仓库源码，也不含上游 fabric-language-kotlin（FLK）本体 jar / `.class` 二进制；
 - 仓库内不存放任何 token、凭据或机密信息。
+- **取证夹具不入库**：离线取证所用的第三方重型模组 jar（如 Create / Iris / JEI / mezz_config / Sodium 等测试夹具）仅保存在仓库外的本机取证目录，不进入源码树、主 jar、source.zip / dist.zip / wiki.zip；离线单测仅以元数据文本片段（`fabric.mod.json` / `mods.toml` 片段）作 fixture，不依赖上述二进制 jar。
