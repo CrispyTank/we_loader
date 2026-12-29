@@ -17,6 +17,9 @@ public final class ModMenuViewModel {
 
     private static final String BLANK = "—";
 
+    /** 内置默认条目图标（32×32 RGBA PNG，随加载器资源分发）。 */
+    public static final String DEFAULT_ICON_RESOURCE = "/assets/weloader/textures/icon-32.png";
+
     private ModMenuViewModel() {
     }
 
@@ -45,7 +48,8 @@ public final class ModMenuViewModel {
                     blank(meta.getVersion()),
                     blank(meta.getAuthors()),
                     cleanText(meta.getDescription()),
-                    sourceLabel(meta.getSource())));
+                    sourceLabel(meta.getSource()),
+                    iconPath(meta.getIconPath())));
         }
         return Collections.unmodifiableList(entries);
     }
@@ -69,6 +73,13 @@ public final class ModMenuViewModel {
 
     private static String blank(String value) {
         return value == null || value.isBlank() ? BLANK : value.trim();
+    }
+
+    /**
+     * 图标路径归一：模组未声明图标时回落加载器内置默认图标资源。
+     */
+    private static String iconPath(String value) {
+        return (value == null || value.isBlank()) ? DEFAULT_ICON_RESOURCE : value.trim();
     }
 
     /**

@@ -20,6 +20,7 @@ import io.weloader.core.compat.CompatRegistry;
 import io.weloader.core.compat.KotlinEntrypointResolver;
 import io.weloader.core.compat.fabric.FabricEntrypointDispatcher;
 import io.weloader.core.compat.neoforge.NeoBusRegistry;
+import io.weloader.core.compat.neoforge.NeoModContainer;
 import io.weloader.core.resource.DirResourceAccessor;
 import net.fabricmc.fabric.api.client.lifecycle.v1.ClientLifecycleEvents;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
@@ -611,7 +612,7 @@ public final class ModLoader {
                 String id = container.getMetadata().getId();
                 FabricEntrypointDispatcher.dispatch(container);
                 Log.info("FMLCommonSetupEvent 派发: " + id);
-                NeoBusRegistry.busFor(id).post(new FMLCommonSetupEvent());
+                NeoBusRegistry.busFor(id).post(new FMLCommonSetupEvent(new NeoModContainer(container), null));
             }
         } else if (stage == LoadStage.READY) {
             Log.info("CLIENT_STARTED 生命周期事件派发");

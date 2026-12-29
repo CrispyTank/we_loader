@@ -97,15 +97,15 @@
 [BOOT] [INFO] CHECK OK: 可取消事件取消标志在派发后保留
 [BOOT] [INFO] --- 测试组 6：类隔离 ---
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate18180394443204491925/one/src/probe/Shared.java
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate9367705754480143609/one/src/probe/Shared.java
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate18180394443204491925/two/src/probe/Shared.java
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate9367705754480143609/two/src/probe/Shared.java
 [BOOT] [INFO] CHECK OK: 同名类分属不同模组加载器，不串类
 [BOOT] [INFO] CHECK OK: 第一个模组探针类标记正确: ONE
 [BOOT] [INFO] CHECK OK: 核心 API 类通过父加载器委派对模组可见
 [BOOT] [INFO] --- 测试组 10：weave 适配器接入 ---
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-weave8476649183159093250/src/probe/weave/TargetPojo.java
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-weave11020042623154948111/src/probe/weave/TargetPojo.java
 [BOOT] [INFO] 注册注入器: weave-adapter
 [BOOT] [INFO] CHECK OK: 适配器注册一条 interceptor 绑定
 [BOOT] [INFO] weave 适配器已挂载模组加载器: weave-fixture
@@ -362,8 +362,8 @@
 [BOOT] [INFO] CHECK OK: 缺少头行 抛 ModParseException
 [BOOT] [INFO] --- 测试组 14：坏模组隔离与加载报告 ---
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate-mods2200952726322756712/good-src/src/probe/GoodMod.java
-[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods2200952726322756712（游戏版本 1.20.1）
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate-mods15076112893764498420/good-src/src/probe/GoodMod.java
+[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods15076112893764498420（游戏版本 1.20.1）
 [DISCOVER] [ERROR] 模组解析失败，已跳过: bad-json，原因: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] 识别模组: good（WE，1.0.0）
 [DISCOVER] [WARN] 未识别为 WE / Fabric / NeoForge 模组，已跳过: good-src
@@ -387,14 +387,14 @@
 [BOOT] [INFO] CHECK OK: 坏 JSON 记录在 DISCOVER 阶段
 [BOOT] [INFO] CHECK OK: 错误计数等于跳过记录数: 2
 [BOOT] [INFO] 执行关闭钩子，释放模组资源
-[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods2200952726322756712（游戏版本 1.20.1）
+[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods15076112893764498420（游戏版本 1.20.1）
 [DISCOVER] [ERROR] 模组解析失败，已跳过: bad-json，原因: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] CHECK OK: 严格模式首个失败即中断: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] --- 测试组 7：畸形拒绝 ---
 [DISCOVER] [INFO] CHECK OK: 坏 JSON 抛出 ModParseException: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] CHECK OK: 缺 id 报错指向 id 字段: Fabric 模组缺少必填字段: id
 [DISCOVER] [INFO] CHECK OK: 缺 modId 报错指向 modId 字段: NeoForge 模组缺少必填字段: modId
-[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-malformed7378208399956098406/missingclass（游戏版本 1.20.1）
+[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-malformed8556795732535141817/missingclass（游戏版本 1.20.1）
 [DISCOVER] [INFO] 识别模组: missing-class-mod（WE，1.0.0）
 [DISCOVER] [INFO] 发现完成，共 1 个模组，跳过 0 个
 [DISCOVER] [INFO] 依赖解析完成，加载顺序: [missing-class-mod]
@@ -555,4 +555,193 @@
 [DISCOVER] [INFO] CHECK OK: zh_classical 未泄漏 key: list.empty
 [DISCOVER] [INFO] CHECK OK: zh_classical 未泄漏 key: list.noMatch
 [DISCOVER] [INFO] CHECK OK: 未知 key 防御不崩
-[DISCOVER] [INFO] ===== 测试结束: 444 项检查, 0 项失败 =====
+[DISCOVER] [INFO] CHECK OK: FML 门面可加载: net.neoforged.fml.ModContainer
+[DISCOVER] [INFO] CHECK OK: FML 门面可加载: net.neoforged.fml.ModInfo
+[DISCOVER] [INFO] CHECK OK: FML 门面可加载: net.neoforged.fml.ModList
+[DISCOVER] [INFO] CHECK OK: FML 门面可加载: net.neoforged.fml.ModLoadingContext
+[DISCOVER] [INFO] CHECK OK: FML 门面可加载: net.neoforged.fml.ModLoadingException
+[DISCOVER] [INFO] CHECK OK: FML 门面可加载: net.neoforged.fml.IExtensionPoint
+[DISCOVER] [INFO] CHECK OK: FML 门面可加载: net.neoforged.fml.InterModComms
+[DISCOVER] [INFO] CHECK OK: FML 门面可加载: net.neoforged.fml.DeferredWorkQueue
+[DISCOVER] [INFO] CHECK OK: FML 门面可加载: net.neoforged.fml.LogicalSide
+[DISCOVER] [INFO] CHECK OK: FML 门面可加载: net.neoforged.fml.config.ModConfig
+[DISCOVER] [INFO] CHECK OK: FML 门面可加载: net.neoforged.fml.config.IConfigSpec
+[DISCOVER] [INFO] CHECK OK: FML 门面可加载: net.neoforged.fml.event.config.ModConfigEvent
+[DISCOVER] [INFO] CHECK OK: FML 门面可加载: net.neoforged.fml.event.IModBusEvent
+[DISCOVER] [INFO] CHECK OK: FML 门面可加载: net.neoforged.neoforgespi.locating.IModFile
+[DISCOVER] [INFO] CHECK OK: FML 门面可加载: net.neoforged.neoforgespi.language.IModFileInfo
+[DISCOVER] [INFO] CHECK OK: FML 门面可加载: net.neoforged.neoforgespi.language.IModInfo
+[DISCOVER] [INFO] CHECK OK: FML 门面可加载: net.neoforged.neoforgespi.language.IModLanguageLoader
+[DISCOVER] [INFO] CHECK OK: FML 门面可加载: net.neoforged.neoforgespi.language.IConfigurable
+[DISCOVER] [INFO] CHECK OK: FML 门面可加载: net.neoforged.neoforgespi.language.ModFileScanData
+[DISCOVER] [INFO] CHECK OK: FML 门面可加载: net.neoforged.neoforgespi.locating.ForgeFeature
+[DISCOVER] [INFO] CHECK OK: FML 门面可加载: net.neoforged.fml.ModLoadingIssue
+[DISCOVER] [INFO] CHECK OK: ModInfo 门面继承 IModInfo
+[DISCOVER] [INFO] CHECK OK: @Mod 保留期为 RUNTIME
+[DISCOVER] [INFO] CHECK OK: @Mod.value() 为 String
+[DISCOVER] [INFO] CHECK OK: @Mod.dist() 为 Dist[]
+[DISCOVER] [INFO] CHECK OK: @Mod.depends() 为 String[]
+[DISCOVER] [INFO] CHECK OK: @Mod.dist() 默认双侧
+[DISCOVER] [INFO] CHECK OK: @Mod.depends() 默认空
+[DISCOVER] [INFO] CHECK OK: @EventBusSubscriber 注解存在
+[DISCOVER] [INFO] CHECK OK: @EventBusSubscriber.value() 为 Dist[]
+[DISCOVER] [INFO] CHECK OK: @EventBusSubscriber.modid() 为 String
+[DISCOVER] [INFO] CHECK OK: FMLCommonSetupEvent 继承 ParallelDispatchEvent
+[DISCOVER] [INFO] CHECK OK: FMLCommonSetupEvent 继承 Event
+[DISCOVER] [INFO] CHECK OK: FMLCommonSetupEvent 标记 IModBusEvent
+[DISCOVER] [INFO] CHECK OK: FMLCommonSetupEvent 可空参构造
+[DISCOVER] [INFO] CHECK OK: FMLCommonSetupEvent getIMCStream 非空
+[DISCOVER] [INFO] CHECK OK: FMLClientSetupEvent 继承 ParallelDispatchEvent
+[DISCOVER] [INFO] CHECK OK: FMLClientSetupEvent 继承 Event
+[DISCOVER] [INFO] CHECK OK: FMLClientSetupEvent 标记 IModBusEvent
+[DISCOVER] [INFO] CHECK OK: FMLClientSetupEvent 可空参构造
+[DISCOVER] [INFO] CHECK OK: FMLClientSetupEvent getIMCStream 非空
+[DISCOVER] [INFO] CHECK OK: FMLDedicatedServerSetupEvent 继承 ParallelDispatchEvent
+[DISCOVER] [INFO] CHECK OK: FMLDedicatedServerSetupEvent 继承 Event
+[DISCOVER] [INFO] CHECK OK: FMLDedicatedServerSetupEvent 标记 IModBusEvent
+[DISCOVER] [INFO] CHECK OK: FMLDedicatedServerSetupEvent 可空参构造
+[DISCOVER] [INFO] CHECK OK: FMLDedicatedServerSetupEvent getIMCStream 非空
+[DISCOVER] [INFO] CHECK OK: FMLLoadCompleteEvent 继承 ParallelDispatchEvent
+[DISCOVER] [INFO] CHECK OK: FMLLoadCompleteEvent 继承 Event
+[DISCOVER] [INFO] CHECK OK: FMLLoadCompleteEvent 标记 IModBusEvent
+[DISCOVER] [INFO] CHECK OK: FMLLoadCompleteEvent 可空参构造
+[DISCOVER] [INFO] CHECK OK: FMLLoadCompleteEvent getIMCStream 非空
+[DISCOVER] [INFO] CHECK OK: InterModEnqueueEvent 继承 ParallelDispatchEvent
+[DISCOVER] [INFO] CHECK OK: InterModEnqueueEvent 继承 Event
+[DISCOVER] [INFO] CHECK OK: InterModEnqueueEvent 标记 IModBusEvent
+[DISCOVER] [INFO] CHECK OK: InterModEnqueueEvent 可空参构造
+[DISCOVER] [INFO] CHECK OK: InterModEnqueueEvent getIMCStream 非空
+[DISCOVER] [INFO] CHECK OK: InterModProcessEvent 继承 ParallelDispatchEvent
+[DISCOVER] [INFO] CHECK OK: InterModProcessEvent 继承 Event
+[DISCOVER] [INFO] CHECK OK: InterModProcessEvent 标记 IModBusEvent
+[DISCOVER] [INFO] CHECK OK: InterModProcessEvent 可空参构造
+[DISCOVER] [INFO] CHECK OK: InterModProcessEvent getIMCStream 非空
+[DISCOVER] [INFO] CHECK OK: FMLConstructModEvent 继承 ParallelDispatchEvent
+[DISCOVER] [INFO] CHECK OK: FMLConstructModEvent 继承 Event
+[DISCOVER] [INFO] CHECK OK: FMLConstructModEvent 标记 IModBusEvent
+[DISCOVER] [INFO] CHECK OK: FMLConstructModEvent 可空参构造
+[DISCOVER] [INFO] CHECK OK: FMLConstructModEvent getIMCStream 非空
+[DISCOVER] [INFO] CHECK OK: ModConfigEvent.Loading 继承 ModConfigEvent
+[DISCOVER] [INFO] CHECK OK: ModConfigEvent.Reloading 继承 ModConfigEvent
+[DISCOVER] [INFO] CHECK OK: ModConfigEvent.Unloading 继承 ModConfigEvent
+[DISCOVER] [INFO] CHECK OK: ModConfigEvent 标记 IModBusEvent
+[DISCOVER] [INFO] CHECK OK: Dist 常量 CLIENT/DEDICATED_SERVER
+[DISCOVER] [INFO] CHECK OK: LogicalSide isClient/isServer
+[DISCOVER] [INFO] CHECK OK: ModConfig.Type 四值 LOCAL/CLIENT/SYNCED/STARTUP
+[DISCOVER] [INFO] CHECK OK: Ordering 三值
+[DISCOVER] [INFO] CHECK OK: DependencyType 四值
+[DISCOVER] [INFO] CHECK OK: DependencySide 三值
+[DISCOVER] [INFO] CHECK OK: DependencySide.BOTH 双侧包含
+[DISCOVER] [INFO] CHECK OK: DependencySide.CLIENT 包含 CLIENT
+[DISCOVER] [INFO] CHECK OK: DependencySide.CLIENT 不含专用服务端
+[DISCOVER] [INFO] CHECK OK: LanguageSpec.languageName 为 String
+[DISCOVER] [INFO] CHECK OK: LanguageSpec.acceptedVersions 存在
+[DISCOVER] [INFO] CHECK OK: IMCMessage 记录字段存在
+[DISCOVER] [INFO] CHECK OK: LanguageSpec 取值可读
+[DISCOVER] [INFO] CHECK OK: ModLoadingIssue.error 级别
+[DISCOVER] [INFO] CHECK OK: ModLoadingIssue.warning 级别
+[DISCOVER] [INFO] CHECK OK: ModLoadingIssue.withCause
+[DISCOVER] [INFO] CHECK OK: ModList.get() 单例非空
+[DISCOVER] [INFO] CHECK OK: ModList.getMods() 非空列表
+[DISCOVER] [INFO] CHECK OK: ModList.getModFiles() 非空列表
+[DISCOVER] [INFO] CHECK OK: ModList.getAllScanData() 非空列表
+[DISCOVER] [INFO] CHECK OK: ModList.getModFileById 缺失返回 null
+[DISCOVER] [INFO] CHECK OK: ModList.getModContainerById 返回 Optional
+[DISCOVER] [INFO] CHECK OK: ModLoadingContext.get() 单例非空
+[DISCOVER] [INFO] CHECK OK: 无活跃容器时 getActiveContainer 为空安全
+[DISCOVER] [INFO] CHECK OK: 无活跃容器命名空间为空串
+[DISCOVER] [INFO] CHECK OK: OR 备选命中左支通配段
+[DISCOVER] [INFO] CHECK OK: OR 备选命中右支主版本通配
+[DISCOVER] [INFO] CHECK OK: OR 备选两支均不命中
+[DISCOVER] [INFO] CHECK OK: AND 组 + OR 备选：左组命中
+[DISCOVER] [INFO] CHECK OK: AND 组 + OR 备选：右组命中
+[DISCOVER] [INFO] CHECK OK: AND 组 + OR 备选：两组均不命中
+[DISCOVER] [INFO] CHECK OK: 主版本通配 1.* 命中同主版本
+[DISCOVER] [INFO] CHECK OK: 主版本通配 1.* 不命中主版本跃升
+[DISCOVER] [INFO] CHECK OK: 次版本通配 1.2.* 保留
+[DISCOVER] [INFO] CHECK OK: 精确版本相等命中
+[DISCOVER] [INFO] CHECK OK: >= 正式版边界不含同号预发布
+[DISCOVER] [INFO] CHECK OK: 预发布基线命中更高预发布 token
+[DISCOVER] [INFO] CHECK OK: 预发布基线不命中更低预发布 token
+[DISCOVER] [INFO] CHECK OK: <= 正式版上界含同号预发布
+[DISCOVER] [INFO] CHECK OK: 语义门面：预发布低于正式版
+[DISCOVER] [INFO] CHECK OK: 语义门面：alpha 低于 beta
+[DISCOVER] [INFO] CHECK OK: 闭区间含下界
+[DISCOVER] [INFO] CHECK OK: 闭区间含上界
+[DISCOVER] [INFO] CHECK OK: 开区间不含下界
+[DISCOVER] [INFO] CHECK OK: 开区间不含上界
+[DISCOVER] [INFO] CHECK OK: 构建元数据不参与相等比较（忽略 +build，细则待复核）
+[DISCOVER] [INFO] CHECK OK: 门面 OR 谓词命中 1.2.0
+[DISCOVER] [INFO] CHECK OK: 门面 OR 谓词不命中 1.6.0
+[DISCOVER] [INFO] CHECK OK: 依赖谓词集合 OR：任一支命中即通过
+[DISCOVER] [INFO] CHECK OK: 依赖谓词集合 OR：两支均不命中
+[DISCOVER] [INFO] CHECK OK: 集合 anyMatch OR 命中右支
+[DISCOVER] [INFO] CHECK OK: AW 条目归并为四条改写动作
+[DISCOVER] [INFO] CHECK OK: accessible 类条目归并为 ADD_ACCESS
+[DISCOVER] [INFO] CHECK OK: accessible 字段条目归并为 ADD_ACCESS
+[DISCOVER] [INFO] CHECK OK: mutable 字段条目归并为 REMOVE_RESTRICTION
+[DISCOVER] [INFO] CHECK OK: extendable 方法条目归并为 REMOVE_RESTRICTION
+[DISCOVER] [INFO] CHECK OK: AW 接缝直通原始字节
+[DISCOVER] [INFO] CHECK OK: AW 接缝命中类留痕
+[DISCOVER] [INFO] CHECK OK: AW 动作留痕覆盖类/字段/方法三类
+[DISCOVER] [INFO] CHECK OK: AW 留痕含类动作
+[DISCOVER] [INFO] CHECK OK: AW 留痕含字段动作
+[DISCOVER] [INFO] CHECK OK: AW 留痕含方法动作
+[DISCOVER] [INFO] CHECK OK: 真实访问符改写未启用（BLOCKED-on-real-MC）
+[DISCOVER] [INFO] CHECK OK: RENAME_MEMBER 接缝动作可构造
+[DISCOVER] [INFO] CHECK OK: suspend 描述符含 Continuation 尾参识别为挂起入口
+[DISCOVER] [INFO] CHECK OK: 普通方法描述符不识别为挂起入口
+[DISCOVER] [INFO] CHECK OK: 真实协程挂起/恢复未接入（BLOCKED-on-real-MC）
+[DISCOVER] [INFO] CHECK OK: kotlin 适配器已登记到接缝位
+[DISCOVER] [INFO] CHECK OK: kotlin 适配器留痕含自研解析路径
+[DISCOVER] [INFO] CHECK OK: 外部/上游适配器类加载未接入（BLOCKED-on-real-MC）
+[DISCOVER] [INFO] CHECK OK: kotlin-stdlib 运行时已打包可见
+[DISCOVER] [INFO] CHECK OK: coroutines-core 运行时已打包可见
+[DISCOVER] [INFO] CHECK OK: kotlin-reflect 仅构建期 vendor
+[DISCOVER] [INFO] CHECK OK: 其余 kotlinx 模块预留未打包
+[DISCOVER] [INFO] CHECK OK: 预留清单含 kotlinx-atomicfu
+[DISCOVER] [INFO] CHECK OK: NeoForge Kotlin 适配器未真正挂载（BLOCKED-on-real-MC）
+[DISCOVER] [INFO] CHECK OK: NeoForge Kotlin 占位留痕
+[DISCOVER] [INFO] CHECK OK: 无 Instrumentation 时 retransform 不真实执行（BLOCKED-on-real-MC）
+[DISCOVER] [INFO] CHECK OK: retransform 请求留痕一条
+[DISCOVER] [INFO] CHECK OK: 留痕标注 Instrumentation 缺失
+[DISCOVER] [INFO] CHECK OK: 按类名二次挂载请求留痕
+[DISCOVER] [INFO] CHECK OK: 内置默认条目图标资源存在于类路径: /assets/weloader/textures/icon-32.png
+[DISCOVER] [INFO] CHECK OK: 图标探针视图条目产出
+[DISCOVER] [INFO] CHECK OK: 未声明图标的模组条目回落内置默认图标
+[DISCOVER] [INFO] CHECK OK: 模组声明的图标路径透传到视图条目
+[DISCOVER] [INFO] CHECK OK: 门面可加载: net.neoforged.neoforge.client.event.ClientTickEvent
+[DISCOVER] [INFO] CHECK OK: ClientTickEvent 嵌套 Pre/Post 存在
+[DISCOVER] [INFO] CHECK OK: RenderLivingEvent.Pre 继承 RenderLivingEvent
+[DISCOVER] [INFO] CHECK OK: RenderLivingEvent.Pre 标记 ICancellableEvent
+[DISCOVER] [INFO] CHECK OK: RenderPlayerEvent 继承 RenderLivingEvent
+[DISCOVER] [INFO] CHECK OK: ScreenEvent 嵌套 Init/Render 存在
+[DISCOVER] [INFO] CHECK OK: ScreenEvent.Opening 可取消
+[DISCOVER] [INFO] CHECK OK: ScreenEvent.MouseButtonPressed.Post.Result 为枚举
+[DISCOVER] [INFO] CHECK OK: Result 枚举常量 FORCE_HANDLED/DEFAULT/FORCE_UNHANDLED 齐全
+[DISCOVER] [INFO] CHECK OK: OverlayType 为枚举
+[DISCOVER] [INFO] CHECK OK: OverlayType 枚举常量 FIRE/BLOCK/WATER 齐全
+[DISCOVER] [INFO] CHECK OK: sound 事件壳可加载
+[DISCOVER] [INFO] CHECK OK: PlaySoundSourceEvent 继承 SoundEvent.SoundSourceEvent
+[DISCOVER] [INFO] CHECK OK: EntityRenderersEvent 标记 IModBusEvent
+[DISCOVER] [INFO] CHECK OK: RegisterKeyMappingsEvent 标记 IModBusEvent
+[DISCOVER] [INFO] CHECK OK: ClientChatEvent 可取消
+[DISCOVER] [INFO] CHECK OK: SelectMusicEvent 可取消
+[DISCOVER] [INFO] CHECK OK: RenderLevelStageEvent 嵌套 AfterLevel 存在
+[DISCOVER] [INFO] CHECK OK: ClientChatReceivedEvent 嵌套 Player/System 存在
+[DISCOVER] [INFO] CHECK OK: 门面可加载: net.fabricmc.fabric.api.network.PacketRegistry
+[DISCOVER] [INFO] CHECK OK: PacketRegistry 为接口
+[DISCOVER] [INFO] CHECK OK: PacketRegistry 保留 @Deprecated
+[DISCOVER] [INFO] CHECK OK: PacketConsumer 保留 @Deprecated
+[DISCOVER] [INFO] CHECK OK: LootTableLoadingCallback 保留 @Deprecated
+[DISCOVER] [INFO] CHECK OK: LootTableLoadingCallback 嵌套 LootTableSetter 存在
+[DISCOVER] [INFO] CHECK OK: LootTableLoadingCallback 保留 EVENT 字段
+[DISCOVER] [INFO] CHECK OK: ContainerFactory 为接口
+[DISCOVER] [INFO] CHECK OK: CommandRegistry 保留 INSTANCE 字段
+[DISCOVER] [INFO] CHECK OK: ServerStartCallback 保留 @Deprecated
+[DISCOVER] [INFO] CHECK OK: ContainerScreenFactory 可加载
+[DISCOVER] [INFO] CHECK OK: 门面可加载: net.fabricmc.loader.api.MappingResolver
+[DISCOVER] [INFO] CHECK OK: MappingResolver 为接口
+[DISCOVER] [INFO] CHECK OK: MappingResolver 六个映射访问器齐全
+[DISCOVER] [INFO] CHECK OK: MappingResolver 保留 EMPTY 占位
+[DISCOVER] [INFO] ===== 测试结束: 633 项检查, 0 项失败 =====

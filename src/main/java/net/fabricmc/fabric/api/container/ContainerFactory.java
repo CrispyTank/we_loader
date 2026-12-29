@@ -1,0 +1,13 @@
+package net.fabricmc.fabric.api.container;
+
+
+/**
+ * Fabric deprecated 旧版回调门面（B2 保真度镜像）。对应上游 {@code net.fabricmc.fabric.api.container.ContainerFactory}。
+ *
+ * <p>上游已标记 {@code @Deprecated}；本壳保留废弃标记。BLOCKED-on-real-MC：回调/注册/MC 求值在无头环境未验证；MC 对象以 Object 占位。</p>
+ */
+@FunctionalInterface
+    @Deprecated
+public interface ContainerFactory {
+    public Object create(Object... args);
+}

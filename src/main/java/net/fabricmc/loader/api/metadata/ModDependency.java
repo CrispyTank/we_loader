@@ -116,20 +116,24 @@ public final class ModDependency {
 
     /**
      * @param version 待匹配版本
-     * @return 版本是否满足全部版本谓词；谓词为空时视为任意版本
+     * @return 版本满足任一版本谓词即通过（OR 备选，对齐上游 ModDependencyImpl#matches）；
+     *         谓词与区间均为空时视为任意版本
      */
     public boolean matches(Version version) {
+        if (requirements.isEmpty() && intervals.isEmpty()) {
+            return true;
+        }
         for (VersionPredicate predicate : requirements) {
-            if (!predicate.test(version)) {
-                return false;
+            if (predicate.test(version)) {
+                return true;
             }
         }
         for (VersionInterval interval : intervals) {
-            if (!interval.matches(version)) {
-                return false;
+            if (interval.matches(version)) {
+                return true;
             }
         }
-        return true;
+        return false;
     }
 
     /**

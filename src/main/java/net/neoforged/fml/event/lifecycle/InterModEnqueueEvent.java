@@ -1,19 +1,20 @@
 package net.neoforged.fml.event.lifecycle;
 
-import net.neoforged.bus.api.Event;
-import net.neoforged.fml.IModBusEvent;
+import net.neoforged.fml.ModContainer;
 
 /**
- * 模组间通信入队事件。对应 FML {@code net.neoforged.fml.event.lifecycle.InterModEnqueueEvent}。
+ * 模组间通信入队事件。对应上游
+ * {@code net.neoforged.fml.event.lifecycle.InterModEnqueueEvent}。
  *
- * <p>自研兼容实现：无参构造，继承 {@link Event} 并标记 {@link IModBusEvent}。访问器未在
- * 二进制核对，BLOCKED-on-real-MC。</p>
+ * <p>阶段内可经 {@link InterModComms#sendTo} 投递 IMC。</p>
  */
-public final class InterModEnqueueEvent extends Event implements IModBusEvent {
+public final class InterModEnqueueEvent extends ParallelDispatchEvent {
 
     /**
-     * 构造事件实例。
+     * @param container 所属模组容器
+     * @param workQueue 延后工作队列（占位）
      */
-    public InterModEnqueueEvent() {
+    public InterModEnqueueEvent(ModContainer container, Object workQueue) {
+        super(container, workQueue);
     }
 }

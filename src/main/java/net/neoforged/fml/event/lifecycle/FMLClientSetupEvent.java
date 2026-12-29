@@ -1,19 +1,20 @@
 package net.neoforged.fml.event.lifecycle;
 
-import net.neoforged.bus.api.Event;
-import net.neoforged.fml.IModBusEvent;
+import net.neoforged.fml.ModContainer;
 
 /**
- * 客户端初始化事件。对应 FML {@code net.neoforged.fml.event.lifecycle.FMLClientSetupEvent}。
+ * 客户端设置事件。对应上游
+ * {@code net.neoforged.fml.event.lifecycle.FMLClientSetupEvent}。
  *
- * <p>自研兼容实现：无参构造，继承 {@link Event} 并标记 {@link IModBusEvent}。访问器未在
- * 二进制核对，BLOCKED-on-real-MC。</p>
+ * <p>仅客户端派发；可在并行派发中经 {@link #enqueueWork} 回主线程。</p>
  */
-public final class FMLClientSetupEvent extends Event implements IModBusEvent {
+public final class FMLClientSetupEvent extends ParallelDispatchEvent {
 
     /**
-     * 构造事件实例。
+     * @param container 所属模组容器
+     * @param workQueue 延后工作队列（占位）
      */
-    public FMLClientSetupEvent() {
+    public FMLClientSetupEvent(ModContainer container, Object workQueue) {
+        super(container, workQueue);
     }
 }

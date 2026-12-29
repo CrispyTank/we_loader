@@ -13,6 +13,7 @@ public final class ModViewEntry {
     private final String authors;
     private final String description;
     private final String sourceLabel;
+    private final String iconPath;
 
     /**
      * @param id          模组 id
@@ -21,15 +22,17 @@ public final class ModViewEntry {
      * @param authors     作者
      * @param description 简介
      * @param sourceLabel 来源加载器标签
+     * @param iconPath    图标资源路径；缺省回落加载器内置默认图标
      */
     public ModViewEntry(String id, String name, String version, String authors,
-                        String description, String sourceLabel) {
+                        String description, String sourceLabel, String iconPath) {
         this.id = id;
         this.name = name;
         this.version = version;
         this.authors = authors;
         this.description = description;
         this.sourceLabel = sourceLabel;
+        this.iconPath = iconPath;
     }
 
     /**
@@ -72,5 +75,12 @@ public final class ModViewEntry {
      */
     public String getSourceLabel() {
         return sourceLabel;
+    }
+
+    /**
+     * @return 图标资源路径；缺省为加载器内置默认图标
+     */
+    public String getIconPath() {
+        return iconPath;
     }
 }

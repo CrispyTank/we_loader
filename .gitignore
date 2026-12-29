@@ -15,6 +15,7 @@ vendor/weave/docs/ACTIVE_CONTEXT.md
 
 # 运行日志（本地运行记录，不入库）
 logs/
+.scratch/
 
 # 系统/编辑器残留
 .DS_Store

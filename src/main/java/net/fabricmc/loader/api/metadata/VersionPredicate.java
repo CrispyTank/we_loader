@@ -70,6 +70,11 @@ public final class VersionPredicate implements Predicate<Version> {
         if ("*".equals(expression.trim())) {
             return true;
         }
+        // 含 OR 备选（||）时整串委托 VersionRange 做 AND/OR 组合判定，避免 terms 路径把
+        // 备选支误并入逐项 AND。
+        if (expression.contains("||")) {
+            return VersionRange.matches(expression, version.getFriendlyString());
+        }
         if (!terms.isEmpty()) {
             for (PredicateTerm term : terms) {
                 if (!term.operator().test(term.version(), version)) {
@@ -104,7 +109,8 @@ public final class VersionPredicate implements Predicate<Version> {
     }
 
     /**
-     * 解析谓词串集合（集合内各项为 OR 语义的占位；当前门面逐项 AND 判定，OR 组合待复核）。
+     * 解析谓词串集合（集合内各谓词为 OR 备选：任一谓词命中即通过，对齐上游
+     * {@code ModDependencyImpl#matches} 与 {@code VersionInterval.or}）。
      *
      * @param predicates 谓词串集合
      * @return 谓词列表
@@ -118,6 +124,25 @@ public final class VersionPredicate implements Predicate<Version> {
             }
         }
         return result;
+    }
+
+    /**
+     * 集合 OR 判定：任一谓词命中即通过；集合为空视为任意版本。
+     *
+     * @param predicates 谓词集合
+     * @param version    待判定版本
+     * @return 命中返回 true
+     */
+    public static boolean anyMatch(Collection<VersionPredicate> predicates, Version version) {
+        if (predicates == null || predicates.isEmpty()) {
+            return true;
+        }
+        for (VersionPredicate predicate : predicates) {
+            if (predicate.test(version)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static List<String> splitAnd(String expression) {

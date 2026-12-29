@@ -1,15 +1,20 @@
 package net.neoforged.fml;
 
+import net.neoforged.bus.api.Event;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.config.IConfigSpec;
+import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.event.IModBusEvent;
+
 import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
- * NeoForge 模组容器门面。对应 FML {@code net.neoforged.fml.ModContainer}。
+ * NeoForge 模组容器门面。对应上游 {@code net.neoforged.fml.ModContainer}。
  *
- * <p>公开成员依据 fmlcore-1.20.1-47.0.43 javap 事实（见 EVIDENCE.md §2）补齐；
- * 扩展点 / 配置 / 扫描记录相关类型（{@code IExtensionPoint}、{@code ModConfig}、
- * {@code IConfigEvent}、{@code ModLoadingStage}）未取得二进制复核，门面以 {@code Object}/
- * 泛型占位，访问器语义标待复核，真实落地 BLOCKED-on-real-MC。</p>
+ * <p>自研兼容实现：上游为抽象类，本门面以接口形态对齐公开成员；扩展点 / 配置 / 事件派发
+ * 内部留痕，真实绑定 MC 运行时标 BLOCKED-on-real-MC。</p>
  */
 public interface ModContainer {
 
@@ -19,14 +24,9 @@ public interface ModContainer {
     String getModId();
 
     /**
-     * @return 模组命名空间（javap 事实；与 modId 的精确差异待复核）
+     * @return 模组资源命名空间
      */
     String getNamespace();
-
-    /**
-     * @return 当前加载阶段；返回类型 {@code ModLoadingStage} 待复核，占位为 Object
-     */
-    Object getCurrentState();
 
     /**
      * @return 模组信息门面
@@ -36,44 +36,92 @@ public interface ModContainer {
     /**
      * 取自定义扩展点。
      *
-     * @param type 扩展点类型
-     * @param <T>  扩展点值类型
+     * @param point 扩展点类型
+     * @param <T>   扩展点值类型
      * @return 扩展点实例，未注册返回空
      */
-    <T> Optional<T> getCustomExtension(Class<?> type);
+    <T extends IExtensionPoint> Optional<T> getCustomExtension(Class<T> point);
 
     /**
-     * 注册扩展点。
+     * 注册扩展点（直接给定实例）。
      *
-     * @param type     扩展点类型
-     * @param supplier 扩展点实例供应商
+     * @param point     扩展点类型
+     * @param extension 扩展点实例
+     * @param <T>       扩展点值类型
      */
-    void registerExtensionPoint(Class<?> type, Supplier<?> supplier);
+    <T extends IExtensionPoint> void registerExtensionPoint(Class<T> point, T extension);
 
     /**
-     * 登记模组配置（配置类型 {@code ModConfig} 待复核，占位 Object）。
+     * 注册扩展点（延迟供应商）。
      *
-     * @param config 配置对象
+     * @param point     扩展点类型
+     * @param supplier  扩展点供应商，取值时再求值
+     * @param <T>       扩展点值类型
      */
-    void addConfig(Object config);
+    <T extends IExtensionPoint> void registerExtensionPoint(Class<T> point, Supplier<T> supplier);
 
     /**
-     * 派发配置事件（事件类型 {@code IConfigEvent} 待复核，占位 Object）。
+     * 登记模组配置（默认文件名）。
      *
-     * @param event 配置事件
+     * @param type   配置类型
+     * @param spec   配置规范
      */
-    void dispatchConfigEvent(Object event);
+    void registerConfig(ModConfig.Type type, IConfigSpec spec);
 
     /**
-     * 判断本容器是否包装给定模组实例。
+     * 登记模组配置（指定文件名）。
+     *
+     * @param type     配置类型
+     * @param spec     配置规范
+     * @param fileName 覆盖文件名
+     */
+    void registerConfig(ModConfig.Type type, IConfigSpec spec, String fileName);
+
+    /**
+     * @return 本模组的私有事件总线；无总线返回 null
+     */
+    IEventBus getEventBus();
+
+    /**
+     * 向本模组总线派发事件。
+     *
+     * @param e   事件
+     * @param <T> 事件类型
+     */
+    <T extends Event & IModBusEvent> void acceptEvent(T e);
+
+    /**
+     * 以指定优先级向本模组总线派发事件。
+     *
+     * @param phase 优先级
+     * @param e     事件
+     * @param <T>   事件类型
+     */
+    <T extends Event & IModBusEvent> void acceptEvent(EventPriority phase, T e);
+
+    // ---- 遗留别名（旧 1.20.1 包装层使用，fml-main 上游无对应方法；保留供兼容层调用） ----
+
+    /**
+     * @return 当前加载阶段（遗留；返回类型待复核，占位 Object）
+     */
+    default Object getCurrentState() {
+        return null;
+    }
+
+    /**
+     * 判断本容器是否包装给定模组实例（遗留）。
      *
      * @param mod 模组实例
      * @return 匹配返回 true
      */
-    boolean matches(Object mod);
+    default boolean matches(Object mod) {
+        return false;
+    }
 
     /**
-     * @return 包装的模组主类实例
+     * @return 包装的模组主类实例（遗留）
      */
-    Object getMod();
+    default Object getMod() {
+        return null;
+    }
 }

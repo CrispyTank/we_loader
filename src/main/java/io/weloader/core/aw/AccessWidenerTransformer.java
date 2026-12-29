@@ -9,14 +9,26 @@ import java.util.List;
 /**
  * 访问加宽类转换接缝实现。
  *
- * <p>结构落地：挂载到模组加载器的 {@link ClassByteTransformer} 管线位；对命中模型声明的类
- * 记录留痕，当前字节直通（不修改访问符）。真实成员访问符改写（ASM 读写 public/protected/
- * final）依赖真实 MC 类结构与映射，BLOCKED-on-real-MC，无头环境不接入。</p>
+ * <p>结构落地：挂载到模组加载器的 {@link ClassByteTransformer} 管线位；对命中模型声明的类，
+ * 把条目归并为 {@link AwRewriteAction} 并记录探针留痕（类/字段/方法三类动作各可追溯）。
+ * 当前字节直通（不修改访问符）。</p>
+ *
+ * <p>真实成员访问符改写（ASM 读写 public/protected/final、成员改名重映射）依赖真实 MC 类结构
+ * 与官方映射，无头环境无法验证，标 {@code BLOCKED-on-real-MC}：{@link #isRealBytecodeRewriteEnabled()}
+ * 恒为 {@code false}。管线挂接点：本类实现 {@link ClassByteTransformer}，由模组加载器在类定义前
+ * 接入；接入 weave/loader 主转换链路的登记位保留在加载器装配层。</p>
  */
 public final class AccessWidenerTransformer implements ClassByteTransformer {
 
+    /** 留痕记录：一次命中类上的单个改写意图。 */
+    public record ActionTrace(String owner, AwRewriteAction.Kind kind,
+                              AccessWidenerEntry.TargetType target, String memberName,
+                              String descriptor, String detail) {
+    }
+
     private final AccessWidenerModel model;
     private final List<String> touchedOwners = Collections.synchronizedList(new ArrayList<>());
+    private final List<ActionTrace> actionTraces = Collections.synchronizedList(new ArrayList<>());
 
     /**
      * @param model 访问加宽模型；null 视为空模型
@@ -25,10 +37,24 @@ public final class AccessWidenerTransformer implements ClassByteTransformer {
         this.model = model == null ? new AccessWidenerModel("named", List.of()) : model;
     }
 
+    /**
+     * 真实字节码改写是否已启用。无头环境恒为 {@code false}（BLOCKED-on-real-MC）。
+     *
+     * @return false
+     */
+    public boolean isRealBytecodeRewriteEnabled() {
+        return false;
+    }
+
     @Override
     public byte[] transform(String internalName, byte[] original, ClassLoader loader) {
-        if (model.declaresOwner(internalName)) {
+        List<AwRewriteAction> actions = model.actionsForOwner(internalName);
+        if (!actions.isEmpty()) {
             touchedOwners.add(internalName);
+            for (AwRewriteAction action : actions) {
+                actionTraces.add(new ActionTrace(action.owner(), action.kind(), action.target(),
+                        action.memberName(), action.descriptor(), action.detail()));
+            }
         }
         // 真实访问符改写 BLOCKED-on-real-MC：当前直通原始字节
         return original;
@@ -39,6 +65,15 @@ public final class AccessWidenerTransformer implements ClassByteTransformer {
      */
     public List<String> getTouchedOwners() {
         return Collections.unmodifiableList(touchedOwners);
+    }
+
+    /**
+     * @return 归并出的改写动作留痕（类/字段/方法，不可变视图）
+     */
+    public List<ActionTrace> getActionTraces() {
+        synchronized (actionTraces) {
+            return new ArrayList<>(actionTraces);
+        }
     }
 
     /**

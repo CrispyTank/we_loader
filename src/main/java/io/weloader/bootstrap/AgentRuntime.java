@@ -1,5 +1,6 @@
 package io.weloader.bootstrap;
 
+import io.weloader.inject.jvm.RetransformSeam;
 import io.weloader.inject.jvm.WeaveJvmTransformer;
 
 import java.lang.instrument.Instrumentation;
@@ -46,5 +47,16 @@ public final class AgentRuntime {
      */
     public static WeaveJvmTransformer getJvmTransformer() {
         return jvmTransformer;
+    }
+
+    /**
+     * 已加载类二次挂载接缝：委托 {@link RetransformSeam} 请求 retransformClasses。
+     * 无头环境无 Instrumentation 时仅留痕（BLOCKED-on-real-MC），不抛异常。
+     *
+     * @param classes 已加载类
+     * @return 是否真实触发 retransform
+     */
+    public static boolean requestRetransformClasses(Class<?>... classes) {
+        return RetransformSeam.requestRetransform(classes);
     }
 }

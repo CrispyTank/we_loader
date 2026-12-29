@@ -14,11 +14,17 @@ import java.util.List;
  *   <li>{@code ~次版本兼容}：{@code ~1.2.3}（同主、次版本，不低于基线）；</li>
  *   <li>比较符：{@code >=1.2.3}、{@code <=1.2.3}、{@code >1.2.3}、{@code <1.2.3}；</li>
  *   <li>闭/开区间：{@code [1.0.0,2.0.0]}、{@code (1.0.0,2.0.0)}，括号可混合；</li>
- *   <li>逗号分隔多条件 AND：{@code >=1.0.0, <2.0.0}。</li>
+ *   <li>逗号/空白分隔多条件 AND：{@code >=1.0.0, <2.0.0}；</li>
+ *   <li>{@code ||} 分隔 OR 备选：{@code 1.2.* || 2.*}，任一备选内的 AND 条件全部满足即命中。</li>
  * </ul>
  *
  * <p>版本按主/次/补丁分段做数值比较；预发布后缀（{@code -beta.1} 形式）在分段相等时
- * 按词法比较，正式发布版高于预发布版。无法解析的版本串记为不满足，并给出可读原因。</p>
+ * 按点分 token 比较（数值 token 按数值、其余按词法），正式发布版高于预发布版。
+ * 无法解析的版本串记为不满足，并给出可读原因。</p>
+ *
+ * <p>待复核：构建元数据 {@code +<build>} 按上游语义应不参与版本比较（本层剥离后忽略）；
+ * 预发布数值 token 的前导零、超长数值等边界细则与上游 SemanticVersionImpl 的逐项对齐，
+ * 留待真实链路复核，不在本层编造排序规则。</p>
  */
 public final class VersionRange {
 
@@ -51,7 +57,41 @@ public final class VersionRange {
         if (actual == null) {
             return "版本串无法解析: " + version;
         }
-        for (String constraint : splitAnd(range)) {
+        String lastReason = null;
+        for (String alternative : splitOr(range)) {
+            String reason = explainAnd(alternative.trim(), actual);
+            if (reason == null) {
+                return null;
+            }
+            lastReason = reason;
+        }
+        return lastReason;
+    }
+
+    /**
+     * 按 OR 备选拆分：{@code ||} 分隔；单个 {@code |} 不作为分隔符，避免误伤版本串。
+     */
+    private static List<String> splitOr(String range) {
+        List<String> out = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        for (int i = 0; i < range.length(); i++) {
+            char c = range.charAt(i);
+            if (c == '|' && i + 1 < range.length() && range.charAt(i + 1) == '|') {
+                out.add(current.toString().trim());
+                current.setLength(0);
+                i++;
+            } else {
+                current.append(c);
+            }
+        }
+        if (!current.toString().isBlank()) {
+            out.add(current.toString().trim());
+        }
+        return out;
+    }
+
+    private static String explainAnd(String andGroup, Parsed actual) {
+        for (String constraint : splitAnd(andGroup)) {
             String reason = explainConstraint(constraint.trim(), actual);
             if (reason != null) {
                 return reason;
@@ -262,9 +302,42 @@ public final class VersionRange {
         boolean aPre = !a.pre.isEmpty();
         boolean bPre = !b.pre.isEmpty();
         if (aPre == bPre) {
-            return a.pre.compareTo(b.pre);
+            return comparePrerelease(a.pre, b.pre);
         }
         return aPre ? -1 : 1;
+    }
+
+    /**
+     * 预发布标识点分 token 比较：数值 token 按数值，其余按词法；前缀相等时短序列更小。
+     */
+    private static int comparePrerelease(String a, String b) {
+        if (a.equals(b)) {
+            return 0;
+        }
+        String[] at = a.split("\\.");
+        String[] bt = b.split("\\.");
+        int n = Math.min(at.length, bt.length);
+        for (int i = 0; i < n; i++) {
+            int cmp = comparePrereleaseToken(at[i], bt[i]);
+            if (cmp != 0) {
+                return cmp;
+            }
+        }
+        return Integer.compare(at.length, bt.length);
+    }
+
+    private static int comparePrereleaseToken(String x, String y) {
+        boolean xNumeric = x.matches("\\d+");
+        boolean yNumeric = y.matches("\\d+");
+        if (xNumeric && yNumeric) {
+            try {
+                return Integer.compare(Integer.parseInt(x), Integer.parseInt(y));
+            } catch (NumberFormatException e) {
+                // 超长数值回落词法（待复核：上游按大数细则处理）
+                return x.compareTo(y);
+            }
+        }
+        return x.compareTo(y);
     }
 
     /** 解析后的版本段。 */

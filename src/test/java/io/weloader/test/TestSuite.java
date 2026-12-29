@@ -188,6 +188,9 @@ public final class TestSuite {
             testUpstreamProvenance();
             testModMenuProbes();
             testModMenuI18n();
+            FmlChecks.run();
+            FunctionalChecks.run();
+            FapiChecks.run();
         } catch (Exception e) {
             check(false, "测试套件未预期异常: " + e.getMessage());
             Log.error(e.toString());
@@ -202,6 +205,11 @@ public final class TestSuite {
     }
 
     private static void check(boolean cond, String msg) {
+        recordCheck(cond, msg);
+    }
+
+    /** 供分包断言类复用同一计数与失败归集。 */
+    public static void recordCheck(boolean cond, String msg) {
         checks++;
         if (cond) {
             Log.info("CHECK OK: " + msg);

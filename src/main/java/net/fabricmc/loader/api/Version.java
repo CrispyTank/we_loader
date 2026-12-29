@@ -7,7 +7,7 @@ import net.fabricmc.loader.util.version.VersionParsingException;
  *
  * <p>自研兼容实现，由加载器内部 {@link io.weloader.mod.ModMetadata} 的版本字段支撑；
  * 语义分段比较委托 {@code io.weloader.resolve.VersionRange} 与 {@code SemanticVersion}，
- * 区间/通配/`^`/`~`/比较符/AND 已实现；OR 组合与预发布边界仍待补齐。</p>
+ * 区间/通配/`^`/`~`/比较符/AND/OR 组合与预发布次序已落地；构建元数据 {@code +} 排序细则待复核。</p>
  */
 public interface Version extends Comparable<Version> {
 
