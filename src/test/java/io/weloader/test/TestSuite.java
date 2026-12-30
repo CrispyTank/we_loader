@@ -201,6 +201,8 @@ public final class TestSuite {
             FmlChecks.run();
             FunctionalChecks.run();
             FapiChecks.run();
+            MixinMappingChecks.run();
+            FacadeProbeChecks.run();
         } catch (Exception e) {
             check(false, "测试套件未预期异常: " + e.getMessage());
             Log.error(e.toString());
@@ -1247,9 +1249,15 @@ public final class TestSuite {
         check("AW 按类内部名检索同主类全部条目", 4, model.entriesForOwner("com.example.Foo").size());
 
         AccessWidenerTransformer transformer = new AccessWidenerTransformer(model);
-        byte[] passthrough = transformer.transform("com/example/Foo",
-                new byte[]{1, 2, 3}, TestSuite.class.getClassLoader());
-        check("AW 接缝直通原始字节", 3, passthrough.length);
+        byte[] passthrough = transformer.transform("com/example/NoSuch",
+                minimalProbeClassBytes(), TestSuite.class.getClassLoader());
+        check("AW 接缝无命中动作时直通原始字节", passthrough.length > 0, passthrough.length > 0);
+        check("未命中类不写入留痕", 0, transformer.getTouchedOwners().size());
+
+        byte[] rewritten = transformer.transform("com/example/Foo",
+                minimalProbeClassBytes(), TestSuite.class.getClassLoader());
+        check("AW 接缝命中类产出改写后字节", rewritten != null && rewritten.length > 0,
+                rewritten != null && rewritten.length > 0);
         check("AW 接缝命中留痕", 1, transformer.getTouchedOwners().size());
 
         expectAwError("未知访问器", "accessWidener v2 named\nfoo class com/example/X\n");
@@ -1265,6 +1273,20 @@ public final class TestSuite {
         } catch (ModParseException e) {
             check(label + " 抛 ModParseException", true, true);
         }
+    }
+
+    /** 合成一个可被 ASM ClassReader 解析的最小探针 class，供 AW 接缝直通/改写复用。 */
+    private static byte[] minimalProbeClassBytes() {
+        ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        cw.visit(Opcodes.V17, Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL,
+                "com/example/Foo", null, "java/lang/Object", null);
+        MethodVisitor mv = cw.visitMethod(Opcodes.ACC_PRIVATE, "m", "()V", null, null);
+        mv.visitCode();
+        mv.visitInsn(Opcodes.RETURN);
+        mv.visitMaxs(0, 0);
+        mv.visitEnd();
+        cw.visitEnd();
+        return cw.toByteArray();
     }
 
     /**

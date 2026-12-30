@@ -3,6 +3,7 @@ package net.fabricmc.loader.api.metadata;
 import net.fabricmc.loader.api.Version;
 import net.fabricmc.loader.util.version.VersionParsingException;
 
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -148,9 +149,39 @@ public final class SemanticVersion implements Version {
         boolean aPre = !prereleaseKey.isEmpty();
         boolean bPre = !otherSem.prereleaseKey.isEmpty();
         if (aPre == bPre) {
-            return prereleaseKey.compareTo(otherSem.prereleaseKey);
+            return comparePrerelease(prereleaseKey, otherSem.prereleaseKey);
         }
         return aPre ? -1 : 1;
+    }
+
+    /** 预发布标识点分 token 比较：数值 token 按大整数，其余按词法；前缀相等时短序列更小。 */
+    private static int comparePrerelease(String a, String b) {
+        if (a.equals(b)) {
+            return 0;
+        }
+        String[] at = a.split("\\.");
+        String[] bt = b.split("\\.");
+        int n = Math.min(at.length, bt.length);
+        for (int i = 0; i < n; i++) {
+            int cmp = compareToken(at[i], bt[i]);
+            if (cmp != 0) {
+                return cmp;
+            }
+        }
+        return Integer.compare(at.length, bt.length);
+    }
+
+    private static int compareToken(String x, String y) {
+        boolean xNumeric = x.matches("\\d+");
+        boolean yNumeric = y.matches("\\d+");
+        if (xNumeric && yNumeric) {
+            return new BigInteger(x).compareTo(new BigInteger(y));
+        }
+        // SemVer 2.0：纯数字标识优先级低于含字母/连字符的标识。
+        if (xNumeric != yNumeric) {
+            return xNumeric ? -1 : 1;
+        }
+        return x.compareTo(y);
     }
 
     @Override

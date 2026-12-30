@@ -72,6 +72,16 @@
 - **编译器工具链（不随产物分发）**：`kotlin-compiler-embeddable`、`kotlin-reflect`、`kotlin-daemon-embeddable`、`kotlin-script-runtime`、`trove4j`、`annotations` 仅在离线构建期进入编译器类路径，不打入主 jar，也不进入源码包二进制清单；同样为 Apache-2.0。
 - **边界声明**：本项目不打包、不派生上游 `fabric-language-kotlin`（FLK）模组本体的 jar 或源码字节；主 jar 内不含任何 `fabric-language-kotlin` / FLK 包类。Kotlin 入口适配器为 WE 侧独立编写的兼容层（`io.weloader.core.compat.KotlinEntrypointResolver` 等），仅复用 vendored 的标准库运行时。
 
+### 2.7 ModMenu API 门面（自研接口壳，非上游分发）
+
+- 主 jar 内 `com/terraformersmc/modmenu/api/**` 为 WE 按上游 ModMenu API 全限定名独立编写的接口壳（`ModMenuApi`、`ConfigScreenFactory`、`ModConfigScreenFactory`）；签名取自 iris `1.7.6+mc1.20.1` 夹具 jar 的 `javap` 取证，方法体由 WE 自行实现，未复制、未反编译、未派生 ModMenu 上游源码。
+- 产物不打包 ModMenu 模组本体 jar 或其资源；真实配置界面渲染依赖运行时 ModMenu 模组与 MC `Screen` 类型，当前为占位门面，`BLOCKED-on-real-MC`。
+
+### 2.8 映射数据（Mojang / Fabric intermediary，不随产物再分发）
+
+- 本地 `mc-sdk/**/client-mappings.txt` 为官方 Mojang named→obf 映射；Fabric intermediary 构件 `net.fabricmc:intermediary:1.20.1:v2`（tiny v2）POM 未声明 license。
+- 本项目源码包 / 主 jar / dist / wiki **不含**任何真实 MC 映射样本或 intermediary blob；`io.weloader.resolve.mapping` 仅为解析文本的自研代码，测试夹具全部为虚构符号。映射数据仅在运行时从使用者本地 mc-sdk 路径加载，其再分发与使用须遵守对应上游许可口径。
+
 ## 3. 多许可证结构说明
 
 - **随产物分发**：WE 自有代码（MIT）+ vendored weave（Weave Custom License / `LicenseRef-Weave-Custom`）+ ASM（BSD-3-Clause）+ Kotlin stdlib/coroutines 运行时（Apache-2.0）。

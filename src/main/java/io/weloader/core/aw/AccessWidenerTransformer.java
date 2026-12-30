@@ -11,11 +11,13 @@ import java.util.List;
  *
  * <p>结构落地：挂载到模组加载器的 {@link ClassByteTransformer} 管线位；对命中模型声明的类，
  * 把条目归并为 {@link AwRewriteAction} 并记录探针留痕（类/字段/方法三类动作各可追溯）。
- * 当前字节直通（不修改访问符）。</p>
+ * 访问标志改写由 {@link AwAccessRewriter} 以 ASM 落地（public 提升 / 去 final / 可变字段），
+ * 合成类上离线可验。</p>
  *
- * <p>真实成员访问符改写（ASM 读写 public/protected/final、成员改名重映射）依赖真实 MC 类结构
- * 与官方映射，无头环境无法验证，标 {@code BLOCKED-on-real-MC}：{@link #isRealBytecodeRewriteEnabled()}
- * 恒为 {@code false}。管线挂接点：本类实现 {@link ClassByteTransformer}，由模组加载器在类定义前
+ * <p>真实成员访问符改写在真实 MC 类上的兼容性（父类可见性、桥接方法、接口默认方法、
+ * 官方映射）依赖真实 MC 类结构，无头环境无法验证，标 {@code BLOCKED-on-real-MC}：
+ * {@link #isRealBytecodeRewriteEnabled()} 恒为 {@code false}，表示运行链路未在真实 MC 类上
+ * 挂载改写。管线挂接点：本类实现 {@link ClassByteTransformer}，由模组加载器在类定义前
  * 接入；接入 weave/loader 主转换链路的登记位保留在加载器装配层。</p>
  */
 public final class AccessWidenerTransformer implements ClassByteTransformer {
@@ -55,8 +57,9 @@ public final class AccessWidenerTransformer implements ClassByteTransformer {
                 actionTraces.add(new ActionTrace(action.owner(), action.kind(), action.target(),
                         action.memberName(), action.descriptor(), action.detail()));
             }
+            return AwAccessRewriter.apply(original, actions);
         }
-        // 真实访问符改写 BLOCKED-on-real-MC：当前直通原始字节
+        // 无命中动作直通原始字节
         return original;
     }
 

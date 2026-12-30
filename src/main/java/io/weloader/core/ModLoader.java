@@ -40,6 +40,7 @@ import io.weloader.mod.ModMetadata;
 import io.weloader.mod.ModSide;
 import io.weloader.mod.ModState;
 import io.weloader.resolve.DependencyGraph;
+import io.weloader.resolve.FacadeClassRegistry;
 import io.weloader.util.Log;
 
 import java.io.IOException;
@@ -692,6 +693,9 @@ public final class ModLoader {
         Throwable root = unwrap(t);
         FailureKind kind = classify(root);
         String missingClass = kind == FailureKind.MISSING_CLASS ? resolveClassName(root) : null;
+        if (kind == FailureKind.MISSING_CLASS && FacadeClassRegistry.isProvidedFacadeClass(missingClass)) {
+            kind = FailureKind.FACADE;
+        }
         String reason = describeReason(root, missingClass);
         report.addSkip(String.valueOf(container.getSource().getFileName()),
                 container.getMetadata().getId(), stage, reason, root, kind, missingClass, null);

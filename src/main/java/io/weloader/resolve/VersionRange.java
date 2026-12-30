@@ -1,5 +1,6 @@
 package io.weloader.resolve;
 
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -22,9 +23,15 @@ import java.util.List;
  * 按点分 token 比较（数值 token 按数值、其余按词法），正式发布版高于预发布版。
  * 无法解析的版本串记为不满足，并给出可读原因。</p>
  *
- * <p>待复核：构建元数据 {@code +<build>} 按上游语义应不参与版本比较（本层剥离后忽略）；
- * 预发布数值 token 的前导零、超长数值等边界细则与上游 SemanticVersionImpl 的逐项对齐，
- * 留待真实链路复核，不在本层编造排序规则。</p>
+ * <p>边界细则（与 SemVer 2.0.0 对齐）：</p>
+ * <ul>
+ *   <li>构建元数据 {@code +<build>} 按 SemVer 不参与版本优先级比较，解析时剥离后忽略；
+ *       同版本带不同构建标识视为相等；</li>
+ *   <li>预发布数值 token 按数值比较（前导零归一为数值，如 {@code 01} 与 {@code 1} 相等），
+ *       超长数值按大整数比较，不回落词法；</li>
+ *   <li>通配段只允许出现在尾部：通配段之后再写固定段（如 {@code 1.*.3}）视为非法谓词；</li>
+ *   <li>OR 备选以 {@code ||} 连接，每个备选内部再按 AND/区间/比较符判定。</li>
+ * </ul>
  */
 public final class VersionRange {
 
@@ -178,6 +185,9 @@ public final class VersionRange {
         if (exact == null) {
             return "范围表达式无法解析: " + constraint;
         }
+        if (exact.malformedWildcard()) {
+            return "通配段后不得再写固定段（互嵌通配非法）: " + constraint;
+        }
         return matchesExact(actual, exact) ? null
                 : "要求精确版本 " + exact.raw + "，实际 " + actual.raw;
     }
@@ -237,6 +247,7 @@ public final class VersionRange {
         int[] seg = new int[3];
         boolean[] wild = new boolean[3];
         boolean hasWildcard = false;
+        boolean malformedWildcard = false;
         for (int i = 0; i < 3; i++) {
             if (i < parts.length) {
                 String token = parts[i].trim();
@@ -245,6 +256,10 @@ public final class VersionRange {
                     seg[i] = -1;
                     hasWildcard = true;
                 } else {
+                    if (hasWildcard) {
+                        // 通配段之后再写固定段：互嵌通配，非法谓词
+                        malformedWildcard = true;
+                    }
                     try {
                         seg[i] = Integer.parseInt(token);
                     } catch (NumberFormatException e) {
@@ -260,7 +275,7 @@ public final class VersionRange {
                 seg[i] = -1;
             }
         }
-        return new Parsed(seg[0], seg[1], seg[2], wild, pre, raw.trim(), hasWildcard);
+        return new Parsed(seg[0], seg[1], seg[2], wild, pre, raw.trim(), hasWildcard, malformedWildcard);
     }
 
     /**
@@ -279,7 +294,7 @@ public final class VersionRange {
                 return false;
             }
         }
-        if (!exact.pre.isEmpty() && !actual.pre.equals(exact.pre)) {
+        if (!exact.pre.isEmpty() && comparePrerelease(actual.pre, exact.pre) != 0) {
             return false;
         }
         return true;
@@ -330,12 +345,11 @@ public final class VersionRange {
         boolean xNumeric = x.matches("\\d+");
         boolean yNumeric = y.matches("\\d+");
         if (xNumeric && yNumeric) {
-            try {
-                return Integer.compare(Integer.parseInt(x), Integer.parseInt(y));
-            } catch (NumberFormatException e) {
-                // 超长数值回落词法（待复核：上游按大数细则处理）
-                return x.compareTo(y);
-            }
+            return new BigInteger(x).compareTo(new BigInteger(y));
+        }
+        // SemVer 2.0：纯数字标识优先级低于含字母/连字符的标识。
+        if (xNumeric != yNumeric) {
+            return xNumeric ? -1 : 1;
         }
         return x.compareTo(y);
     }
@@ -349,9 +363,10 @@ public final class VersionRange {
         private final String pre;
         private final String raw;
         private final boolean hasWildcard;
+        private final boolean malformedWildcard;
 
         private Parsed(int major, int minor, int patch, boolean[] wild, String pre,
-                        String raw, boolean hasWildcard) {
+                       String raw, boolean hasWildcard, boolean malformedWildcard) {
             this.major = major;
             this.minor = minor;
             this.patch = patch;
@@ -359,6 +374,7 @@ public final class VersionRange {
             this.pre = pre;
             this.raw = raw;
             this.hasWildcard = hasWildcard;
+            this.malformedWildcard = malformedWildcard;
         }
 
         int seg(int i) {
@@ -374,6 +390,13 @@ public final class VersionRange {
          */
         public boolean hasWildcard() {
             return hasWildcard;
+        }
+
+        /**
+         * @return 通配段后再写固定段（互嵌通配），谓词非法
+         */
+        public boolean malformedWildcard() {
+            return malformedWildcard;
         }
     }
 }

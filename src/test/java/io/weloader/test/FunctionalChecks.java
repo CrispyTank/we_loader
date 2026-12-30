@@ -21,6 +21,12 @@ import net.fabricmc.loader.api.Version;
 import net.fabricmc.loader.api.metadata.ModDependency;
 import net.fabricmc.loader.api.metadata.SemanticVersion;
 import net.fabricmc.loader.api.metadata.VersionPredicate;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassVisitor;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.FieldVisitor;
+import org.objectweb.asm.MethodVisitor;
+import org.objectweb.asm.Opcodes;
 
 import java.util.List;
 
@@ -85,6 +91,39 @@ public final class FunctionalChecks {
         // 构建元数据 + 本层剥离忽略（排序细则待复核，不编造）
         TestSuite.recordCheck(VersionRange.matches("1.0.0", "1.0.0+build.1"),
                 "构建元数据不参与相等比较（忽略 +build，细则待复核）");
+        TestSuite.recordCheck(VersionRange.matches("1.0.0+build.2", "1.0.0"),
+                "谓词带构建元数据、版本不带：忽略构建元数据仍相等");
+        TestSuite.recordCheck(VersionRange.matches("1.0.0+build.2", "1.0.0+build.9"),
+                "两侧构建元数据不同不参与次序比较，视为相等");
+
+        // 预发布数值 token：前导零归一为数值，超长数值按大整数比较
+        TestSuite.recordCheck(VersionRange.matches("1.0.0-1", "1.0.0-01"),
+                "预发布数值 token 前导零与等值数值相等");
+        TestSuite.recordCheck(VersionRange.matches(">=1.0.0-2", "1.0.0-10"),
+                "预发布数值 token 按数值比较：2 ≤ 10 满足 >= 基线");
+        TestSuite.recordCheck(!VersionRange.matches(">=1.0.0-10", "1.0.0-2"),
+                "预发布数值 token 反向：2 < 10 不满足 >= 基线");
+        TestSuite.recordCheck(VersionRange.matches(">=1.0.0-2",
+                "1.0.0-100000000000000000000000"),
+                "超长预发布数值按大整数比较，不回落词法");
+        TestSuite.recordCheck(SemanticVersion.parse("1.0.0-01").compareTo(SemanticVersion.parse("1.0.0-1")) == 0,
+                "语义门面：预发布前导零数值相等");
+        TestSuite.recordCheck(SemanticVersion.parse("1.0.0-10").compareTo(SemanticVersion.parse("1.0.0-2")) > 0,
+                "语义门面：预发布数值 10 > 2");
+        TestSuite.recordCheck(SemanticVersion.parse("1.0.0-1").compareTo(SemanticVersion.parse("1.0.0-alpha")) < 0,
+                "SemVer：纯数字预发布标识优先级低于字母标识");
+        TestSuite.recordCheck(!VersionRange.matches(">=1.0.0-alpha", "1.0.0-1"),
+                "混合标识：数字标识 1 低于字母 alpha，不满足 >=alpha 基线");
+        TestSuite.recordCheck(VersionRange.matches(">=1.0.0-1", "1.0.0-alpha"),
+                "混合标识：字母 alpha 高于数字 1，满足 >=1 基线");
+
+        // 互嵌通配：通配段之后再写固定段为非法谓词
+        TestSuite.recordCheck(VersionRange.explain("1.*.3", "1.0.3") != null,
+                "通配段后写固定段 1.*.3 判为非法谓词");
+        TestSuite.recordCheck(VersionRange.explain("1.2.*.3", "1.2.0.3") != null,
+                "互嵌通配 1.2.*.3 判为非法谓词");
+        TestSuite.recordCheck(VersionRange.matches("1.2.*", "1.2.3"),
+                "尾部通配 1.2.* 仍合法（回归）");
 
         // 门面 OR 组合：谓词串内 || 与集合 OR 备选
         VersionPredicate orPredicate = VersionPredicate.parse(">=1.0.0 <1.5.0 || >=2.0.0");
@@ -121,9 +160,11 @@ public final class FunctionalChecks {
                 "extendable 方法条目归并为 REMOVE_RESTRICTION");
 
         AccessWidenerTransformer transformer = new AccessWidenerTransformer(model);
-        byte[] passthrough = transformer.transform("com/example/Foo",
-                new byte[]{1, 2, 3}, FunctionalChecks.class.getClassLoader());
-        TestSuite.recordCheck(passthrough.length == 3, "AW 接缝直通原始字节");
+        byte[] original = syntheticFooClass();
+        byte[] rewritten = transformer.transform("com/example/Foo", original,
+                FunctionalChecks.class.getClassLoader());
+        TestSuite.recordCheck(rewritten != null && rewritten.length > 0,
+                "AW ASM 改写产出合法 class 字节");
         TestSuite.recordCheck(transformer.getTouchedOwners().size() == 1, "AW 接缝命中类留痕");
 
         List<AccessWidenerTransformer.ActionTrace> traces = transformer.getActionTraces();
@@ -135,12 +176,95 @@ public final class FunctionalChecks {
         TestSuite.recordCheck(traces.stream().anyMatch(t -> t.target() == AccessWidenerEntry.TargetType.METHOD),
                 "AW 留痕含方法动作");
         TestSuite.recordCheck(!transformer.isRealBytecodeRewriteEnabled(),
-                "真实访问符改写未启用（BLOCKED-on-real-MC）");
+                "真实 MC 类访问符改写未挂载（BLOCKED-on-real-MC）；ASM 改写路径仅合成目标离线可验");
+
+        CapturedFlags after = captureFlags(rewritten);
+        TestSuite.recordCheck((after.fieldAccess("fieldI", "Z") & Opcodes.ACC_PUBLIC) != 0,
+                "AW accessible 字段提升为 public");
+        TestSuite.recordCheck((after.fieldAccess("fieldI", "Z") & Opcodes.ACC_FINAL) == 0,
+                "AW mutable 字段剥离 final");
+        TestSuite.recordCheck((after.methodAccess("m", "()V") & Opcodes.ACC_PUBLIC) != 0,
+                "AW extendable 方法提升为 public");
+        TestSuite.recordCheck((after.methodAccess("m", "()V") & Opcodes.ACC_FINAL) == 0,
+                "AW extendable 方法剥离 final");
+        TestSuite.recordCheck((after.classAccess() & Opcodes.ACC_PUBLIC) != 0,
+                "AW accessible 类提升为 public");
 
         // 改名动作预留接缝：当前语法不发射，动作模型可构造
         AwRewriteAction rename = AwRewriteAction.rename(
                 AccessWidenerEntry.TargetType.METHOD, "com/example/Foo", "old", "()V", "new");
         TestSuite.recordCheck(rename.kind() == AwRewriteAction.Kind.RENAME_MEMBER, "RENAME_MEMBER 接缝动作可构造");
+    }
+
+    /** 合成一个含 private final 字段与 private 方法的最小 class，供 AW 改写前后比对。 */
+    private static byte[] syntheticFooClass() {
+        ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        cw.visit(Opcodes.V17, Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL, "com/example/Foo",
+                null, "java/lang/Object", null);
+        FieldVisitor fv = cw.visitField(Opcodes.ACC_PRIVATE | Opcodes.ACC_FINAL,
+                "fieldI", "Z", null, null);
+        fv.visitEnd();
+        MethodVisitor mv = cw.visitMethod(Opcodes.ACC_PRIVATE, "m", "()V", null, null);
+        mv.visitCode();
+        mv.visitInsn(Opcodes.RETURN);
+        mv.visitMaxs(0, 0);
+        mv.visitEnd();
+        cw.visitEnd();
+        return cw.toByteArray();
+    }
+
+    /** 读取 class 字节，捕获类/字段/方法访问标志供断言。 */
+    private static CapturedFlags captureFlags(byte[] bytes) {
+        CapturedFlags out = new CapturedFlags();
+        new ClassReader(bytes).accept(new ClassVisitor(Opcodes.ASM9) {
+            @Override
+            public void visit(int version, int access, String name, String signature,
+                              String superName, String[] interfaces) {
+                out.classAccess = access;
+            }
+
+            @Override
+            public FieldVisitor visitField(int access, String name, String descriptor,
+                                           String signature, Object value) {
+                out.fieldAccess(name, descriptor, access);
+                return super.visitField(access, name, descriptor, signature, value);
+            }
+
+            @Override
+            public MethodVisitor visitMethod(int access, String name, String descriptor,
+                                             String signature, String[] exceptions) {
+                out.methodAccess(name, descriptor, access);
+                return super.visitMethod(access, name, descriptor, signature, exceptions);
+            }
+        }, 0);
+        return out;
+    }
+
+    /** 捕获的访问标志快照（测试探针，不对外暴露）。 */
+    private static final class CapturedFlags {
+        private int classAccess;
+        private final java.util.Map<String, Integer> fields = new java.util.HashMap<>();
+        private final java.util.Map<String, Integer> methods = new java.util.HashMap<>();
+
+        int classAccess() {
+            return classAccess;
+        }
+
+        void fieldAccess(String name, String descriptor, int access) {
+            fields.put(name + descriptor, access);
+        }
+
+        int fieldAccess(String name, String descriptor) {
+            return fields.getOrDefault(name + descriptor, 0);
+        }
+
+        void methodAccess(String name, String descriptor, int access) {
+            methods.put(name + descriptor, access);
+        }
+
+        int methodAccess(String name, String descriptor) {
+            return methods.getOrDefault(name + descriptor, 0);
+        }
     }
 
     // ---------- 3. Kotlin / FLK 遗留 ----------

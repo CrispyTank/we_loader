@@ -13,7 +13,7 @@
 - **兼容门面批量对齐（收口轮）**：总线按 EventBus 8.0.5 证据对齐（8 个 `addListener` 重载、`post` 返回事件本身、`EventPriority` 序位、`@SubscribeEvent` 成员）；FML/neoforgespi 门面按 FancyModLoader 源码补齐 `IModInfo/ModInfo`、生命周期事件、配置/扩展点/IMC/文件扫描记录/语言适配器等公开成员；版本谓词支持 OR 组合、预发布判定、通配主版本；AW 落地字节码改写接缝（动作留痕）；Kotlin 补挂起函数判定位/FLK 适配器注册位/模块可见性分类/Neo Kotlin 占位；补 `retransformClasses` 二次挂载接缝。MC 运行时层补齐 79 个 NeoForge 客户端事件壳与 45 个 Fabric `deprecated/` 旧版回调壳，现役 fapi/neo 事件按上游源码方法级镜像；MC 对象仍 `Object`/泛型占位，绑定真实 MC 对象的方法均为占位接缝并标注 `BLOCKED-on-real-MC（无头环境未验证）`。
 - **离屏测试全绿**：内置测试套件共 **715 项检查全部通过**（上一轮基线 669 不回归，本轮净增 46，含正例与负例，结果见 `dist/test-results.txt`）。
 - **Fabric API 提供面登记**：自研门面中真实存在对应包的上游 Fabric API 模块 id 与 `fabric-api` 元模块登记为加载器内置提供，依赖解析阶段放行，不再误判 MISSING_DEP；版本谓词按我方名义门面版本 `2.5.0` 判定（名义对齐，不代表与上游 0.92.x 功能等价）。未登记门面包的模块仍判缺失；跨模组依赖（如 iris→sodium）仍按真实模组依赖处理。门面为 API 签名层，方法体多为委托占位，真实运行时/重映射/Mixin 缺口仍 BLOCKED-on-real-MC，详见 `wiki/08-兼容层说明.md`。
-- **取证轮解析/隔离补强**：TOML 三引号多行串与点分子表解析；版本谓词单段通配（`0.5.x` 命中 beta/build 后缀版本）；`modmenu`/`jei_mod_plugin` 等非标准入口键保留原始键名登记；FML/NeoForge 元数据读出依赖的 mandatory/versionRange/ordering/side；失败按 `PARSE/RESOLVE/MISSING_DEP/MISSING_CLASS/FACADE/RUNTIME/OTHER` 结构化归类，记录缺失依赖 id 与解析不到的类名，单模组隔离不拖垮其余。真实 Fabric/NeoForge 运行时、Mixin/AW 改写、intermediary 重映射与渲染/世界机制仍为 BLOCKED-on-real-MC 缺口，详见 `wiki/08-兼容层说明.md`。
+- **取证轮解析/隔离补强**：TOML 三引号多行串与点分子表解析；版本谓词单段通配（`0.5.x` 命中 beta/build 后缀版本）；`modmenu`/`jei_mod_plugin` 等非标准入口键保留原始键名登记；FML/NeoForge 元数据读出依赖的 mandatory/versionRange/ordering/side；失败按 `PARSE/RESOLVE/MISSING_DEP/MISSING_CLASS/FACADE/RUNTIME/OTHER` 结构化归类，记录缺失依赖 id 与解析不到的类名，单模组隔离不拖垮其余。真实 Fabric/NeoForge 运行时、MC 类注入与渲染/世界机制仍为 BLOCKED-on-real-MC；离线已落地的 AW 字节改写、Mixin 兼容子集、intermediary 解析器均只在合成目标验证，全量 A/B/C 分类见 `wiki/13-未实现项分类清单.md`。
 - **真机探针状态（边界如实标注）**：无头 1.20.1 真实 MC JVM 内两条 JVM 钩子绑定均已挂载——标题屏 HEAD 回调在标题屏叠加入口按钮（日志「模组入口按钮已挂载到标题屏」），加载屏 RETURN 回调注册纹理并在 Mojang 加载屏右下角绘制 WE 图标（日志「加载屏图标纹理已注册」，附截图）；面板视图模型已加载 3 条例子模组（日志「模组面板已打开，条目 3，选中 0」）。面板 overlay 帧在无头截屏内未截到展开态，条目切换/搜索/完成关闭等点击交互仍待真机复核；标题屏在资源重载后会被框架二次 `init()`（先 `clearWidgets` 清空三表再重建 vanilla 挂件），hook 按当前渲染列表成员身份幂等重挂；关闭面板时从渲染/挂件/旁白三表按身份移除我方挂件，重开生成全新面板，不残留旧实例与文字——该幂等/清理语义以代码与探针为准。
 
 ## 目录布局
@@ -177,6 +177,7 @@ dist/WE-Loader-2.5.0-dist.zip
 - **注入注册与匹配**：Agent 运行时保存 `Instrumentation` 并持有单条 `WeaveJvmTransformer`；匹配器命中标题屏 `euw`，不命中 Screen `euq` 与具名 MC 类。2.5.0 两条绑定仅在合成目标探针下验证命中/留痕，真实 MC JVM 内的类改写待真机复测。
 - **字节码留痕**：合成 `euw` 类（含 `b()V`）喂入 transformer，记录一条留痕、`modified=true`、前后长度非零；无关类直通且不记命中。
 - **分发包清单**：版本清单 JSON 字段完整（id、inheritsFrom、mainClass、libraries、arguments、mods）。
+- **兼容门面收口（离线合成目标）**：ModMenu API 门面（`com.terraformersmc.modmenu.api.*`）自研签名并归入提供面；AW 访问符经 ASM 在合成类上真实改写并回读断言；最小 Mixin 兼容子集（`@Mixin` 目标解析、`@Inject` HEAD/RETURN 映射到 weave 接缝）离线绑定登记；intermediary tiny v2 解析器（intermediary↔obf）合成夹具自测；版本谓词 OR/预发布数值/构建元数据/互嵌通配边角补齐。真实 MC 类注入与渲染/世界/实体求值仍 `BLOCKED-on-real-MC`，详见 `wiki/13-未实现项分类清单.md`。
 
 ## 元数据惯例、版本范围与错误隔离
 
@@ -197,7 +198,7 @@ dist/WE-Loader-2.5.0-dist.zip
 | `[a,b]` / `(a,b)` | 闭/开区间（括号可混合） |
 | `>=1.0.0, <2.0.0` | 逗号多条件 AND |
 
-版本按主/次/补丁分段数值比较，预发布后缀在分段相等时词法比较；无法解析的版本记为不满足并给出可读原因。
+版本按主/次/补丁分段数值比较；预发布后缀按点分 token 数值比较（前导零归一、超长数值按大整数比较），构建元数据 `+<build>` 剥离忽略、不参与次序；互嵌通配（通配段后再写固定段）判非法谓词；无法解析的版本记为不满足并给出可读原因。
 
 ### 坏模组隔离与严格模式
 
@@ -304,7 +305,7 @@ defineClass 定义到模组加载器
 ## 残余风险
 
 - 未与真实 Minecraft 客户端联调，世界/注册表挂接点尚未对接；
-- 版本谓词已实现区间开合、通配段、`^`/`~`/比较符与逗号 AND；OR 组合、预发布边界、通配主版本的完整 Maven 语义仍未覆盖。
+- 版本谓词已实现区间开合、通配段、`^`/`~`/比较符、逗号 AND、OR 组合、通配主版本、预发布数值次序（前导零/大整数）、构建元数据忽略与互嵌通配拒绝；完整 Maven 版本区间与预发布元数据边角仍以真实 Maven 语义为准，未覆盖边界列入 B/C 分类清单。
 - 类隔离基于 URLClassLoader 委派层级，未启用 SecurityManager / 模块沙箱，模组代码仍具备 JVM 同等权限；
 - 字节码转换链路经有效性门禁校验；2.5.0 两条 JVM 绑定仅在合成目标与既有 E2E 探针下通过，未在真实 MC JVM 复测。未覆盖：行按钮交互未测；复杂类结构下织入完整性与跨加载器挂件派发仍待真机复核。
 - **B2 运行时门面为引用层占位**：现役 Fabric API / NeoForge 事件门面（含 79 个客户端事件、45 个 `deprecated/` 旧版回调）已按上游源码做方法级镜像（公开方法/构造器/字段/枚举/继承链/可取消标记对齐），但 MC 对象访问器与回调形参在无头环境仍以 `Object`/泛型占位，方法体未落地 MC 类型；事件静态 `Event` 字段初始化为占位 null，未挂真实总线派发；依赖真实 MC Registry、世界、实体、物品/方块、网络、命令、渲染、客户端输入、声音、粒子、资源/数据生成的回调与求值均 `BLOCKED-on-real-MC（无头环境未验证）`，文档与回报不得视为已落地或已实测。仍有 23 个 NeoForge 注册位/事件候选（网络 payload、数据地图、数据包、权限等）与部分 FML 内部 SPI 列待复核，签名未提取前不编造。

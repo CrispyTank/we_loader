@@ -97,15 +97,15 @@
 [BOOT] [INFO] CHECK OK: 可取消事件取消标志在派发后保留
 [BOOT] [INFO] --- 测试组 6：类隔离 ---
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate15069785921858975383/one/src/probe/Shared.java
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate956246824826074758/one/src/probe/Shared.java
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate15069785921858975383/two/src/probe/Shared.java
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate956246824826074758/two/src/probe/Shared.java
 [BOOT] [INFO] CHECK OK: 同名类分属不同模组加载器，不串类
 [BOOT] [INFO] CHECK OK: 第一个模组探针类标记正确: ONE
 [BOOT] [INFO] CHECK OK: 核心 API 类通过父加载器委派对模组可见
 [BOOT] [INFO] --- 测试组 10：weave 适配器接入 ---
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-weave7058943357814968429/src/probe/weave/TargetPojo.java
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-weave17121517195238339004/src/probe/weave/TargetPojo.java
 [BOOT] [INFO] 注册注入器: weave-adapter
 [BOOT] [INFO] CHECK OK: 适配器注册一条 interceptor 绑定
 [BOOT] [INFO] weave 适配器已挂载模组加载器: weave-fixture
@@ -354,7 +354,9 @@
 [BOOT] [INFO] CHECK OK: AW 解析命名空间
 [BOOT] [INFO] CHECK OK: AW 解析条目数
 [BOOT] [INFO] CHECK OK: AW 按类内部名检索同主类全部条目
-[BOOT] [INFO] CHECK OK: AW 接缝直通原始字节
+[BOOT] [INFO] CHECK OK: AW 接缝无命中动作时直通原始字节
+[BOOT] [INFO] CHECK OK: 未命中类不写入留痕
+[BOOT] [INFO] CHECK OK: AW 接缝命中类产出改写后字节
 [BOOT] [INFO] CHECK OK: AW 接缝命中留痕
 [BOOT] [INFO] CHECK OK: 未知访问器 抛 ModParseException
 [BOOT] [INFO] CHECK OK: 未知目标类型 抛 ModParseException
@@ -362,8 +364,8 @@
 [BOOT] [INFO] CHECK OK: 缺少头行 抛 ModParseException
 [BOOT] [INFO] --- 测试组 14：坏模组隔离与加载报告 ---
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate-mods15051458900281177663/good-src/src/probe/GoodMod.java
-[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods15051458900281177663（游戏版本 1.20.1）
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate-mods310846046434318991/good-src/src/probe/GoodMod.java
+[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods310846046434318991（游戏版本 1.20.1）
 [DISCOVER] [ERROR] 模组解析失败，已跳过: bad-json，原因: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] 识别模组: good（WE，1.0.0）
 [DISCOVER] [WARN] 未识别为 WE / Fabric / NeoForge 模组，已跳过: good-src
@@ -387,14 +389,14 @@
 [BOOT] [INFO] CHECK OK: 坏 JSON 记录在 DISCOVER 阶段
 [BOOT] [INFO] CHECK OK: 错误计数等于跳过记录数: 2
 [BOOT] [INFO] 执行关闭钩子，释放模组资源
-[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods15051458900281177663（游戏版本 1.20.1）
+[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods310846046434318991（游戏版本 1.20.1）
 [DISCOVER] [ERROR] 模组解析失败，已跳过: bad-json，原因: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] CHECK OK: 严格模式首个失败即中断: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] --- 测试组 7：畸形拒绝 ---
 [DISCOVER] [INFO] CHECK OK: 坏 JSON 抛出 ModParseException: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] CHECK OK: 缺 id 报错指向 id 字段: Fabric 模组缺少必填字段: id
 [DISCOVER] [INFO] CHECK OK: 缺 modId 报错指向 modId 字段: NeoForge 模组缺少必填字段: modId
-[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-malformed4612325968450298686/missingclass（游戏版本 1.20.1）
+[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-malformed3808567415823075527/missingclass（游戏版本 1.20.1）
 [DISCOVER] [INFO] 识别模组: missing-class-mod（WE，1.0.0）
 [DISCOVER] [INFO] 发现完成，共 1 个模组，跳过 0 个
 [DISCOVER] [INFO] 依赖解析完成，加载顺序: [missing-class-mod]
@@ -435,7 +437,7 @@
 [LOAD] [INFO] CHECK OK: flywheel 侧别
 [LOAD] [INFO] CHECK OK: jei 可选依赖
 [LOAD] [INFO] --- 测试组 14c：失败结构化归类与隔离 ---
-[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-classify5544346720935186456（游戏版本 1.20.1）
+[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-classify8343339097776863747（游戏版本 1.20.1）
 [DISCOVER] [ERROR] 模组解析失败，已跳过: bad，原因: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] 识别模组: dep-miss（WE，1.0.0）
 [DISCOVER] [INFO] 识别模组: miss（WE，1.0.0）
@@ -452,42 +454,42 @@
 [LOAD] [INFO] CHECK OK: 依赖缺失隔离不影响其余模组继续加载
 [BOOT] [INFO] 执行关闭钩子，释放模组资源
 [BOOT] [INFO] --- 测试组 14d：Fabric API 提供面解析放行 ---
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-block-view-api-v2
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-key-binding-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-entity-events-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-convention-tags-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-biome-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-item-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-lifecycle-events-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-transfer-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-renderer-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-command-api-v2
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-command-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-gametest-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-item-group-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-recipe-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-screen-handler-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-data-generation-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-rendering-fluids-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-resource-conditions-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-game-rule-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-particles-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-blockrenderlayer-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-sound-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-object-builder-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-block-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-rendering-v1
 [BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-loot-api-v2
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-screen-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-api-lookup-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-data-attachment-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-message-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-model-loading-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-client-tags-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-dimensions-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-mining-level-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-networking-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-rendering-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-block-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-object-builder-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-sound-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-blockrenderlayer-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-particles-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-game-rule-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-resource-conditions-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-rendering-fluids-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-data-generation-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-screen-handler-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-recipe-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-item-group-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-gametest-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-command-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-command-api-v2
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-renderer-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-transfer-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-lifecycle-events-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-item-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-biome-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-convention-tags-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-entity-events-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-key-binding-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-block-view-api-v2
 [BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-rendering-data-attachment-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-networking-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-mining-level-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-dimensions-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-client-tags-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-model-loading-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-message-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-data-attachment-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-api-lookup-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-screen-api-v1
 [BOOT] [INFO] CHECK OK: 未登记模块无门面包映射
 [BOOT] [INFO] CHECK OK: fabric-api 元模块视为已提供
 [BOOT] [INFO] CHECK OK: 跨模组依赖 sodium 不属于提供面
@@ -495,7 +497,7 @@
 [BOOT] [INFO] CHECK OK: minecraft 运行环境视为已提供
 [BOOT] [INFO] CHECK OK: 已提供 Fabric API 依赖在解析阶段放行
 [BOOT] [INFO] CHECK OK: 缺失报错包含未登记模块 id: 模组 [ghost-mod] 依赖缺失: [fabric-unknown-module-v1]，该模组未出现在 mods 目录中
-[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-fapi-provided4889465516107677378（游戏版本 1.20.1）
+[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-fapi-provided16010722392823194008（游戏版本 1.20.1）
 [DISCOVER] [INFO] 识别模组: miss-mod（WE，1.0.0）
 [DISCOVER] [INFO] 识别模组: ok-mod（WE，1.0.0）
 [DISCOVER] [INFO] 发现完成，共 2 个模组，跳过 0 个
@@ -776,6 +778,20 @@
 [DISCOVER] [INFO] CHECK OK: 开区间不含下界
 [DISCOVER] [INFO] CHECK OK: 开区间不含上界
 [DISCOVER] [INFO] CHECK OK: 构建元数据不参与相等比较（忽略 +build，细则待复核）
+[DISCOVER] [INFO] CHECK OK: 谓词带构建元数据、版本不带：忽略构建元数据仍相等
+[DISCOVER] [INFO] CHECK OK: 两侧构建元数据不同不参与次序比较，视为相等
+[DISCOVER] [INFO] CHECK OK: 预发布数值 token 前导零与等值数值相等
+[DISCOVER] [INFO] CHECK OK: 预发布数值 token 按数值比较：2 ≤ 10 满足 >= 基线
+[DISCOVER] [INFO] CHECK OK: 预发布数值 token 反向：2 < 10 不满足 >= 基线
+[DISCOVER] [INFO] CHECK OK: 超长预发布数值按大整数比较，不回落词法
+[DISCOVER] [INFO] CHECK OK: 语义门面：预发布前导零数值相等
+[DISCOVER] [INFO] CHECK OK: 语义门面：预发布数值 10 > 2
+[DISCOVER] [INFO] CHECK OK: SemVer：纯数字预发布标识优先级低于字母标识
+[DISCOVER] [INFO] CHECK OK: 混合标识：数字标识 1 低于字母 alpha，不满足 >=alpha 基线
+[DISCOVER] [INFO] CHECK OK: 混合标识：字母 alpha 高于数字 1，满足 >=1 基线
+[DISCOVER] [INFO] CHECK OK: 通配段后写固定段 1.*.3 判为非法谓词
+[DISCOVER] [INFO] CHECK OK: 互嵌通配 1.2.*.3 判为非法谓词
+[DISCOVER] [INFO] CHECK OK: 尾部通配 1.2.* 仍合法（回归）
 [DISCOVER] [INFO] CHECK OK: 门面 OR 谓词命中 1.2.0
 [DISCOVER] [INFO] CHECK OK: 门面 OR 谓词不命中 1.6.0
 [DISCOVER] [INFO] CHECK OK: 依赖谓词集合 OR：任一支命中即通过
@@ -786,13 +802,18 @@
 [DISCOVER] [INFO] CHECK OK: accessible 字段条目归并为 ADD_ACCESS
 [DISCOVER] [INFO] CHECK OK: mutable 字段条目归并为 REMOVE_RESTRICTION
 [DISCOVER] [INFO] CHECK OK: extendable 方法条目归并为 REMOVE_RESTRICTION
-[DISCOVER] [INFO] CHECK OK: AW 接缝直通原始字节
+[DISCOVER] [INFO] CHECK OK: AW ASM 改写产出合法 class 字节
 [DISCOVER] [INFO] CHECK OK: AW 接缝命中类留痕
 [DISCOVER] [INFO] CHECK OK: AW 动作留痕覆盖类/字段/方法三类
 [DISCOVER] [INFO] CHECK OK: AW 留痕含类动作
 [DISCOVER] [INFO] CHECK OK: AW 留痕含字段动作
 [DISCOVER] [INFO] CHECK OK: AW 留痕含方法动作
-[DISCOVER] [INFO] CHECK OK: 真实访问符改写未启用（BLOCKED-on-real-MC）
+[DISCOVER] [INFO] CHECK OK: 真实 MC 类访问符改写未挂载（BLOCKED-on-real-MC）；ASM 改写路径仅合成目标离线可验
+[DISCOVER] [INFO] CHECK OK: AW accessible 字段提升为 public
+[DISCOVER] [INFO] CHECK OK: AW mutable 字段剥离 final
+[DISCOVER] [INFO] CHECK OK: AW extendable 方法提升为 public
+[DISCOVER] [INFO] CHECK OK: AW extendable 方法剥离 final
+[DISCOVER] [INFO] CHECK OK: AW accessible 类提升为 public
 [DISCOVER] [INFO] CHECK OK: RENAME_MEMBER 接缝动作可构造
 [DISCOVER] [INFO] CHECK OK: suspend 描述符含 Continuation 尾参识别为挂起入口
 [DISCOVER] [INFO] CHECK OK: 普通方法描述符不识别为挂起入口
@@ -849,4 +870,64 @@
 [DISCOVER] [INFO] CHECK OK: MappingResolver 为接口
 [DISCOVER] [INFO] CHECK OK: MappingResolver 六个映射访问器齐全
 [DISCOVER] [INFO] CHECK OK: MappingResolver 保留 EMPTY 占位
-[DISCOVER] [INFO] ===== 测试结束: 715 项检查, 0 项失败 =====
+[DISCOVER] [INFO] CHECK OK: Mixin 子集登记两条 interceptor 绑定，实际 2
+[DISCOVER] [INFO] CHECK OK: 快照保留两条绑定记录，实际 2
+[DISCOVER] [INFO] CHECK OK: HEAD 绑定目标内部名正确: probe/mixin/TargetPojo
+[DISCOVER] [INFO] CHECK OK: HEAD 绑定方法名正确
+[DISCOVER] [INFO] CHECK OK: HEAD 绑定描述符正确: ()Ljava/lang/String;
+[DISCOVER] [INFO] CHECK OK: HEAD 注入点为 HEAD
+[DISCOVER] [INFO] CHECK OK: HEAD 派生阶段 BEFORE_TARGET，实际 BEFORE_TARGET
+[DISCOVER] [INFO] CHECK OK: HEAD 派生 HookKind.HEAD
+[DISCOVER] [INFO] CHECK OK: RETURN 绑定描述符正确: ()V
+[DISCOVER] [INFO] CHECK OK: RETURN 注入点为 RETURN
+[DISCOVER] [INFO] CHECK OK: RETURN 派生阶段 AFTER_TARGET，实际 AFTER_TARGET
+[DISCOVER] [INFO] CHECK OK: RETURN 派生 HookKind.RETURN_MODIFY
+[DISCOVER] [INFO] CHECK OK: 空 Mixin 目标被拒绝
+[DISCOVER] [INFO] CHECK OK: 未知 @At 注入点被拒绝
+[DISCOVER] [INFO] CHECK OK: 未知阶段名被拒绝
+[DISCOVER] [INFO] CHECK OK: 空方法描述符被拒绝
+[DISCOVER] [INFO] CHECK OK: 解析出两个类条目，实际 2
+[DISCOVER] [INFO] CHECK OK: 解析出四个字段条目，实际 4
+[DISCOVER] [INFO] CHECK OK: 解析出两个方法条目，实际 2
+[DISCOVER] [INFO] CHECK OK: class_1 → obf aaa，实际 aaa
+[DISCOVER] [INFO] CHECK OK: aaa → intermediary class_1，实际 class_1
+[DISCOVER] [INFO] CHECK OK: class_2 → obf bbb
+[DISCOVER] [INFO] CHECK OK: bbb → intermediary class_2
+[DISCOVER] [INFO] CHECK OK: 字段 aaa/Laaa;/fieldA → fieldB
+[DISCOVER] [INFO] CHECK OK: 字段 class_1/Laaa;/fieldB → fieldA
+[DISCOVER] [INFO] CHECK OK: 字段 bbb/Lbbb;/fieldC → fieldD
+[DISCOVER] [INFO] CHECK OK: 同名字段按描述符 Laaa; 解析为 dupA
+[DISCOVER] [INFO] CHECK OK: 同名字段按描述符 I 解析为 dupB
+[DISCOVER] [INFO] CHECK OK: 方法 aaa/()V/methodA → methodB
+[DISCOVER] [INFO] CHECK OK: 方法 class_1/()V/methodB → methodA
+[DISCOVER] [INFO] CHECK OK: 方法 bbb/()I/methodC → methodD
+[DISCOVER] [INFO] CHECK OK: 未知类 intermediary 未命中返回 null
+[DISCOVER] [INFO] CHECK OK: 未知类 obf 未命中返回 null
+[DISCOVER] [INFO] CHECK OK: 未知字段未命中返回 null
+[DISCOVER] [INFO] CHECK OK: 未知方法未命中返回 null
+[DISCOVER] [INFO] CHECK OK: 未知头行被拒绝
+[DISCOVER] [INFO] CHECK OK: 未知行类型被拒绝
+[DISCOVER] [INFO] CHECK OK: 无所属类的字段行被拒绝
+[DISCOVER] [INFO] CHECK OK: 空映射文本被拒绝
+[DISCOVER] [INFO] CHECK OK: ModMenu 门面包归类为提供面
+[DISCOVER] [INFO] CHECK OK: Fabric API 门面包归类为提供面
+[DISCOVER] [INFO] CHECK OK: Fabric loader 门面包归类为提供面
+[DISCOVER] [INFO] CHECK OK: NeoForge bus 门面包归类为提供面
+[DISCOVER] [INFO] CHECK OK: NeoForge 事件门面包归类为提供面
+[DISCOVER] [INFO] CHECK OK: 非门面类不被误判为提供面
+[DISCOVER] [INFO] CHECK OK: 真实 MC 类名不被归为门面
+[DISCOVER] [INFO] CHECK OK: null 类名返回 false
+[DISCOVER] [INFO] CHECK OK: 空白类名返回 false
+[DISCOVER] [INFO] CHECK OK: ModMenuApi 为接口
+[DISCOVER] [INFO] CHECK OK: ConfigScreenFactory 为接口
+[DISCOVER] [INFO] CHECK OK: ModConfigScreenFactory 为接口
+[DISCOVER] [INFO] CHECK OK: ModConfigScreenFactory 继承 ConfigScreenFactory
+[DISCOVER] [INFO] CHECK OK: ModConfigScreenFactory.empty() 返回非空工厂
+[DISCOVER] [INFO] CHECK OK: empty() 工厂类型正确
+[DISCOVER] [INFO] CHECK OK: 空工厂 create 占位返回 null（MC 界面边界）
+[DISCOVER] [INFO] CHECK OK: ConfigScreenFactory.createScreen(Object) 签名存在
+[DISCOVER] [INFO] CHECK OK: ModConfigScreenFactory.create(Object) 签名存在
+[DISCOVER] [INFO] CHECK OK: 空工厂 createScreen 委托 create 返回 null
+[DISCOVER] [INFO] CHECK OK: ModMenuApi 默认配置工厂为空工厂
+[DISCOVER] [INFO] CHECK OK: ModMenuApi 默认 configId 为空串
+[DISCOVER] [INFO] ===== 测试结束: 796 项检查, 0 项失败 =====
