@@ -4,28 +4,25 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /**
- * 模组隔离类加载器。
+ * 模组类加载器：从自有 URL 读取原始字节，依次套用挂载的转换器链后定义类。
  *
- * <p>每个模组持有一个实例，父加载器为加载器核心类加载器：
- * 核心 API（{@code io.weloader.api.*}）通过父委派对模组可见；
- * 模组自身类从本加载器的 URL 路径查找，模组之间默认不可见，避免类冲突。</p>
- *
- * <p>1.1 起支持挂载一个 {@link ClassByteTransformer}：父委派与模组间隔离语义不变，
- * 仅在 {@link #findClass(String)} 阶段对本加载器自有字节做转换介入。</p>
+ * <p>转换器按挂载顺序组成 {@link ClassByteTransformerChain}；首个挂载的是
+ * Access Widener 加宽器，其后是 weave 注入管线与有效性门禁。</p>
  */
 public class ModClassLoader extends URLClassLoader {
 
     private final String modId;
-    private volatile ClassByteTransformer transformer;
+    private final List<ClassByteTransformer> transformerChain = new ArrayList<>();
 
     /**
-     * 构造模组类加载器。
-     *
-     * @param modId  模组 id（仅用于日志与排障）
-     * @param urls   模组 jar / 目录 URL
-     * @param parent 核心类加载器
+     * @param modId   模组 id（加载器命名空间）
+     * @param urls    模组自有资源 URL
+     * @param parent  父类加载器
      */
     public ModClassLoader(String modId, URL[] urls, ClassLoader parent) {
         super("mod-" + modId, urls, parent);
@@ -33,63 +30,80 @@ public class ModClassLoader extends URLClassLoader {
     }
 
     /**
-     * @return 关联模组 id
+     * @return 模组 id
      */
     public String getModId() {
         return modId;
     }
 
     /**
-     * 挂载字节转换器（一次性设置，null 安全）。
+     * 兼容旧接缝：一次性挂载单个转换器。若链上已有转换器则保持现状、返回 false，
+     * 不覆盖既有挂载。新代码优先使用 {@link #addTransformer(ClassByteTransformer)}。
      *
-     * <p>首次非空挂载返回 {@code true}；重复设置或传入 null 时保持已有转换器不变，
-     * 返回 {@code false}。</p>
-     *
-     * @param transformer 字节转换器
-     * @return 是否本次挂载成功
+     * @param transformer 转换器；null 忽略
+     * @return 是否挂载成功
      */
-    public boolean setTransformer(ClassByteTransformer transformer) {
+    public synchronized boolean setTransformer(ClassByteTransformer transformer) {
         if (transformer == null) {
             return false;
         }
-        synchronized (this) {
-            if (this.transformer != null) {
-                return false;
-            }
-            this.transformer = transformer;
-            return true;
+        if (!transformerChain.isEmpty()) {
+            return false;
+        }
+        transformerChain.add(transformer);
+        return true;
+    }
+
+    /**
+     * 追加一个转换器到链尾（保持既有挂载与挂载顺序）。
+     *
+     * @param transformer 转换器；null 忽略
+     */
+    public synchronized void addTransformer(ClassByteTransformer transformer) {
+        if (transformer != null) {
+            transformerChain.add(transformer);
         }
     }
 
     /**
-     * @return 当前挂载的转换器，未挂载返回 null
+     * @return 链上首个转换器；链为空时返回 {@code null}（兼容旧调用）
      */
-    public ClassByteTransformer getTransformer() {
-        return transformer;
+    public synchronized ClassByteTransformer getTransformer() {
+        return transformerChain.isEmpty() ? null : transformerChain.get(0);
+    }
+
+    /**
+     * @return 当前转换器链的复合视图（链为空时返回 IDENTITY 等价物）
+     */
+    public synchronized ClassByteTransformerChain getTransformerChain() {
+        return new ClassByteTransformerChain(new ArrayList<>(transformerChain));
+    }
+
+    /**
+     * @return 链内转换器不可变列表（按挂载顺序）
+     */
+    public synchronized List<ClassByteTransformer> getTransformers() {
+        return Collections.unmodifiableList(new ArrayList<>(transformerChain));
     }
 
     @Override
     protected Class<?> findClass(String name) throws ClassNotFoundException {
         String internalName = name.replace('.', '/');
         byte[] original = readOwnResource(internalName);
-        ClassByteTransformer t = transformer;
-        byte[] definition = original;
-        if (t != null) {
-            definition = t.transform(internalName, original, this);
-            if (definition == null) {
-                throw new ClassFormatError("字节转换器返回 null: " + name);
-            }
+        ClassByteTransformerChain chain = getTransformerChain();
+        byte[] definition = chain.transform(internalName, original, this);
+        if (definition == null) {
+            throw new ClassFormatError("字节转换器返回 null: " + name);
         }
         return defineClass(name, definition, 0, definition.length);
     }
 
     /**
-     * 仅从本加载器自有 URL 路径读取 class 字节（不走父委派资源）。
-     * 公开给注入层适配器作为 {@code ClassBytesSource} 的底层取字节实现。
+     * 读取自有资源中的原始 class 字节（未经转换）。
      *
-     * @param internalName JVM 内部名
-     * @return class 字节
-     * @throws ClassNotFoundException 自有路径下找不到资源
+     * @param internalName 内部类名（斜杠分隔）
+     * @return 原始 class 字节
+     * @throws ClassNotFoundException 资源不存在
      */
     public byte[] readOwnResource(String internalName) throws ClassNotFoundException {
         String resource = internalName + ".class";
@@ -108,11 +122,9 @@ public class ModClassLoader extends URLClassLoader {
     }
 
     /**
-     * 仅从本加载器路径查找类（绕过父委派），用于模组自有类的隔离校验。
-     *
-     * @param name 全限定类名
-     * @return 类对象
-     * @throws ClassNotFoundException 本路径下找不到
+     * @param name 二进制类名
+     * @return 加载后的类
+     * @throws ClassNotFoundException 解析失败
      */
     public Class<?> findModClass(String name) throws ClassNotFoundException {
         return findClass(name);

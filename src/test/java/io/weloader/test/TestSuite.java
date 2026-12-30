@@ -200,6 +200,7 @@ public final class TestSuite {
             testModMenuI18n();
             FmlChecks.run();
             FunctionalChecks.run();
+            AccessWidenerLinkChecks.run();
             FapiChecks.run();
             MixinMappingChecks.run();
             FacadeProbeChecks.run();

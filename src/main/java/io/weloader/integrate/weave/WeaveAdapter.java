@@ -182,11 +182,11 @@ public final class WeaveAdapter implements WeaveInjector {
             return transformed;
         };
 
-        if (loader.setTransformer(transformer)) {
-            mountedLoaders.put(modId, loader);
-            mountedModIds.add(modId);
-            Log.info("weave 适配器已挂载模组加载器: " + modId);
-        }
+        // 追加到转换器链尾：链首已是 ModLoader 挂载的 AW 加宽器，顺序为 AW → weave 管线 → 有效性门禁。
+        loader.addTransformer(transformer);
+        mountedLoaders.put(modId, loader);
+        mountedModIds.add(modId);
+        Log.info("weave 适配器已挂载模组加载器: " + modId);
     }
 
     @Override

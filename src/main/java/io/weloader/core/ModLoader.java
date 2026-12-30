@@ -16,6 +16,10 @@ import io.weloader.classloader.ModClassLoader;
 import io.weloader.compat.fabric.FabricMetadataParser;
 import io.weloader.compat.neoforge.NeoForgeMetadataParser;
 import io.weloader.compat.we.WeNativeMetadataParser;
+import io.weloader.core.aw.AccessWidenerModel;
+import io.weloader.core.aw.AccessWidenerParser;
+import io.weloader.core.aw.AccessWidenerRegistry;
+import io.weloader.core.aw.AccessWidenerTransformer;
 import io.weloader.core.compat.CompatRegistry;
 import io.weloader.core.compat.KotlinEntrypointResolver;
 import io.weloader.core.compat.fabric.FabricEntrypointDispatcher;
@@ -46,6 +50,7 @@ import io.weloader.util.Log;
 import java.io.IOException;
 import java.lang.reflect.Method;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -96,6 +101,10 @@ public final class ModLoader {
     private final List<LoadStage> stageOrder = new ArrayList<>();
     private final List<JarFile> openJars = new ArrayList<>();
     private final LoadReport report;
+    /** 跨模组 Access Widener 聚合注册表。 */
+    private final AccessWidenerRegistry awRegistry = new AccessWidenerRegistry();
+    /** 共享 AW 加宽转换器：挂载在每条模组加载器链的最前，先于 weave 管线。 */
+    private final AccessWidenerTransformer awTransformer = new AccessWidenerTransformer(awRegistry);
 
     /**
      * 构造加载器（默认非严格模式：坏模组跳过并继续加载其余模组）。
@@ -139,6 +148,20 @@ public final class ModLoader {
      */
     public InjectorRegistry getInjectorRegistry() {
         return injectorRegistry;
+    }
+
+    /**
+     * @return 跨模组 Access Widener 聚合注册表
+     */
+    public AccessWidenerRegistry getAwRegistry() {
+        return awRegistry;
+    }
+
+    /**
+     * @return 共享 AW 加宽转换器
+     */
+    public AccessWidenerTransformer getAwTransformer() {
+        return awTransformer;
     }
 
     /**
@@ -232,8 +255,13 @@ public final class ModLoader {
             Log.warn("未识别为 WE / Fabric / NeoForge 模组，已跳过: " + candidate.getFileName());
             return;
         }
+        loadAccessWidener(accessor, metadata);
+
         ModClassLoader loader = new ModClassLoader(metadata.getId(), urls,
                 ModLoader.class.getClassLoader());
+        // AW 加宽器先挂到链首；weave 注入管线在 onModConstruct 阶段追加到其后（顺序见 ClassByteTransformerChain）。
+        loader.addTransformer(awTransformer);
+        awTransformer.markMounted(true);
         ModContainer container = new ModContainer(metadata, loader, candidate);
         containers.add(container);
         runtimes.add(new Runtime(container));
@@ -242,8 +270,33 @@ public final class ModLoader {
                 + metadata.getVersion() + "）");
     }
 
-    private ModMetadata detectAndParse(ResourceAccessor accessor, Path candidate) {
-        if (accessor.exists("fabric.mod.json")) {
+    /**
+     * 读取模组元数据指向的 Access Widener 资源并聚合到共享注册表。资源缺失或解析失败只留痕跳过，
+     * 不阻断该模组其余加载流程。
+     */
+    private void loadAccessWidener(ResourceAccessor accessor, ModMetadata metadata) {
+        String awPath = metadata.getAccessWidener();
+        if (awPath.isBlank()) {
+            return;
+        }
+        try {
+            if (!accessor.exists(awPath)) {
+                Log.warn("AW 资源不存在，已跳过: " + metadata.getId() + " -> " + awPath);
+                return;
+            }
+            byte[] raw = accessor.read(awPath);
+            String text = new String(raw, StandardCharsets.UTF_8);
+            AccessWidenerModel model = AccessWidenerParser.parse(text);
+            awRegistry.addSource(metadata.getId(), model);
+            Log.info("AW 资源已聚合: " + metadata.getId() + " <- " + awPath
+                    + "（" + model.getEntries().size() + " 条目，命名空间 " + model.getNamespace() + "）");
+        } catch (Throwable t) {
+            Log.warn("AW 资源解析失败，已跳过该模组 AW 条目: " + metadata.getId()
+                    + " " + (t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage()));
+        }
+    }
+
+    private ModMetadata detectAndParse(ResourceAccessor accessor, Path candidate) {        if (accessor.exists("fabric.mod.json")) {
             return FabricMetadataParser.parse(accessor);
         }
         if (accessor.exists("META-INF/neoforge.mods.toml") || accessor.exists("META-INF/mods.toml")) {

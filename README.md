@@ -177,7 +177,7 @@ dist/WE-Loader-2.5.0-dist.zip
 - **注入注册与匹配**：Agent 运行时保存 `Instrumentation` 并持有单条 `WeaveJvmTransformer`；匹配器命中标题屏 `euw`，不命中 Screen `euq` 与具名 MC 类。2.5.0 两条绑定仅在合成目标探针下验证命中/留痕，真实 MC JVM 内的类改写待真机复测。
 - **字节码留痕**：合成 `euw` 类（含 `b()V`）喂入 transformer，记录一条留痕、`modified=true`、前后长度非零；无关类直通且不记命中。
 - **分发包清单**：版本清单 JSON 字段完整（id、inheritsFrom、mainClass、libraries、arguments、mods）。
-- **兼容门面收口（离线合成目标）**：ModMenu API 门面（`com.terraformersmc.modmenu.api.*`）自研签名并归入提供面；AW 访问符经 ASM 在合成类上真实改写并回读断言；最小 Mixin 兼容子集（`@Mixin` 目标解析、`@Inject` HEAD/RETURN 映射到 weave 接缝）离线绑定登记；intermediary tiny v2 解析器（intermediary↔obf）合成夹具自测；版本谓词 OR/预发布数值/构建元数据/互嵌通配边角补齐。真实 MC 类注入与渲染/世界/实体求值仍 `BLOCKED-on-real-MC`，详见 `wiki/13-未实现项分类清单.md`。
+- **兼容门面收口（离线合成目标）**：ModMenu API 门面（`com.terraformersmc.modmenu.api.*`）自研签名并归入提供面；AW 访问加宽已从发现链路接入真实管线——`fabric.mod.json` 的 `accessWidener` 资源在 discover 阶段解析并跨模组聚合到共享注册表，共享加宽器作为链首挂到每条模组加载器（顺序 AW 加宽 → weave 管线 → 有效性门禁），合成类经 ASM 改写并 `ClassReader` 回读断言 public/非 final、未命中直通；最小 Mixin 兼容子集（`@Mixin` 目标解析、`@Inject` HEAD/RETURN 映射到 weave 接缝）离线绑定登记；intermediary tiny v2 解析器（intermediary↔obf）合成夹具自测；版本谓词 OR/预发布数值/构建元数据/互嵌通配边角补齐。真实 MC 类上的 AW 兼容性（父类可见性、桥接方法、接口默认方法、官方映射）仍 `BLOCKED-on-real-MC`，rename 改名与跨类引用更新本轮不落地，详见 `wiki/13-未实现项分类清单.md`。
 
 ## 元数据惯例、版本范围与错误隔离
 

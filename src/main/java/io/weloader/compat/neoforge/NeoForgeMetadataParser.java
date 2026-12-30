@@ -109,6 +109,8 @@ public final class NeoForgeMetadataParser {
     @SuppressWarnings("unchecked")
     private static void bindTopLevel(Map<String, Object> root, ModMetadata.Builder b) {
         b.issueTrackerUrl(asStringOrDefault(root.get("issueTrackerURL"), ""));
+        // NeoForge mods.toml 无标准 AW 字段；兼容读取 Fabric 风格自定义键 accessWidener，缺失即留空。
+        b.accessWidener(firstNonEmpty(root, "accessWidener", "accessWidenerPath"));
         for (String flag : asStringList(root.get("featureFlags"))) {
             b.featureFlag(flag);
         }

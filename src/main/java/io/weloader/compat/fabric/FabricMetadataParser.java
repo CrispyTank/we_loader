@@ -80,6 +80,8 @@ public final class FabricMetadataParser {
         bindIcon(m.get("icon"), b);
         bindLanguageAdapters(m.get("languageAdapters"), b);
 
+        b.accessWidener(asString(m.get("accessWidener")));
+
         return b.build();
     }
 

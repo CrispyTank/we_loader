@@ -49,6 +49,7 @@ public final class ModMetadata {
     private final String issueTrackerUrl;
     private final List<String> mixins;
     private final List<String> accessTransformers;
+    private final String accessWidener;
     private final List<String> featureFlags;
     private final List<String> enumExtensions;
 
@@ -87,6 +88,7 @@ public final class ModMetadata {
         this.issueTrackerUrl = b.issueTrackerUrl;
         this.mixins = Collections.unmodifiableList(new ArrayList<>(b.mixins));
         this.accessTransformers = Collections.unmodifiableList(new ArrayList<>(b.accessTransformers));
+        this.accessWidener = b.accessWidener == null ? "" : b.accessWidener;
         this.featureFlags = Collections.unmodifiableList(new ArrayList<>(b.featureFlags));
         this.enumExtensions = Collections.unmodifiableList(new ArrayList<>(b.enumExtensions));
     }
@@ -330,6 +332,13 @@ public final class ModMetadata {
     }
 
     /**
+     * @return 访问加宽（Access Widener）资源在模组 jar 内的相对路径；缺省为空串表示无 AW 资源
+     */
+    public String getAccessWidener() {
+        return accessWidener;
+    }
+
+    /**
      * @return 特性旗标列表
      */
     public List<String> getFeatureFlags() {
@@ -387,6 +396,7 @@ public final class ModMetadata {
         private String issueTrackerUrl = "";
         private final List<String> mixins = new ArrayList<>();
         private final List<String> accessTransformers = new ArrayList<>();
+        private String accessWidener = "";
         private final List<String> featureFlags = new ArrayList<>();
         private final List<String> enumExtensions = new ArrayList<>();
 
@@ -772,9 +782,15 @@ public final class ModMetadata {
         }
 
         /**
-         * @param flag 特性旗标
+         * @param accessWidener 访问加宽资源在模组 jar 内的相对路径
          * @return 构建器自身
          */
+        public Builder accessWidener(String accessWidener) {
+            if (accessWidener != null && !accessWidener.isBlank()) {
+                this.accessWidener = accessWidener.trim();
+            }
+            return this;
+        }
         public Builder featureFlag(String flag) {
             if (flag != null && !flag.isBlank()) {
                 this.featureFlags.add(flag);
