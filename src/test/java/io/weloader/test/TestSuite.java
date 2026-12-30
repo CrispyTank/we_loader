@@ -144,14 +144,16 @@ public final class TestSuite {
     private static int failures = 0;
     private static final List<String> FAILURE_MESSAGES = new ArrayList<>();
 
+    private static final String VERSION = System.getProperty("weloader.version", "2.5.1-beta.1");
     private static final Path MODS_DIR = Paths.get(
-            System.getProperty("weloader.mods.dir", "dist/versions/WE-Loader-2.5.0/mods"));
+            System.getProperty("weloader.mods.dir", "dist/versions/WE-Loader-" + VERSION + "/mods"));
     private static final Path MANIFEST_FILE = Paths.get(
-            System.getProperty("weloader.manifest", "dist/versions/WE-Loader-2.5.0/WE-Loader-2.5.0.json"));
+            System.getProperty("weloader.manifest",
+                    "dist/versions/WE-Loader-" + VERSION + "/WE-Loader-" + VERSION + ".json"));
     private static final Path LIB_ROOT = Paths.get("dist/libraries");
 
     /** 加载器主 jar（Release 资产名，位于 dist/ 根）。 */
-    private static final Path MAIN_JAR = Paths.get("dist/we-loader-2.5.0.jar");
+    private static final Path MAIN_JAR = Paths.get("dist/we-loader-" + VERSION + ".jar");
 
     private TestSuite() {
     }
@@ -162,7 +164,7 @@ public final class TestSuite {
      * @param args 命令行参数（未使用）
      */
     public static void main(String[] args) {
-        Log.info("===== WE Loader 2.5.0 测试套件开始 =====");
+        Log.info("===== WE Loader " + VERSION + " 测试套件开始 =====");
         try {
             testDiscoveryAndMetadata();
             testDependencyResolution();
@@ -201,6 +203,7 @@ public final class TestSuite {
             FmlChecks.run();
             FunctionalChecks.run();
             AccessWidenerLinkChecks.run();
+            LogSinkChecks.run();
             FapiChecks.run();
             MixinMappingChecks.run();
             FacadeProbeChecks.run();
@@ -1636,7 +1639,7 @@ public final class TestSuite {
         Object root = Json.parse(Files.readString(MANIFEST_FILE, StandardCharsets.UTF_8));
         check(root instanceof Map, "清单根节点为对象");
         Map<String, Object> m = (Map<String, Object>) root;
-        check("WE-Loader-2.5.0".equals(m.get("id")), "清单 id 字段完整");
+        check(("WE-Loader-" + VERSION).equals(m.get("id")), "清单 id 字段完整");
         check("1.20.1".equals(m.get("inheritsFrom")), "清单 inheritsFrom 指向 1.20.1");
         check("net.minecraft.client.main.Main".equals(m.get("mainClass")),
                 "清单 mainClass 沿用原版 Main（agent 形态）: " + m.get("mainClass"));

@@ -8,7 +8,7 @@ JH="$JAVA_HOME/bin"
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
-PRODUCT_VERSION=2.5.0
+PRODUCT_VERSION=2.5.1-beta.1
 DIST=dist
 MAIN_JAR=we-loader-${PRODUCT_VERSION}.jar
 VERSION_DIR=versions/WE-Loader-${PRODUCT_VERSION}
@@ -188,6 +188,7 @@ EOF
 echo "[7/8] 运行测试套件，结果落盘 dist/test-results.txt"
 set +e
 "$JH/java" -cp build/classes:build/test-classes \
+  -Dweloader.version="$PRODUCT_VERSION" \
   -Dweloader.mods.dir="$ROOT/$MODS_DIR" \
   -Dweloader.manifest="$ROOT/$DIST/$VERSION_DIR/$MANIFEST_JSON" \
   io.weloader.test.TestSuite > "$DIST/test-results.txt" 2>&1

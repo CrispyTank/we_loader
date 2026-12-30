@@ -43,8 +43,10 @@ public final class LoaderLauncher {
      */
     public static int launch(Path modsDir, String gameVersion) {
         Log.setStage("BOOT");
+        // 启动早期初始化启动日志文件落盘；游戏目录按系统属性/user.dir 解析，失败回落控制台。
+        Log.initFileSink(null, null);
         VersionProfiles.activate(gameVersion);
-        Log.info("WE Loader 2.0 启动，模组目录: " + modsDir + "，游戏版本: " + gameVersion);
+        Log.info("WE Loader 启动，模组目录: " + modsDir + "，游戏版本: " + gameVersion);
         ModLoader loader = new ModLoader(modsDir, gameVersion);
         ActiveLoaderHolder.register(loader);
         // bootstrap 装配：把 weave 适配器注册到注入器注册表（SPI 挂载路径）

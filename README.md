@@ -1,4 +1,4 @@
-# WE Loader 2.5.0
+# WE Loader 2.5.1-beta.1（预发布）
 
 一款兼容 **Fabric 格式** 与 **NeoForge 格式** 模组的 Minecraft 模组加载器骨架，并提供一套对开发者极简的自有模组 API。目标游戏版本区间：Minecraft 1.20.1 及以上。
 
@@ -73,11 +73,11 @@ we-loader/
 1. 用 JDK 17 同时编译 WE 源码与获取到的 weave `src/main/java` 核心源码（`--release 17 -Xlint:all`，类路径含本地 vendored ASM jar，零警告）；
 2. 把 ASM 9.7 字节码解压合并（shade）进产物类路径，排除 `module-info.class` 与上游 `META-INF/MANIFEST.MF`；
 3. 编译测试套件；
-4. 编译三个示例模组并打入 `dist/versions/WE-Loader-2.5.0/mods/`；
+4. 编译三个示例模组并打入 `dist/versions/WE-Loader-2.5.1-beta.1/mods/`；
 5. 打主 jar（manifest `Main-Class: io.weloader.bootstrap.LoaderLauncher`、`Premain-Class`/`Agent-Class: io.weloader.bootstrap.AgentEntry`）：生产 jar 仅含 weave 核心 main + WE 类 + 合并后的 ASM，demo/harness 骨架不打入；
-6. 生成版本清单 `WE-Loader-2.5.0.json`（agent 形态：`mainClass=net.minecraft.client.main.Main`，加载器 jar 预置到 `libraries/` 本地镜像并由 `-javaagent` 挂载，无远程下载 URL）；
+6. 生成版本清单 `WE-Loader-2.5.1-beta.1.json`（agent 形态：`mainClass=net.minecraft.client.main.Main`，加载器 jar 预置到 `libraries/` 本地镜像并由 `-javaagent` 挂载，无远程下载 URL）；
 7. 运行测试套件，输出落盘 `dist/test-results.txt`；
-8. 组装 `WE-Loader-2.5.0-dist.zip`、`we-loader-wiki-2.5.0.zip` 与 `we-loader-2.5.0-source.zip`。
+8. 组装 `WE-Loader-2.5.1-beta.1-dist.zip`、`we-loader-wiki-2.5.1-beta.1.zip` 与 `we-loader-2.5.1-beta.1-source.zip`。
 
 ASM 与其他构件均不从网络拉取：ASM 仅使用本地 vendored `vendor/weave/libs/asm-9.7.jar`（SHA-1 与 `UPSTREAM.txt` 校验一致）。源码分发包保留 `vendor/weave/src` 离线镜像用于离线可构建与审计；**构建默认拉取上游固定提交，vendor 镜像仅兜底**。
 
@@ -88,7 +88,7 @@ ASM 与其他构件均不从网络拉取：ASM 仅使用本地 vendored `vendor/
 ### 独立主类形态
 
 ```bash
-$JAVA_HOME/bin/java -jar dist/we-loader-2.5.0.jar --mods ./mods --game-version 1.20.1
+$JAVA_HOME/bin/java -jar dist/we-loader-2.5.1-beta.1.jar --mods ./mods --game-version 1.20.1
 ```
 
 参数：
@@ -99,7 +99,7 @@ $JAVA_HOME/bin/java -jar dist/we-loader-2.5.0.jar --mods ./mods --game-version 1
 ### Java Agent 形态
 
 ```bash
-$JAVA_HOME/bin/java -javaagent:we-loader-2.5.0.jar=./mods -jar <游戏客户端>
+$JAVA_HOME/bin/java -javaagent:we-loader-2.5.1-beta.1.jar=./mods -jar <游戏客户端>
 ```
 
 Agent 参数即模组目录，缺省 `./mods`。Agent 形态在 `premain`/`agentmain` 保存收到的 `Instrumentation` 并注册单条由 weave 管线驱动的 `WeaveJvmTransformer`：标题屏 HEAD 与加载屏 RETURN 两条绑定经管线织入回调，未命中类直通原字节。
@@ -142,12 +142,12 @@ Agent 参数即模组目录，缺省 `./mods`。Agent 形态在 `premain`/`agent
 ### 分发包布局（供 HMCL 类启动器一键安装）
 
 ```
-dist/WE-Loader-2.5.0-dist.zip
-├── versions/WE-Loader-2.5.0/
-│   ├── WE-Loader-2.5.0.json   # 版本清单：id / inheritsFrom(1.20.1) / mainClass=net.minecraft.client.main.Main / libraries 本地镜像 / -javaagent jvm 参数 / mods
+dist/WE-Loader-2.5.1-beta.1-dist.zip
+├── versions/WE-Loader-2.5.1-beta.1/
+│   ├── WE-Loader-2.5.1-beta.1.json   # 版本清单：id / inheritsFrom(1.20.1) / mainClass=net.minecraft.client.main.Main / libraries 本地镜像 / -javaagent jvm 参数 / mods
 │   └── mods/                  # 预置三个示例模组 jar
-└── libraries/io/weloader/we-loader/2.5.0/
-    └── we-loader-2.5.0.jar     # 加载器 jar（本地 libraries 镜像，-javaagent 目标，无远程下载 URL）
+└── libraries/io/weloader/we-loader/2.5.1-beta.1/
+    └── we-loader-2.5.1-beta.1.jar     # 加载器 jar（本地 libraries 镜像，-javaagent 目标，无远程下载 URL）
 ```
 
 ## 已验范围

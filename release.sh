@@ -7,8 +7,10 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
 REPO="CrispyTank/we_loader"
-VERSION="2.5.0"
+VERSION="2.5.1-beta.1"
 TAG="v${VERSION}"
+PRERELEASE=true
+PRERELEASE_PY=True
 JAR="dist/we-loader-${VERSION}.jar"
 DIST_ZIP="dist/WE-Loader-${VERSION}-dist.zip"
 
@@ -34,18 +36,15 @@ try:
 except Exception:
   print('')")
 
-BODY="WE Loader ${VERSION}：真实 MC 钩子改由 weave 管线驱动，回调取值链路贯通。
+BODY="WE Loader ${VERSION}（预发布 prerelease）：日志分级落启动日志文件，AW 访问加宽接入真实加载链路。
 
 ## 本批变更
-- JVM 层只挂一条由内部 WeaveFramework 管线驱动的 WeaveJvmTransformer；未命中类直通返回 null，转换后再过有效性门禁，门禁失败或任意异常一律回落原字节，不在 MC 主线程抛错。
-- 按活动版本描述层 VersionProfiles 混淆名登记两条绑定：标题屏 init 方法 ()V HEAD 回调 ModMenuHook.onTitleScreenInit(receiver)；启动加载屏 render (L<guiGraphics>;IIF)V RETURN 回调 LoadingIconHook.onRender(overlay, graphics, mouseX, mouseY, partialTick)。
-- 回调拿到取值载体 InterceptionInvocation：目标实例 this 与装箱形参；HEAD/RETURN 均带值，观测日志保留。
-- 下线早先两条手写 ASM transformer 访客；补 matcher 命中/留痕/门禁失败/绑定数探针，既有检查不回归（270 项检查 0 失败）。
-- 离线构建钉版 weave dfb2d06（取值链路补全提交），ASM 9.7 SHA-1 不变。
+- 日志：补齐 DEBUG 级（DEBUG/INFO/WARN/ERROR 四级），级别阈值可配（默认 DEBUG 全量）；全部加载器日志同步到内存探针、控制台与启动日志文件 \`<gameDir>/logs/we-loader-<版本>.log\`（追加写、每行 flush）。游戏目录优先取 JVM 属性 \`weloader.gameDir\`/\`gameDir\`/\`minecraft.gameDirectory\`/\`minecraft.gameDir\`，回退 user.dir；文件打开/写入失败自动降级仅控制台并留痕，不打断游戏启动。
+- AW 访问加宽：元数据 discover 阶段读取 \`accessWidener\` 资源并跨模组聚合到共享注册表（重复去重/叠加留痕）；共享加宽器作为链首挂到每条模组加载器，顺序 AW 加宽 → weave 管线 → 有效性门禁；命中类 defineClass 前拿到加宽后字节，未命中直通；rename 与跨类引用更新本轮不落地，命名空间解析失败安全跳过留痕。
 
 ## 残余与边界
-- 无头 Linux 无法运行真实 MC：本轮仅合成目标 + 既有 E2E 探针验证，真机注入行为待实机复核。
-- 内容描述符待 MC 世界挂接；ModConfig 内存态待配置文件挂接；NeoForge 总线优先级/泛型超类型匹配尚未实现。
+- 无头 Linux 无法运行真实 MC：本轮仅合成目标 + 离线 harness 验证，真机注入/访问符兼容性（父类可见性、桥接方法、接口默认方法、官方映射）待实机复核。
+- 本 Release 为预发布（prerelease），不建议用于生产存档；wiki/source 包留在 dist/，不挂 Release。
 
 ## 安装方式
 解压 WE-Loader-${VERSION}-dist.zip，把其中的 versions/ 与 libraries/ 两个目录一并覆盖到启动器游戏根目录（.minecraft），前置 1.20.1 原版资产与 JDK 17；详见 wiki 包与 README。"
@@ -55,7 +54,7 @@ BODY="WE Loader ${VERSION}：真实 MC 钩子改由 weave 管线驱动，回调�
 if [ -z "$RELEASE_ID" ]; then
   echo "==> 创建 Release ${TAG}"
   PAYLOAD=$(python3 -c "import json,sys;
-print(json.dumps({'tag_name':'$TAG','name':'WE Loader $VERSION','body':'''$BODY''','target_commitish':'main','draft':False,'prerelease':False}))")
+print(json.dumps({'tag_name':'$TAG','name':'WE Loader $VERSION','body':'''$BODY''','target_commitish':'main','draft':False,'prerelease':${PRERELEASE_PY}))")
   RESP=$(curl -s "${AUTH[@]}" -X POST "$API/repos/$REPO/releases" -d "$PAYLOAD")
   RELEASE_ID=$(echo "$RESP" | python3 -c "import sys,json; print(json.load(sys.stdin).get('id',''))")
   [ -n "$RELEASE_ID" ] || { echo "FAIL: 创建 Release 失败: $RESP"; exit 1; }
