@@ -1,0 +1,202 @@
+package io.weloader.resolve.mapping;
+
+import io.weloader.util.Log;
+
+import java.util.regex.Pattern;
+
+/**
+ * intermediary ↔ obf 映射的进程内单例注册表：持有唯一 {@link IntermediaryResolver}，
+ * 向类加载器 / 入口解析 / 反射触点提供统一翻译入口。
+ *
+ * <p>装载策略（见 {@link MappingsLoader}）：本地 mc-sdk 优先 → 离线不联网 → 非离线按需从
+ * 受控 Fabric maven 坐标取；任何来源缺失 / 解析失败都登记空模型，所有查询返回 {@code null}
+ * 并留痕 {@link Log#warn}，绝不抛裸异常到 MC 主线程。</p>
+ *
+ * <p>命名段边界（本轮）：仅可靠覆盖 intermediary ↔ obf 段。intermediary → named → obf 三向
+ * 联接中的 named ↔ obf 段需要结合本地 ProGuard 官方映射另行建表，属后续 C 类缺口，本轮不实现、
+ * 不伪造可调用结果。</p>
+ *
+ * <p>线程安全：装载与查询均走同步块 / volatile 可见性；查询方法未命中一律返回 {@code null}。</p>
+ */
+public final class MappingRegistry {
+
+    private static final MappingRegistry INSTANCE = new MappingRegistry();
+
+    /**
+     * intermediary 类名形态：{@code net/minecraft[/<包段>]/class_<数字>}（含内部类
+     * {@code $class_<数字>} 后缀）。兼容点分二进制名输入。
+     */
+    private static final Pattern INTERMEDIARY_INTERNAL = Pattern.compile(
+            "net/minecraft(/[a-z0-9_]+)*/class_\\d+(\\$[A-Za-z0-9_]+)*");
+
+    private final Object lock = new Object();
+    private volatile IntermediaryResolver resolver;
+    private volatile boolean available;
+    private volatile boolean loaded;
+
+    private MappingRegistry() {
+        this.resolver = new IntermediaryResolver(TinyMappings.empty());
+        this.available = false;
+    }
+
+    /** @return 进程内唯一注册表实例 */
+    public static MappingRegistry getInstance() {
+        return INSTANCE;
+    }
+
+    /**
+     * 惰性装载：首次调用时按本地优先 → 安全降级空模型的顺序完成初始化；重复调用幂等。
+     * 装载失败只留痕，不抛异常。
+     */
+    public void ensureLoaded() {
+        synchronized (lock) {
+            if (loaded) {
+                return;
+            }
+            loaded = true;
+            TinyMappings mappings = MappingsLoader.load();
+            if (mappings != null && mappings.classCount() > 0) {
+                this.resolver = new IntermediaryResolver(mappings);
+                this.available = true;
+                Log.info("intermediary 映射已加载: " + mappings.classCount() + " 个类条目，"
+                        + mappings.fieldCount() + " 个字段条目，" + mappings.methodCount() + " 个方法条目");
+            } else {
+                this.resolver = new IntermediaryResolver(TinyMappings.empty());
+                this.available = false;
+                Log.warn("intermediary 映射不可用，已降级空模型：类/字段/方法翻译查询返回 null（不阻断 MC 主线程）");
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 查询门面（委派给持有的 resolver；未命中返回 null）
+    // ------------------------------------------------------------------
+
+    /** @return 当前持有解析器（空模型也非 null） */
+    public IntermediaryResolver resolver() {
+        return resolver;
+    }
+
+    /** @return 是否装载到了非空映射模型；false 时所有翻译查询均返回 null */
+    public boolean isAvailable() {
+        return available;
+    }
+
+    /**
+     * intermediary 内部名 → obf 内部名。
+     *
+     * @param intermediaryInternalName intermediary 内部名（斜杠分隔）
+     * @return obf 内部名；未命中返回 {@code null}
+     */
+    public String intermediaryToObf(String intermediaryInternalName) {
+        return resolver.intermediaryToObf(intermediaryInternalName);
+    }
+
+    /**
+     * obf 内部名 → intermediary 内部名。
+     *
+     * @param obfInternalName obf 内部名（斜杠分隔）
+     * @return intermediary 内部名；未命中返回 {@code null}
+     */
+    public String obfToIntermediary(String obfInternalName) {
+        return resolver.obfToIntermediary(obfInternalName);
+    }
+
+    /**
+     * intermediary 字段名 → obf 字段名。
+     *
+     * @param ownerIntermediary 归属类 intermediary 内部名
+     * @param descriptor        字段描述符
+     * @param intermediaryName  intermediary 字段名
+     * @return obf 字段名；未命中返回 {@code null}
+     */
+    public String fieldIntermediaryToObf(String ownerIntermediary, String descriptor, String intermediaryName) {
+        return resolver.fieldIntermediaryToObf(ownerIntermediary, descriptor, intermediaryName);
+    }
+
+    /**
+     * intermediary 方法名 → obf 方法名。
+     *
+     * @param ownerIntermediary 归属类 intermediary 内部名
+     * @param descriptor        方法描述符
+     * @param intermediaryName  intermediary 方法名
+     * @return obf 方法名；未命中返回 {@code null}
+     */
+    public String methodIntermediaryToObf(String ownerIntermediary, String descriptor, String intermediaryName) {
+        return resolver.methodIntermediaryToObf(ownerIntermediary, descriptor, intermediaryName);
+    }
+
+    // ------------------------------------------------------------------
+    // 名字形态判定与二进制名翻译
+    // ------------------------------------------------------------------
+
+    /**
+     * 判断给定类名是否为 intermediary 形态（{@code net/minecraft/.../class_<数字>}）。
+     * 兼容点分二进制名与斜杠内部名；null / 空白返回 false。
+     *
+     * <p>注意：模组自有类（{@code com/example/...} 等）不命中本判定，不会被误当作 MC 类翻译。</p>
+     *
+     * @param name 类名（二进制点分或内部斜杠形式）
+     * @return 是否 intermediary MC 类名
+     */
+    public boolean isIntermediaryName(String name) {
+        if (name == null || name.isBlank()) {
+            return false;
+        }
+        String internal = name.replace('.', '/');
+        return INTERMEDIARY_INTERNAL.matcher(internal).matches();
+    }
+
+    /**
+     * 解析二进制类名：仅当入参为 intermediary 形态时翻译成 obf 二进制名；
+     * 非 intermediary 原样返回；intermediary 翻译未命中时返回原名（交由上层按原 ClassNotFound 处理）。
+     *
+     * @param binaryName 二进制类名（点分）
+     * @return 翻译后的二进制名；或原名
+     */
+    public String resolveBinaryClassName(String binaryName) {
+        if (!isIntermediaryName(binaryName)) {
+            return binaryName;
+        }
+        String internal = binaryName.replace('.', '/');
+        String obfInternal = resolver.intermediaryToObf(internal);
+        if (obfInternal == null) {
+            return binaryName;
+        }
+        return obfInternal.replace('/', '.');
+    }
+
+    // ------------------------------------------------------------------
+    // 测试 / 装配接缝
+    // ------------------------------------------------------------------
+
+    /**
+     * 替换持有的解析器（测试夹具注入 / 装配位）。可用性探针由 {@link #setMappings(TinyMappings)}
+     * 按模型条目数登记；本方法不改动 {@link #available()} 标记。
+     *
+     * @param replacement 新解析器；null 按空模型处理
+     * @return 替换前的旧解析器（调用方据此还原）
+     */
+    public IntermediaryResolver replaceResolver(IntermediaryResolver replacement) {
+        synchronized (lock) {
+            IntermediaryResolver previous = this.resolver;
+            this.resolver = replacement == null
+                    ? new IntermediaryResolver(TinyMappings.empty())
+                    : replacement;
+            return previous;
+        }
+    }
+
+    /**
+     * 用解析后的映射模型重建解析器（测试夹具注入 / 装配位），并按条目数登记可用性。
+     *
+     * @param mappings 映射模型；null 按空模型处理
+     */
+    public void setMappings(TinyMappings mappings) {
+        synchronized (lock) {
+            TinyMappings model = mappings == null ? TinyMappings.empty() : mappings;
+            this.resolver = new IntermediaryResolver(model);
+            this.available = model.classCount() > 0;
+        }
+    }
+}

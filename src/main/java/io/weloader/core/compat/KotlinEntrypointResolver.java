@@ -2,6 +2,7 @@ package io.weloader.core.compat;
 
 import io.weloader.exception.ModEntrypointException;
 import io.weloader.mod.EntrypointRef;
+import io.weloader.resolve.mapping.MappingRegistry;
 import io.weloader.util.Log;
 
 import java.lang.invoke.MethodHandle;
@@ -97,9 +98,17 @@ public final class KotlinEntrypointResolver {
         }
     }
 
+    /**
+     * 加载入口类：入口类自身一般是模组类，保持原有行为；仅当类名确为 intermediary MC 形态时
+     * 经注册表翻译成 obf 名再加载。翻译未命中保留原名，交由 {@link ClassNotFoundException} 原路径归类。
+     *
+     * <p>C 类缺口：入口引用的字段 / 方法 intermediary 名反射翻译尚未接线；字节码内联的 MC 类
+     * 引用由 JVM 懒解析，不在本触点覆盖。</p>
+     */
     private static Class<?> loadClass(ClassLoader loader, String name, String modId) {
+        String resolved = MappingRegistry.getInstance().resolveBinaryClassName(name);
         try {
-            return Class.forName(name, false, loader);
+            return Class.forName(resolved, false, loader);
         } catch (ClassNotFoundException e) {
             throw new ModEntrypointException("模组 [" + modId + "] 入口类不存在: " + name, e);
         }

@@ -1,6 +1,7 @@
 package io.weloader.core.compat;
 
 import io.weloader.mod.ModContainer;
+import io.weloader.util.Log;
 import net.fabricmc.loader.api.ObjectShare;
 
 import java.nio.file.Path;
@@ -102,12 +103,18 @@ public final class CompatRegistry {
     /**
      * 设置游戏目录与配置目录（门面 getGameDir / getConfigDir 用）。
      *
+     * <p>拿到真实 gameDir 后把日志接收器重指到 MC 游戏目录：bootstrap 阶段 gameDir 可能
+     * 尚未确定，此处是 Main 装配阶段才确定 gameDir 的重接点位。</p>
+     *
      * @param gameDir   游戏目录
      * @param configDir 配置目录
      */
     public static void setPaths(Path gameDir, Path configDir) {
         CompatRegistry.gameDir = gameDir;
         CompatRegistry.configDir = configDir;
+        if (gameDir != null) {
+            Log.reinitFileSink(gameDir, null);
+        }
     }
 
     /**

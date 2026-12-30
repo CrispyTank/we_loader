@@ -7,7 +7,7 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
 REPO="CrispyTank/we_loader"
-VERSION="2.5.1-beta.1"
+VERSION="2.5.1-beta.2"
 TAG="v${VERSION}"
 PRERELEASE=true
 PRERELEASE_PY=True
@@ -36,14 +36,14 @@ try:
 except Exception:
   print('')")
 
-BODY="WE Loader ${VERSION}（预发布 prerelease）：日志分级落启动日志文件，AW 访问加宽接入真实加载链路。
+BODY="WE Loader ${VERSION}（预发布 prerelease）：修复日志接线（目录/版本），打通 intermediary→obf 类名解析。
 
 ## 本批变更
-- 日志：补齐 DEBUG 级（DEBUG/INFO/WARN/ERROR 四级），级别阈值可配（默认 DEBUG 全量）；全部加载器日志同步到内存探针、控制台与启动日志文件 \`<gameDir>/logs/we-loader-<版本>.log\`（追加写、每行 flush）。游戏目录优先取 JVM 属性 \`weloader.gameDir\`/\`gameDir\`/\`minecraft.gameDirectory\`/\`minecraft.gameDir\`，回退 user.dir；文件打开/写入失败自动降级仅控制台并留痕，不打断游戏启动。
-- AW 访问加宽：元数据 discover 阶段读取 \`accessWidener\` 资源并跨模组聚合到共享注册表（重复去重/叠加留痕）；共享加宽器作为链首挂到每条模组加载器，顺序 AW 加宽 → weave 管线 → 有效性门禁；命中类 defineClass 前拿到加宽后字节，未命中直通；rename 与跨类引用更新本轮不落地，命名空间解析失败安全跳过留痕。
+- 日志接线修复：游戏目录优先 JVM 系统属性（\`weloader.gameDir\`/\`gameDir\`/\`minecraft.gameDirectory\`/\`minecraft.gameDir\`），其次 agent/main 参数 \`--gameDir\` 覆盖接缝，回退 user.dir；装配阶段 \`CompatRegistry.setPaths\` 拿到真实 gameDir 后重接日志接收器，不再写到工作目录。日志文件名版本取自加载器 jar Manifest \`Implementation-Version\`，回退 \`weloader.version\` 属性，不再出现 dev。四级 DEBUG/INFO/WARN/ERROR 全部落盘；文件失败降级仅控制台并留痕，不打断启动。
+- 映射解析落地：新增 \`MappingsLoader\`/\`MappingRegistry\`，本地优先装载 intermediary tiny v2（离线不联网，取不到登记空模型安全降级留痕）；模组类加载父委派在未命中且类名为 intermediary 形态（\`class_\\d+\`）时翻译成 obf 内部名再从父加载器加载；入口类名走同一翻译入口。字段/方法翻译门面已暴露，字节码内联引用与反射成员名翻译属后续 C 类缺口。
 
 ## 残余与边界
-- 无头 Linux 无法运行真实 MC：本轮仅合成目标 + 离线 harness 验证，真机注入/访问符兼容性（父类可见性、桥接方法、接口默认方法、官方映射）待实机复核。
+- 无头 1.20.1 真实 MC JVM 内到达标题屏，WE 按钮/图标正常挂载；5 个第三方模组仍未功能生效：`create` 缺 forge 依赖隔离；`mezz_config`/`jei`/`sodium` 在反射 eagerly 解析方法/构造器 intermediary 形参类型时仍抛 NoClassDefFoundError（该翻译触点与字节码级重写属后续 C 类缺口）；`iris` 仅可选 ModMenu 入口加载，渲染通道未接线。真机注入、渲染、世界机制及字节码级重写仍待实机复核。intermediary→named→obf 三向联接的 named↔obf 段本轮未实现。
 - 本 Release 为预发布（prerelease），不建议用于生产存档；wiki/source 包留在 dist/，不挂 Release。
 
 ## 安装方式

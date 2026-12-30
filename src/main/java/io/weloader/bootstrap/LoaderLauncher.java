@@ -30,6 +30,10 @@ public final class LoaderLauncher {
      */
     public static void main(String[] args) {
         ArgsParser parsed = ArgsParser.parse(args);
+        // main 参数里解析出的游戏目录经覆盖接缝传入，供 Log 后续 resolveGameDir 命中。
+        if (parsed.getGameDir() != null) {
+            Log.setGameDirOverride(parsed.getGameDir());
+        }
         int exitCode = launch(parsed.getModsDir(), parsed.getGameVersion());
         System.exit(exitCode);
     }

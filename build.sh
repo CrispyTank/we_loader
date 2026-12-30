@@ -8,7 +8,7 @@ JH="$JAVA_HOME/bin"
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
-PRODUCT_VERSION=2.5.1-beta.1
+PRODUCT_VERSION=2.5.1-beta.2
 DIST=dist
 MAIN_JAR=we-loader-${PRODUCT_VERSION}.jar
 VERSION_DIR=versions/WE-Loader-${PRODUCT_VERSION}
@@ -134,11 +134,12 @@ for ex in "${EXAMPLES[@]}"; do
 done
 
 echo "[5/8] 打包主 jar（含 Main-Class 清单；weave 核心 + WE 类 + 合并 ASM）"
-cat > build/manifest.mf <<'EOF'
+cat > build/manifest.mf <<EOF
 Manifest-Version: 1.0
 Main-Class: io.weloader.bootstrap.LoaderLauncher
 Premain-Class: io.weloader.bootstrap.AgentEntry
 Agent-Class: io.weloader.bootstrap.AgentEntry
+Implementation-Version: ${PRODUCT_VERSION}
 EOF
 "$JH/jar" cfm "$DIST/$MAIN_JAR" build/manifest.mf -C build/classes .
 # 分发包按 .minecraft 根目录镜像：加载器 jar 预置到 libraries/<maven 路径>，

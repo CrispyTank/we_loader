@@ -45,6 +45,7 @@ import io.weloader.mod.ModSide;
 import io.weloader.mod.ModState;
 import io.weloader.resolve.DependencyGraph;
 import io.weloader.resolve.FacadeClassRegistry;
+import io.weloader.resolve.mapping.MappingRegistry;
 import io.weloader.util.Log;
 
 import java.io.IOException;
@@ -127,6 +128,8 @@ public final class ModLoader {
         this.modsDir = modsDir;
         this.gameVersion = gameVersion == null || gameVersion.isBlank() ? "1.20.1" : gameVersion;
         this.report = new LoadReport(strictMode);
+        // 预热 intermediary ↔ obf 映射注册表；本地缺失 / 离线不可达时安全降级空模型，不阻断加载。
+        MappingRegistry.getInstance().ensureLoaded();
     }
 
     /**
@@ -258,7 +261,7 @@ public final class ModLoader {
         loadAccessWidener(accessor, metadata);
 
         ModClassLoader loader = new ModClassLoader(metadata.getId(), urls,
-                ModLoader.class.getClassLoader());
+                ModLoader.class.getClassLoader(), MappingRegistry.getInstance().resolver());
         // AW 加宽器先挂到链首；weave 注入管线在 onModConstruct 阶段追加到其后（顺序见 ClassByteTransformerChain）。
         loader.addTransformer(awTransformer);
         awTransformer.markMounted(true);

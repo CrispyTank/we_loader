@@ -1,11 +1,15 @@
 package io.weloader.util;
 
+import java.io.File;
+import java.net.URI;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.jar.JarFile;
+import java.util.jar.Manifest;
 
 /**
  * 内部极简日志工具。
@@ -22,6 +26,14 @@ import java.util.Locale;
  *
  * <p>文件打开/写入失败时自动降级为仅控制台，留痕且不打断游戏启动。本工具不全局 tee
  * {@code System.out/System.err}，MC/控制台杂散输出不在本轮落盘范围。</p>
+ *
+ * <p>游戏目录解析优先级：① JVM 系统属性（{@code weloader.gameDir} → {@code gameDir}
+ * → {@code minecraft.gameDirectory} → {@code minecraft.gameDir}）；② 启动参数
+ * （agent 参数 / main 参数里的 {@code --gameDir}、{@code --game-dir}，经覆盖接缝传入）；
+ * ③ 回退 {@code user.dir}。</p>
+ *
+ * <p>版本号解析链路：① 加载器自身 jar Manifest 的 {@code Implementation-Version}；
+ * ② 系统属性 {@code weloader.version}；③ 内置默认常量 {@link #DEFAULT_BUILD_VERSION}。</p>
  */
 public final class Log {
 
@@ -31,10 +43,17 @@ public final class Log {
     public static final int WARN = 2;
     public static final int ERROR = 3;
 
+    /**
+     * 内置默认版本号占位。产物实际由 jar Manifest 或 {@code weloader.version} 属性提供
+     * 真实值；仅在两条来源均缺失时回落该常量，避免文件名出现不可识别的空值。
+     */
+    public static final String DEFAULT_BUILD_VERSION = "dev";
+
     private static final List<String> ENTRIES = Collections.synchronizedList(new ArrayList<>());
     private static volatile String stage = "BOOT";
     private static volatile int level = DEBUG;
-    private static volatile String version = System.getProperty("weloader.version", "dev");
+    private static volatile String version = resolveVersion();
+    private static volatile Path gameDirOverride;
     private static volatile LogFileSink fileSink;
 
     private Log() {
@@ -77,26 +96,152 @@ public final class Log {
     }
 
     /**
-     * 设置加载器版本（用于日志文件名）。
+     * 设置加载器版本（用于日志文件名）；空白/ null 时按版本解析链路重新取值。
      *
      * @param ver 版本串
      */
     public static void setVersion(String ver) {
-        version = ver == null || ver.isBlank() ? "dev" : ver;
+        version = ver == null || ver.isBlank() ? resolveVersion() : ver.trim();
     }
 
     /**
      * 初始化文件落盘接收器（bootstrap 阶段尽早调用）。
      *
-     * @param gameDir 游戏根目录；null 时按系统属性/user.dir 解析
-     * @param ver     加载器版本（写入文件名）
+     * @param gameDir 游戏根目录；null 时按系统属性/agent-arg/user.dir 解析
+     * @param ver     加载器版本（写入文件名）；null/blank 时保留既有版本或走版本解析
      */
     public static synchronized void initFileSink(Path gameDir, String ver) {
-        if (ver != null && !ver.isBlank()) {
-            version = ver;
-        }
+        applyVersion(ver);
         Path dir = gameDir == null ? resolveGameDir() : gameDir;
         fileSink = new LogFileSink(dir, version);
+    }
+
+    /**
+     * 重接文件落盘接收器：关闭当前文件句柄，按传入 gameDir/version 重新打开接收器。
+     *
+     * <p>用于 gameDir 在 Main 装配阶段才确定的场景（如 {@code CompatRegistry.setPaths}）：
+     * 此前内存探针 {@link #ENTRIES} 不丢失，旧接收器句柄静默关闭。</p>
+     *
+     * @param gameDir 游戏根目录；null 时按 {@link #resolveGameDir()} 解析
+     * @param ver     加载器版本；null/blank 时保留既有版本或走版本解析链路
+     */
+    public static synchronized void reinitFileSink(Path gameDir, String ver) {
+        LogFileSink old = fileSink;
+        if (old != null) {
+            old.close();
+        }
+        applyVersion(ver);
+        Path dir = gameDir == null ? resolveGameDir() : gameDir;
+        fileSink = new LogFileSink(dir, version);
+    }
+
+    /**
+     * 注入启动参数解析出的游戏目录覆盖接缝（agent 参数 / main 参数中的 {@code --gameDir}）。
+     *
+     * @param dir 游戏目录；null 清除覆盖
+     */
+    public static void setGameDirOverride(Path dir) {
+        gameDirOverride = dir;
+    }
+
+    /**
+     * 解析游戏根目录：JVM 属性优先，其次启动参数覆盖接缝，回退 user.dir。
+     *
+     * @return 解析到的游戏根目录路径
+     */
+    public static Path resolveGameDir() {
+        String[] candidates = {"weloader.gameDir", "gameDir", "minecraft.gameDirectory", "minecraft.gameDir"};
+        for (String key : candidates) {
+            String prop = System.getProperty(key);
+            if (prop != null && !prop.isBlank()) {
+                return Paths.get(prop);
+            }
+        }
+        Path override = gameDirOverride;
+        if (override != null) {
+            return override;
+        }
+        return Paths.get(System.getProperty("user.dir", "."));
+    }
+
+    /**
+     * 解析加载器版本：Manifest {@code Implementation-Version} → {@code weloader.version}
+     * 属性 → {@link #DEFAULT_BUILD_VERSION}。任何读取失败安全跳过，不抛异常。
+     *
+     * @return 非空版本串
+     */
+    public static String resolveVersion() {
+        return chainVersion(readManifestImplementationVersion(), System.getProperty("weloader.version"));
+    }
+
+    /**
+     * 版本链路纯函数（可复用、可离线注入断言）：Manifest 值优先，其次属性值，空白按缺失处理。
+     *
+     * @param manifestVersion 从 Manifest 读到的 {@code Implementation-Version}，可为 null
+     * @param propertyVersion {@code weloader.version} 属性值，可为 null
+     * @return 命中的版本串，均缺失时回退 {@link #DEFAULT_BUILD_VERSION}
+     */
+    public static String chainVersion(String manifestVersion, String propertyVersion) {
+        if (manifestVersion != null && !manifestVersion.isBlank()) {
+            return manifestVersion.trim();
+        }
+        if (propertyVersion != null && !propertyVersion.isBlank()) {
+            return propertyVersion.trim();
+        }
+        return DEFAULT_BUILD_VERSION;
+    }
+
+    /**
+     * 从加载器自身 jar 的 Manifest 读取 {@code Implementation-Version}；读取失败返回 null。
+     *
+     * <p>边界：IDE/测试展开目录（classes 目录）场景无 Manifest 可读，安全跳过；离线 harness
+     * 不便构造合成 CodeSource，合成 manifest 场景由 {@link #chainVersion} 直接喂值断言。</p>
+     */
+    private static String readManifestImplementationVersion() {
+        try {
+            var codeSource = Log.class.getProtectionDomain().getCodeSource();
+            if (codeSource == null || codeSource.getLocation() == null) {
+                return null;
+            }
+            URI uri = codeSource.getLocation().toURI();
+            File file = locateJarFile(uri);
+            if (file == null || !file.isFile()) {
+                return null;
+            }
+            try (JarFile jar = new JarFile(file)) {
+                Manifest manifest = jar.getManifest();
+                if (manifest == null) {
+                    return null;
+                }
+                String v = manifest.getMainAttributes().getValue("Implementation-Version");
+                return v == null || v.isBlank() ? null : v.trim();
+            }
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static File locateJarFile(URI uri) {
+        try {
+            String scheme = uri.getScheme();
+            if ("jar".equals(scheme)) {
+                String ssp = uri.getSchemeSpecificPart();
+                int bang = ssp.indexOf("!/");
+                String inner = bang >= 0 ? ssp.substring(0, bang) : ssp;
+                return Paths.get(URI.create(inner)).toFile();
+            }
+            return Paths.get(uri).toFile();
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static void applyVersion(String ver) {
+        if (ver != null && !ver.isBlank()) {
+            version = ver.trim();
+        } else if (version == null || version.isBlank() || DEFAULT_BUILD_VERSION.equals(version)) {
+            version = resolveVersion();
+        }
     }
 
     /**
@@ -149,22 +294,6 @@ public final class Log {
             fileSink = sink;
         }
         sink.write(line);
-    }
-
-    /**
-     * 解析游戏根目录：优先 JVM 传入的目录属性，回退 user.dir。
-     *
-     * @return 解析到的游戏根目录路径
-     */
-    public static Path resolveGameDir() {
-        String[] candidates = {"weloader.gameDir", "gameDir", "minecraft.gameDirectory", "minecraft.gameDir"};
-        for (String key : candidates) {
-            String prop = System.getProperty(key);
-            if (prop != null && !prop.isBlank()) {
-                return Paths.get(prop);
-            }
-        }
-        return Paths.get(System.getProperty("user.dir", "."));
     }
 
     /**

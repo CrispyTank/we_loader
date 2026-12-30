@@ -1,5 +1,8 @@
 package io.weloader.classloader;
 
+import io.weloader.resolve.mapping.IntermediaryResolver;
+import io.weloader.resolve.mapping.MappingRegistry;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
@@ -13,11 +16,21 @@ import java.util.List;
  *
  * <p>转换器按挂载顺序组成 {@link ClassByteTransformerChain}；首个挂载的是
  * Access Widener 加宽器，其后是 weave 注入管线与有效性门禁。</p>
+ *
+ * <p>父委派翻译：标准父委派先走父加载器与自有资源；两者都未命中且类名是 intermediary
+ * MC 形态（{@code net/minecraft/.../class_<数字>}，由 {@link MappingRegistry#isIntermediaryName}
+ * 判定）时，经 {@link IntermediaryResolver} 翻译成 obf 内部名再用父加载器加载。翻译未命中
+ * 按原 {@link ClassNotFoundException} 抛出；模组自有类（其他包前缀）不参与翻译。</p>
+ *
+ * <p>C 类缺口：字节码内联的字段 / 方法 intermediary 引用由 JVM 懒解析，本加载器本轮只覆盖
+ * 类名委派翻译；成员名反射翻译触点见 {@link io.weloader.core.compat.KotlinEntrypointResolver}，
+ * 其余未覆盖触点（事件总线参数类型、Mixin 目标等）仍待后续接线。</p>
  */
 public class ModClassLoader extends URLClassLoader {
 
     private final String modId;
     private final List<ClassByteTransformer> transformerChain = new ArrayList<>();
+    private final IntermediaryResolver resolver;
 
     /**
      * @param modId   模组 id（加载器命名空间）
@@ -25,8 +38,19 @@ public class ModClassLoader extends URLClassLoader {
      * @param parent  父类加载器
      */
     public ModClassLoader(String modId, URL[] urls, ClassLoader parent) {
+        this(modId, urls, parent, MappingRegistry.getInstance().resolver());
+    }
+
+    /**
+     * @param modId    模组 id（加载器命名空间）
+     * @param urls     模组自有资源 URL
+     * @param parent   父类加载器
+     * @param resolver 映射解析器；null 回落注册表单例
+     */
+    public ModClassLoader(String modId, URL[] urls, ClassLoader parent, IntermediaryResolver resolver) {
         super("mod-" + modId, urls, parent);
         this.modId = modId;
+        this.resolver = resolver != null ? resolver : MappingRegistry.getInstance().resolver();
     }
 
     /**
@@ -34,6 +58,35 @@ public class ModClassLoader extends URLClassLoader {
      */
     public String getModId() {
         return modId;
+    }
+
+    @Override
+    protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+        try {
+            return super.loadClass(name, resolve);
+        } catch (ClassNotFoundException original) {
+            // 父委派 + 自有资源均未命中：仅 intermediary MC 类名翻译为 obf 后重试父加载器。
+            MappingRegistry registry = MappingRegistry.getInstance();
+            if (resolver != null && registry.isIntermediaryName(name)) {
+                String internal = name.replace('.', '/');
+                String obfInternal = resolver.intermediaryToObf(internal);
+                if (obfInternal != null) {
+                    String obfBinary = obfInternal.replace('/', '.');
+                    try {
+                        Class<?> obfClass = Class.forName(obfBinary, false, getParent());
+                        if (obfClass != null) {
+                            if (resolve) {
+                                resolveClass(obfClass);
+                            }
+                            return obfClass;
+                        }
+                    } catch (ClassNotFoundException ignored) {
+                        // obf 类在父加载器上也未命中，落到原始异常
+                    }
+                }
+            }
+            throw original;
+        }
     }
 
     /**

@@ -1,4 +1,4 @@
-# WE Loader 2.5.1-beta.1（预发布）
+# WE Loader 2.5.1-beta.2（预发布）
 
 一款兼容 **Fabric 格式** 与 **NeoForge 格式** 模组的 Minecraft 模组加载器骨架，并提供一套对开发者极简的自有模组 API。目标游戏版本区间：Minecraft 1.20.1 及以上。
 
@@ -11,7 +11,7 @@
 - **内置 MOD 菜单 + 管线驱动字节码植入**：Agent 形态保存 JVM `Instrumentation`，注册单条由内部 weave 管线驱动的 `WeaveJvmTransformer`，在标题屏初始化方法 HEAD 与加载屏 render 方法 RETURN 两条绑定上织入 hook 回调；MOD 菜单 hook 经反射 + Proxy 在标题屏叠加入口按钮，点开进入 Mod Menu 风格双区面板（搜索框 + 可滚动列表 + 右详情 + 完成按钮），展示名称/版本/作者/简介/来源标签；界面文案随游戏语言解析，内置 `en_us` / `zh_cn` / `zh_classical` 并缺译回落 `en_us`。视图模型与 i18n 层为纯 Java 实现，不引用 MC 类型。
 - **版本描述层（多版本适配）**：注入层不再硬编码 1.20.1 混淆名，类/字段/方法混淆名按语义键存入 `VersionProfile`，运行时由 `gameVersion` 经 `VersionProfiles` 解析；未收录版本走 warning + no-op 降级，不猜混淆名、不抛到 MC 主线程。版本状态详见 `wiki/12-多版本支持矩阵.md`（历史无头链路实测取证的版本按其证据口径标注；2.5.0 两条绑定仅合成目标探针 + 既有 E2E 探针验证，真机渲染/交互待复核；1.21.2+ `innerBlit`/`ResourceLocation` 签名漂移待适配，26.x 无官方映射，均如实标注）。
 - **兼容门面批量对齐（收口轮）**：总线按 EventBus 8.0.5 证据对齐（8 个 `addListener` 重载、`post` 返回事件本身、`EventPriority` 序位、`@SubscribeEvent` 成员）；FML/neoforgespi 门面按 FancyModLoader 源码补齐 `IModInfo/ModInfo`、生命周期事件、配置/扩展点/IMC/文件扫描记录/语言适配器等公开成员；版本谓词支持 OR 组合、预发布判定、通配主版本；AW 落地字节码改写接缝（动作留痕）；Kotlin 补挂起函数判定位/FLK 适配器注册位/模块可见性分类/Neo Kotlin 占位；补 `retransformClasses` 二次挂载接缝。MC 运行时层补齐 79 个 NeoForge 客户端事件壳与 45 个 Fabric `deprecated/` 旧版回调壳，现役 fapi/neo 事件按上游源码方法级镜像；MC 对象仍 `Object`/泛型占位，绑定真实 MC 对象的方法均为占位接缝并标注 `BLOCKED-on-real-MC（无头环境未验证）`。
-- **离屏测试全绿**：内置测试套件共 **715 项检查全部通过**（上一轮基线 669 不回归，本轮净增 46，含正例与负例，结果见 `dist/test-results.txt`）。
+- **离屏测试全绿**：内置测试套件共 **893 项检查全部通过**（上一轮基线 834 不回归，本轮净增 59，含日志接线与 intermediary→obf 映射解析正反例，结果见 `dist/test-results.txt`）。
 - **Fabric API 提供面登记**：自研门面中真实存在对应包的上游 Fabric API 模块 id 与 `fabric-api` 元模块登记为加载器内置提供，依赖解析阶段放行，不再误判 MISSING_DEP；版本谓词按我方名义门面版本 `2.5.0` 判定（名义对齐，不代表与上游 0.92.x 功能等价）。未登记门面包的模块仍判缺失；跨模组依赖（如 iris→sodium）仍按真实模组依赖处理。门面为 API 签名层，方法体多为委托占位，真实运行时/重映射/Mixin 缺口仍 BLOCKED-on-real-MC，详见 `wiki/08-兼容层说明.md`。
 - **取证轮解析/隔离补强**：TOML 三引号多行串与点分子表解析；版本谓词单段通配（`0.5.x` 命中 beta/build 后缀版本）；`modmenu`/`jei_mod_plugin` 等非标准入口键保留原始键名登记；FML/NeoForge 元数据读出依赖的 mandatory/versionRange/ordering/side；失败按 `PARSE/RESOLVE/MISSING_DEP/MISSING_CLASS/FACADE/RUNTIME/OTHER` 结构化归类，记录缺失依赖 id 与解析不到的类名，单模组隔离不拖垮其余。真实 Fabric/NeoForge 运行时、MC 类注入与渲染/世界机制仍为 BLOCKED-on-real-MC；离线已落地的 AW 字节改写、Mixin 兼容子集、intermediary 解析器均只在合成目标验证，全量 A/B/C 分类见 `wiki/13-未实现项分类清单.md`。
 - **真机探针状态（边界如实标注）**：无头 1.20.1 真实 MC JVM 内两条 JVM 钩子绑定均已挂载——标题屏 HEAD 回调在标题屏叠加入口按钮（日志「模组入口按钮已挂载到标题屏」），加载屏 RETURN 回调注册纹理并在 Mojang 加载屏右下角绘制 WE 图标（日志「加载屏图标纹理已注册」，附截图）；面板视图模型已加载 3 条例子模组（日志「模组面板已打开，条目 3，选中 0」）。面板 overlay 帧在无头截屏内未截到展开态，条目切换/搜索/完成关闭等点击交互仍待真机复核；标题屏在资源重载后会被框架二次 `init()`（先 `clearWidgets` 清空三表再重建 vanilla 挂件），hook 按当前渲染列表成员身份幂等重挂；关闭面板时从渲染/挂件/旁白三表按身份移除我方挂件，重开生成全新面板，不残留旧实例与文字——该幂等/清理语义以代码与探针为准。
@@ -73,11 +73,11 @@ we-loader/
 1. 用 JDK 17 同时编译 WE 源码与获取到的 weave `src/main/java` 核心源码（`--release 17 -Xlint:all`，类路径含本地 vendored ASM jar，零警告）；
 2. 把 ASM 9.7 字节码解压合并（shade）进产物类路径，排除 `module-info.class` 与上游 `META-INF/MANIFEST.MF`；
 3. 编译测试套件；
-4. 编译三个示例模组并打入 `dist/versions/WE-Loader-2.5.1-beta.1/mods/`；
+4. 编译三个示例模组并打入 `dist/versions/WE-Loader-2.5.1-beta.2/mods/`；
 5. 打主 jar（manifest `Main-Class: io.weloader.bootstrap.LoaderLauncher`、`Premain-Class`/`Agent-Class: io.weloader.bootstrap.AgentEntry`）：生产 jar 仅含 weave 核心 main + WE 类 + 合并后的 ASM，demo/harness 骨架不打入；
-6. 生成版本清单 `WE-Loader-2.5.1-beta.1.json`（agent 形态：`mainClass=net.minecraft.client.main.Main`，加载器 jar 预置到 `libraries/` 本地镜像并由 `-javaagent` 挂载，无远程下载 URL）；
+6. 生成版本清单 `WE-Loader-2.5.1-beta.2.json`（agent 形态：`mainClass=net.minecraft.client.main.Main`，加载器 jar 预置到 `libraries/` 本地镜像并由 `-javaagent` 挂载，无远程下载 URL）；
 7. 运行测试套件，输出落盘 `dist/test-results.txt`；
-8. 组装 `WE-Loader-2.5.1-beta.1-dist.zip`、`we-loader-wiki-2.5.1-beta.1.zip` 与 `we-loader-2.5.1-beta.1-source.zip`。
+8. 组装 `WE-Loader-2.5.1-beta.2-dist.zip`、`we-loader-wiki-2.5.1-beta.2.zip` 与 `we-loader-2.5.1-beta.2-source.zip`。
 
 ASM 与其他构件均不从网络拉取：ASM 仅使用本地 vendored `vendor/weave/libs/asm-9.7.jar`（SHA-1 与 `UPSTREAM.txt` 校验一致）。源码分发包保留 `vendor/weave/src` 离线镜像用于离线可构建与审计；**构建默认拉取上游固定提交，vendor 镜像仅兜底**。
 
@@ -88,7 +88,7 @@ ASM 与其他构件均不从网络拉取：ASM 仅使用本地 vendored `vendor/
 ### 独立主类形态
 
 ```bash
-$JAVA_HOME/bin/java -jar dist/we-loader-2.5.1-beta.1.jar --mods ./mods --game-version 1.20.1
+$JAVA_HOME/bin/java -jar dist/we-loader-2.5.1-beta.2.jar --mods ./mods --game-version 1.20.1
 ```
 
 参数：
@@ -99,7 +99,7 @@ $JAVA_HOME/bin/java -jar dist/we-loader-2.5.1-beta.1.jar --mods ./mods --game-ve
 ### Java Agent 形态
 
 ```bash
-$JAVA_HOME/bin/java -javaagent:we-loader-2.5.1-beta.1.jar=./mods -jar <游戏客户端>
+$JAVA_HOME/bin/java -javaagent:we-loader-2.5.1-beta.2.jar=./mods -jar <游戏客户端>
 ```
 
 Agent 参数即模组目录，缺省 `./mods`。Agent 形态在 `premain`/`agentmain` 保存收到的 `Instrumentation` 并注册单条由 weave 管线驱动的 `WeaveJvmTransformer`：标题屏 HEAD 与加载屏 RETURN 两条绑定经管线织入回调，未命中类直通原字节。
@@ -142,12 +142,12 @@ Agent 参数即模组目录，缺省 `./mods`。Agent 形态在 `premain`/`agent
 ### 分发包布局（供 HMCL 类启动器一键安装）
 
 ```
-dist/WE-Loader-2.5.1-beta.1-dist.zip
-├── versions/WE-Loader-2.5.1-beta.1/
-│   ├── WE-Loader-2.5.1-beta.1.json   # 版本清单：id / inheritsFrom(1.20.1) / mainClass=net.minecraft.client.main.Main / libraries 本地镜像 / -javaagent jvm 参数 / mods
+dist/WE-Loader-2.5.1-beta.2-dist.zip
+├── versions/WE-Loader-2.5.1-beta.2/
+│   ├── WE-Loader-2.5.1-beta.2.json   # 版本清单：id / inheritsFrom(1.20.1) / mainClass=net.minecraft.client.main.Main / libraries 本地镜像 / -javaagent jvm 参数 / mods
 │   └── mods/                  # 预置三个示例模组 jar
-└── libraries/io/weloader/we-loader/2.5.1-beta.1/
-    └── we-loader-2.5.1-beta.1.jar     # 加载器 jar（本地 libraries 镜像，-javaagent 目标，无远程下载 URL）
+└── libraries/io/weloader/we-loader/2.5.1-beta.2/
+    └── we-loader-2.5.1-beta.2.jar     # 加载器 jar（本地 libraries 镜像，-javaagent 目标，无远程下载 URL）
 ```
 
 ## 已验范围
