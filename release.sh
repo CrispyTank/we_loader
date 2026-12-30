@@ -43,7 +43,7 @@ BODY="WE Loader ${VERSION}（预发布 prerelease）：修复日志接线（目�
 - 映射解析落地：新增 \`MappingsLoader\`/\`MappingRegistry\`，本地优先装载 intermediary tiny v2（离线不联网，取不到登记空模型安全降级留痕）；模组类加载父委派在未命中且类名为 intermediary 形态（\`class_\\d+\`）时翻译成 obf 内部名再从父加载器加载；入口类名走同一翻译入口。字段/方法翻译门面已暴露，字节码内联引用与反射成员名翻译属后续 C 类缺口。
 
 ## 残余与边界
-- 无头 1.20.1 真实 MC JVM 内到达标题屏，WE 按钮/图标正常挂载；5 个第三方模组仍未功能生效：`create` 缺 forge 依赖隔离；`mezz_config`/`jei`/`sodium` 在反射 eagerly 解析方法/构造器 intermediary 形参类型时仍抛 NoClassDefFoundError（该翻译触点与字节码级重写属后续 C 类缺口）；`iris` 仅可选 ModMenu 入口加载，渲染通道未接线。真机注入、渲染、世界机制及字节码级重写仍待实机复核。intermediary→named→obf 三向联接的 named↔obf 段本轮未实现。
+- 无头 1.20.1 真实 MC JVM 内到达标题屏，WE 按钮/图标正常挂载；5 个第三方模组仍未功能生效：\`create\` 缺 forge 依赖隔离；\`mezz_config\`/\`jei\`/\`sodium\` 在反射 eagerly 解析方法/构造器 intermediary 形参类型时仍抛 NoClassDefFoundError（该翻译触点与字节码级重写属后续 C 类缺口）；\`iris\` 仅可选 ModMenu 入口加载，渲染通道未接线。真机注入、渲染、世界机制及字节码级重写仍待实机复核。intermediary→named→obf 三向联接的 named↔obf 段本轮未实现。
 - 本 Release 为预发布（prerelease），不建议用于生产存档；wiki/source 包留在 dist/，不挂 Release。
 
 ## 安装方式
