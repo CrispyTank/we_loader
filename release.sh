@@ -51,10 +51,12 @@ BODY="WE Loader ${VERSION}（预发布 prerelease）：日志分级落启动日�
 
 # 说明：本 Release 只挂可运行主 jar 与 dist 分发包；wiki/source 压缩包留在 dist/，不挂 Release。
 
+export VERSION TAG BODY PRERELEASE_PY
+
 if [ -z "$RELEASE_ID" ]; then
   echo "==> 创建 Release ${TAG}"
-  PAYLOAD=$(python3 -c "import json,sys;
-print(json.dumps({'tag_name':'$TAG','name':'WE Loader $VERSION','body':'''$BODY''','target_commitish':'main','draft':False,'prerelease':${PRERELEASE_PY}))")
+  PAYLOAD=$(python3 -c "import os,json;
+print(json.dumps({'tag_name':os.environ['TAG'],'name':'WE Loader '+os.environ['VERSION'],'body':os.environ['BODY'],'target_commitish':'main','draft':False,'prerelease':os.environ['PRERELEASE_PY']=='True'}))")
   RESP=$(curl -s "${AUTH[@]}" -X POST "$API/repos/$REPO/releases" -d "$PAYLOAD")
   RELEASE_ID=$(echo "$RESP" | python3 -c "import sys,json; print(json.load(sys.stdin).get('id',''))")
   [ -n "$RELEASE_ID" ] || { echo "FAIL: 创建 Release 失败: $RESP"; exit 1; }
