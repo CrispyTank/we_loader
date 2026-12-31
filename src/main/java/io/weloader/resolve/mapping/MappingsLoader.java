@@ -16,14 +16,15 @@ import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 
 /**
- * intermediary tiny v2 映射装载器：本地优先、离线不联网、取不到安全降级空模型。
+ * intermediary tiny v2 与 Mojang client-mappings 装载器：本地优先、离线不联网、取不到安全降级空模型。
  *
- * <p>装载顺序（{@link #load()}）：</p>
+ * <p>装载顺序（{@link #loadTiny()} / {@link #loadNamed()}）：</p>
  * <ol>
- *   <li>系统属性 {@code weloader.intermediary.mappings} 显式指向的 {@code mappings.tiny}；</li>
- *   <li>本地 mc-sdk 约定目录下的 {@code mappings/mappings.tiny}（根目录可由
- *       {@code weloader.mcSdk.dir} 系统属性或 {@code MC_SDK_DIR} 环境变量覆盖）；</li>
- *   <li>仅当未处于离线模式时，按需从 Fabric maven 坐标
+ *   <li>系统属性显式指向的映射文件（tiny: {@code weloader.intermediary.mappings}；
+ *       client-mappings: {@code weloader.client.mappings}）；</li>
+ *   <li>本地 mc-sdk 约定目录下的 {@code mappings/mappings.tiny} 与 {@code client-mappings.txt}
+ *       （根目录可由 {@code weloader.mcSdk.dir} 系统属性或 {@code MC_SDK_DIR} 环境变量覆盖）；</li>
+ *   <li>tiny 段仅当未处于离线模式时，按需从 Fabric maven 坐标
  *       {@code net.fabricmc:intermediary:<version>:v2} 的 jar 内读取 {@code mappings/mappings.tiny}。</li>
  * </ol>
  *
@@ -31,8 +32,8 @@ import java.util.jar.JarFile;
  * 缓存或受控 maven 坐标读取，仓库内不放置任何真实映射样本。解析失败、文件缺失、网络不可达
  * 一律返回 {@code null}，由 {@link MappingRegistry} 登记空模型并留痕，绝不把异常抛到 MC 主线程。</p>
  *
- * <p>命名段边界（本轮）：本装载器只覆盖 intermediary ↔ obf 段；named ↔ obf 联接需要结合本地
- * ProGuard 官方映射（client-mappings.txt）另行建表，属后续 C 类缺口，本轮不实现、不伪造。</p>
+ * <p>三向联接：tiny 段提供 intermediary↔obf；client-mappings 段提供 obf↔named；两段在
+ * {@link MappingRegistry} 内以 obf 内部名汇合。任一段缺失安全降级空表，不阻断另一段查询。</p>
  */
 final class MappingsLoader {
 
@@ -41,9 +42,12 @@ final class MappingsLoader {
     private static final String MAVEN_ARTIFACT = "intermediary";
     private static final String MAVEN_BASE = "https://maven.fabricmc.net/";
     private static final String TINY_ENTRY = "mappings/mappings.tiny";
+    private static final String CLIENT_MAPPINGS_NAME = "client-mappings.txt";
 
     /** 系统属性：显式指向 mappings.tiny 路径。 */
     static final String PROP_MAPPINGS_FILE = "weloader.intermediary.mappings";
+    /** 系统属性：显式指向 client-mappings.txt 路径。 */
+    static final String PROP_CLIENT_MAPPINGS_FILE = "weloader.client.mappings";
     /** 系统属性：mc-sdk 根目录（其子目录按版本约定存放 mappings/mappings.tiny）。 */
     static final String PROP_MC_SDK_DIR = "weloader.mcSdk.dir";
     /** 环境变量：mc-sdk 根目录（属性缺省时回退）。 */
@@ -53,14 +57,14 @@ final class MappingsLoader {
     }
 
     /**
-     * 按本地优先 → 非离线按需联网的顺序装载映射模型。
+     * 装载 intermediary ↔ obf tiny 模型：本地优先 → 非离线按需联网。
      *
      * @return 解析后的模型；任何来源不可用 / 解析失败返回 {@code null}（调用方降级空模型）
      */
-    static TinyMappings load() {
+    static TinyMappings loadTiny() {
         Path explicit = explicitFile();
         if (explicit != null) {
-            TinyMappings parsed = parseFile(explicit);
+            TinyMappings parsed = parseTinyFile(explicit);
             if (parsed != null) {
                 return parsed;
             }
@@ -68,7 +72,7 @@ final class MappingsLoader {
 
         Path local = locateLocalMappings();
         if (local != null) {
-            TinyMappings parsed = parseFile(local);
+            TinyMappings parsed = parseTinyFile(local);
             if (parsed != null) {
                 return parsed;
             }
@@ -83,12 +87,45 @@ final class MappingsLoader {
         return null;
     }
 
+    /**
+     * 装载 obf ↔ named client-mappings 模型：本地优先；离线 / 缺失安全降级空模型。
+     *
+     * @return 解析后的 named 模型；任何来源不可用 / 解析失败返回 {@code null}（调用方降级空模型）
+     */
+    static NamedMappings loadNamed() {
+        Path explicit = explicitClientFile();
+        if (explicit != null) {
+            NamedMappings parsed = parseNamedFile(explicit);
+            if (parsed != null) {
+                return parsed;
+            }
+        }
+
+        Path local = locateLocalClientMappings();
+        if (local != null) {
+            NamedMappings parsed = parseNamedFile(local);
+            if (parsed != null) {
+                return parsed;
+            }
+        }
+        return null;
+    }
+
     // ------------------------------------------------------------------
     // 本地来源
     // ------------------------------------------------------------------
 
     private static Path explicitFile() {
         String prop = System.getProperty(PROP_MAPPINGS_FILE);
+        if (prop == null || prop.isBlank()) {
+            return null;
+        }
+        Path p = Paths.get(prop);
+        return Files.isRegularFile(p) ? p : null;
+    }
+
+    private static Path explicitClientFile() {
+        String prop = System.getProperty(PROP_CLIENT_MAPPINGS_FILE);
         if (prop == null || prop.isBlank()) {
             return null;
         }
@@ -149,7 +186,56 @@ final class MappingsLoader {
         return null;
     }
 
-    private static TinyMappings parseFile(Path file) {
+    /**
+     * 在 mc-sdk 约定目录内查找 {@code client-mappings.txt}（直接根目录或版本子目录）。
+     */
+    private static Path locateLocalClientMappings() {
+        String configured = System.getProperty(PROP_MC_SDK_DIR, System.getenv(ENV_MC_SDK_DIR));
+        if (configured != null && !configured.isBlank()) {
+            Path hit = findClientInSdkRoot(Paths.get(configured));
+            if (hit != null) {
+                return hit;
+            }
+        }
+        String[] relativeRoots = {"mc-sdk", "../mc-sdk"};
+        for (String rel : relativeRoots) {
+            Path root = Paths.get(rel);
+            if (Files.isDirectory(root)) {
+                Path hit = findClientInSdkRoot(root);
+                if (hit != null) {
+                    return hit;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static Path findClientInSdkRoot(Path root) {
+        if (!Files.isDirectory(root)) {
+            return null;
+        }
+        Path direct = root.resolve(CLIENT_MAPPINGS_NAME);
+        if (Files.isRegularFile(direct)) {
+            return direct;
+        }
+        try (var versions = Files.list(root)) {
+            var it = versions.iterator();
+            while (it.hasNext()) {
+                Path versionDir = it.next();
+                if (Files.isDirectory(versionDir)) {
+                    Path candidate = versionDir.resolve(CLIENT_MAPPINGS_NAME);
+                    if (Files.isRegularFile(candidate)) {
+                        return candidate;
+                    }
+                }
+            }
+        } catch (IOException ignored) {
+            // 列举失败按本地不可用处理，继续降级
+        }
+        return null;
+    }
+
+    private static TinyMappings parseTinyFile(Path file) {
         try {
             String text = Files.readString(file, StandardCharsets.UTF_8);
             TinyMappings mappings = TinyV2Parser.parse(text);
@@ -160,6 +246,22 @@ final class MappingsLoader {
             return mappings;
         } catch (IOException | ModParseException e) {
             Log.warn("映射文件解析失败，已跳过该来源: " + file + "（"
+                    + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()) + "）");
+            return null;
+        }
+    }
+
+    private static NamedMappings parseNamedFile(Path file) {
+        try {
+            String text = Files.readString(file, StandardCharsets.UTF_8);
+            NamedMappings mappings = MojangClientMappingsParser.parse(text);
+            if (mappings.classCount() == 0) {
+                Log.warn("client-mappings 文件未解析出类条目: " + file);
+                return null;
+            }
+            return mappings;
+        } catch (IOException | ModParseException e) {
+            Log.warn("client-mappings 解析失败，已跳过该来源: " + file + "（"
                     + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()) + "）");
             return null;
         }

@@ -57,28 +57,53 @@ final class MappingNames {
     /**
      * 翻译 JVM 字段 / 方法描述符内引用的 intermediary 类名；数组、原始类型、括号与返回类型
      * 原样保留，对象类型 {@code L<internal>;} 内的内部名经 {@link #translateInternal} 换算。
+     * 数组元素类型（{@code [L...;}）与内部类（{@code Owner$Inner} 位于 {@code L...;} 内）
+     * 一并覆盖。
      *
      * @param resolver 映射解析器；null 按恒等处理
      * @param descriptor 字段或方法描述符
      * @return 描述符文本；入参为 null / 空时原样返回
      */
     static String translateDescriptor(IntermediaryResolver resolver, String descriptor) {
-        if (descriptor == null || descriptor.isEmpty()) {
-            return descriptor;
+        return translateObjectRefs(resolver, descriptor);
+    }
+
+    /**
+     * 翻译泛型签名（Signature）内对象引用 {@code L<internal>;} 的 intermediary 类名；
+     * 类型变量、通配符、类型实参角括号等原样保留。尽力覆盖：签名内对象引用仍以 {@code L...;}
+     * 出现，按描述符同一套 token 扫描换算。
+     *
+     * <p>C 类缺口：签名形参表（{@code <T extends ...>}）边界、通配符上界 / 下界内的复杂类型
+     * 未能逐 token 校验；离线合成字节码只回读对象引用换算结果。</p>
+     *
+     * @param resolver 映射解析器；null 按恒等处理
+     * @param signature 类 / 字段 / 方法泛型签名
+     * @return 签名文本；入参为 null / 空时原样返回
+     */
+    static String translateSignature(IntermediaryResolver resolver, String signature) {
+        if (signature == null || signature.isEmpty()) {
+            return signature;
         }
-        StringBuilder out = new StringBuilder(descriptor.length());
+        return translateObjectRefs(resolver, signature);
+    }
+
+    /**
+     * 扫描文本中所有 {@code L<internal>;} 对象引用并换算内部名；其余字符原样保留。
+     * 描述符与泛型签名共用。
+     */
+    private static String translateObjectRefs(IntermediaryResolver resolver, String text) {
+        StringBuilder out = new StringBuilder(text.length());
         int i = 0;
-        int n = descriptor.length();
+        int n = text.length();
         while (i < n) {
-            char c = descriptor.charAt(i);
+            char c = text.charAt(i);
             if (c == 'L') {
-                int semi = descriptor.indexOf(';', i);
+                int semi = text.indexOf(';', i);
                 if (semi < 0) {
-                    // 畸形描述符：剩余原样保留，不抛异常
-                    out.append(descriptor.substring(i));
+                    out.append(text.substring(i));
                     break;
                 }
-                String internal = descriptor.substring(i + 1, semi);
+                String internal = text.substring(i + 1, semi);
                 out.append('L').append(translateInternal(resolver, internal)).append(';');
                 i = semi + 1;
             } else {

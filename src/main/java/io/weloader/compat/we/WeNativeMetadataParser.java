@@ -73,7 +73,33 @@ public final class WeNativeMetadataParser {
                 b.depend(asString(dep), "*");
             }
         }
+
+        bindNestedJars(m, b);
         return b.build();
+    }
+
+    /**
+     * 绑定顶层 {@code jars} 数组（内嵌 jar 依赖）；条目为对象取 {@code file}，否则按纯字符串。
+     * 空段/非法条目留痕跳过，不抛错。
+     */
+    @SuppressWarnings("unchecked")
+    private static void bindNestedJars(Map<String, Object> m, ModMetadata.Builder b) {
+        Object jars = m.get("jars");
+        if (!(jars instanceof List)) {
+            return;
+        }
+        for (Object item : (List<Object>) jars) {
+            String path = null;
+            if (item instanceof Map) {
+                path = asString(((Map<String, Object>) item).get("file"));
+            } else if (item instanceof String) {
+                path = (String) item;
+            }
+            // 形如 "{ ... }" 的退化原始串按非法条目跳过，不挂脏路径。
+            if (path != null && !path.isBlank() && !path.trim().startsWith("{")) {
+                b.nestedJar(path.trim());
+            }
+        }
     }
 
     private static String asString(Object value) {

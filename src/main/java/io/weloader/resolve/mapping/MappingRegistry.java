@@ -3,16 +3,16 @@ package io.weloader.resolve.mapping;
 import io.weloader.util.Log;
 
 /**
- * intermediary ↔ obf 映射的进程内单例注册表：持有唯一 {@link IntermediaryResolver}，
+ * intermediary ↔ obf ↔ named 三向映射的进程内单例注册表：持有唯一 {@link IntermediaryResolver}，
  * 向类加载器 / 入口解析 / 反射触点提供统一翻译入口。
  *
  * <p>装载策略（见 {@link MappingsLoader}）：本地 mc-sdk 优先 → 离线不联网 → 非离线按需从
- * 受控 Fabric maven 坐标取；任何来源缺失 / 解析失败都登记空模型，所有查询返回 {@code null}
+ * 受控 Fabric maven 坐标取 tiny 段；任何来源缺失 / 解析失败都登记空模型，所有查询返回 {@code null}
  * 并留痕 {@link Log#warn}，绝不抛裸异常到 MC 主线程。</p>
  *
- * <p>命名段边界（本轮）：仅可靠覆盖 intermediary ↔ obf 段。intermediary → named → obf 三向
- * 联接中的 named ↔ obf 段需要结合本地 ProGuard 官方映射另行建表，属后续 C 类缺口，本轮不实现、
- * 不伪造可调用结果。</p>
+ * <p>三向联接以 obf 内部名为唯一键：tiny 段提供 intermediary↔obf，client-mappings 段提供
+ * obf↔named；intermediary→named 经 intermediary→obf→named 中转。类加载委派仍以
+ * intermediary→obf 为准，named 段仅用于展示 / 命名，不参与类委派。</p>
  *
  * <p>线程安全：装载与查询均走同步块 / volatile 可见性；查询方法未命中一律返回 {@code null}。</p>
  */
@@ -26,7 +26,7 @@ public final class MappingRegistry {
     private volatile boolean loaded;
 
     private MappingRegistry() {
-        this.resolver = new IntermediaryResolver(TinyMappings.empty());
+        this.resolver = new IntermediaryResolver(TinyMappings.empty(), NamedMappings.empty());
         this.available = false;
     }
 
@@ -45,16 +45,19 @@ public final class MappingRegistry {
                 return;
             }
             loaded = true;
-            TinyMappings mappings = MappingsLoader.load();
-            if (mappings != null && mappings.classCount() > 0) {
-                this.resolver = new IntermediaryResolver(mappings);
-                this.available = true;
-                Log.info("intermediary 映射已加载: " + mappings.classCount() + " 个类条目，"
-                        + mappings.fieldCount() + " 个字段条目，" + mappings.methodCount() + " 个方法条目");
+            TinyMappings tiny = MappingsLoader.loadTiny();
+            NamedMappings named = MappingsLoader.loadNamed();
+            TinyMappings tinyModel = tiny == null ? TinyMappings.empty() : tiny;
+            NamedMappings namedModel = named == null ? NamedMappings.empty() : named;
+            boolean avail = tinyModel.classCount() > 0 || namedModel.classCount() > 0;
+            this.resolver = new IntermediaryResolver(tinyModel, namedModel);
+            this.available = avail;
+            if (avail) {
+                Log.info("映射已加载: " + tinyModel.classCount() + " 个类条目（tiny），"
+                        + namedModel.classCount() + " 个类条目（named），"
+                        + tinyModel.fieldCount() + " 字段，" + tinyModel.methodCount() + " 方法");
             } else {
-                this.resolver = new IntermediaryResolver(TinyMappings.empty());
-                this.available = false;
-                Log.warn("intermediary 映射不可用，已降级空模型：类/字段/方法翻译查询返回 null（不阻断 MC 主线程）");
+                Log.warn("映射不可用，已降级空模型：类/字段/方法翻译查询返回 null（不阻断 MC 主线程）");
             }
         }
     }
@@ -91,6 +94,36 @@ public final class MappingRegistry {
      */
     public String obfToIntermediary(String obfInternalName) {
         return resolver.obfToIntermediary(obfInternalName);
+    }
+
+    /**
+     * obf 内部名 → named FQN（点分）。
+     *
+     * @param obfInternalName obf 内部名
+     * @return named FQN；未命中返回 {@code null}
+     */
+    public String obfToNamed(String obfInternalName) {
+        return resolver.obfToNamed(obfInternalName);
+    }
+
+    /**
+     * named FQN → obf 内部名。
+     *
+     * @param namedFqn named 类 FQN（点分）
+     * @return obf 内部名；未命中返回 {@code null}
+     */
+    public String namedToObf(String namedFqn) {
+        return resolver.namedToObf(namedFqn);
+    }
+
+    /**
+     * intermediary 内部名 → named FQN：经 intermediary→obf→named 中转（以 obf 为键）。
+     *
+     * @param intermediaryInternalName intermediary 内部名（斜杠分隔）
+     * @return named FQN；任一段未命中返回 {@code null}
+     */
+    public String intermediaryToNamed(String intermediaryInternalName) {
+        return resolver.intermediaryToNamed(intermediaryInternalName);
     }
 
     /**
@@ -159,6 +192,16 @@ public final class MappingRegistry {
     }
 
     /**
+     * 翻译泛型签名（Signature）内对象引用的 intermediary 类名；未命中保留原名。
+     *
+     * @param signature 类 / 字段 / 方法泛型签名
+     * @return 签名文本或原文
+     */
+    public String translateSignature(String signature) {
+        return MappingNames.translateSignature(resolver, signature);
+    }
+
+    /**
      * 解析二进制类名：仅当入参为 intermediary 形态时翻译成 obf 二进制名；
      * 非 intermediary 原样返回；intermediary 翻译未命中时返回原名（交由上层按原 ClassNotFound 处理）。
      *
@@ -192,22 +235,33 @@ public final class MappingRegistry {
         synchronized (lock) {
             IntermediaryResolver previous = this.resolver;
             this.resolver = replacement == null
-                    ? new IntermediaryResolver(TinyMappings.empty())
+                    ? new IntermediaryResolver(TinyMappings.empty(), NamedMappings.empty())
                     : replacement;
             return previous;
         }
     }
 
     /**
-     * 用解析后的映射模型重建解析器（测试夹具注入 / 装配位），并按条目数登记可用性。
+     * 用解析后的映射模型重建解析器（测试夹具注入 / 装配位），仅 tiny 段，named 段置空模型。
      *
      * @param mappings 映射模型；null 按空模型处理
      */
     public void setMappings(TinyMappings mappings) {
+        setMappings(mappings, NamedMappings.empty());
+    }
+
+    /**
+     * 用解析后的映射模型重建解析器（测试夹具注入 / 装配位），并按条目数登记可用性。
+     *
+     * @param mappings tiny 模型；null 按空模型处理
+     * @param named    named 模型；null 按空模型处理
+     */
+    public void setMappings(TinyMappings mappings, NamedMappings named) {
         synchronized (lock) {
             TinyMappings model = mappings == null ? TinyMappings.empty() : mappings;
-            this.resolver = new IntermediaryResolver(model);
-            this.available = model.classCount() > 0;
+            NamedMappings namedModel = named == null ? NamedMappings.empty() : named;
+            this.resolver = new IntermediaryResolver(model, namedModel);
+            this.available = model.classCount() > 0 || namedModel.classCount() > 0;
         }
     }
 }

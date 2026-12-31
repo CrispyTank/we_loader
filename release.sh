@@ -7,7 +7,7 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
 REPO="CrispyTank/we_loader"
-VERSION="2.5.1-beta.4"
+VERSION="2.5.1-beta.5"
 TAG="v${VERSION}"
 # 发布通道规则：调试开关开启 → 只能打 prerelease；只有关闭调试才允许打 stable。
 # 调试开关与运行期 -Dweloader.debug 同一语义：WELOADER_DEBUG=0/false/off/disabled 视为关闭。
@@ -55,19 +55,20 @@ try:
 except Exception:
   print('')")
 
-BODY="WE Loader ${VERSION}（预发布 prerelease）：ModMenu 上游 1.20.1 API 全量镜像 + modmenu 入口生命周期接线 + Fabric 嵌套 jar 入类路径。
+BODY="WE Loader ${VERSION}（预发布 prerelease）：三向联接 + 类型链接全表面 + 入口侧别约定 + A 残留闭环 + B4/B5 门面壳取证补全。
 
 ## 本批变更
-- ModMenu 门面镜像：按上游 terraformersmc/modmenu 分支 1.20.1 实际源码逐字核对，镜像 com.terraformersmc.modmenu.api 两个公开类型——ConfigScreenFactory 函数式接口（create(Screen)）与 ModMenuApi（静态 createModsScreen/createModsButtonText、默认 getModConfigScreenFactory/getProvidedConfigScreenFactories/attachModpackBadges）；早先臆造的 ModConfigScreenFactory 类型与 getConfigId 已按上游实际签名移除；MC Screen/Text 类型以 Object 占位。
-- modmenu 入口生命周期：新增 ModMenuApiRegistry 单例注册表，入口实例化后识别 ModMenuApi 实现，调用工厂/提供表/badge 回调登记进表，三阶段独立容错留痕，供未来 Mods 面板读取。
-- 嵌套 jar 入类路径：解析 fabric.mod.json 的 jars 段（对象 file 形态与纯字符串形态），内嵌 jar 落临时暂存目录后加入对应模组类加载器搜索路径，与既有 AW/映射重写/weave 转换链共存；缺失或损坏逐条隔离留痕，不阻断其余模组。
-- 延续前轮：反射边界 intermediary 翻译闭环、模组字节码常量池 ASM 重写、Mixin 目标与总线类型翻译；调试开关（weloader.debug / WELOADER_DEBUG）开启时只能打 prerelease，关闭调试后才允许 stable，本批默认 DEBUG 全量输出，继续 prerelease。
+- 三向联接（类级别）：解析本地 Mojang client-mappings 为 obf↔named 表，与 intermediary tiny 表以 obf 内部名唯一键 join；resolver 暴露 intermediary→obf（类加载委派仍只走此路）、obf→named、named→obf、intermediary→named（经 obf 中转）；映射 blob 与 Mojang 映射均不入产物。
+- 类型链接全表面：字段类型、方法形参/返回、构造器描述符、数组元素、嵌套/内部类、泛型签名内对象引用、内部类表名、类/字段/方法注解描述符纳入翻译；链接失败逐条隔离并留痕 intermediary 原名 + 已尝试 obf/named 名。
+- 入口约定侧别感知：补 onInitializeClient/onInitializeServer/preLaunch；client 约定不在 SERVER 侧派发、server 约定不在 CLIENT 侧派发，MAIN/缺省任意侧放行。
+- A 残留闭环：AW 成员改名落地单类内（声明改名 + 同类内引用同步，跨类引用保留原名并标注限制）；System.out/err 受控非递归 tee 到文件接收器；嵌套 jar 暂存目录关闭时递归清理；NeoForge TOML / WE JSON 元数据 jars 段解析进嵌套 jar 列表（对象/字符串双形态，非法条目安全跳过）。
+- B4/B5 门面壳：按上游 1.20.1 真实源码对齐 FML SPI（ModFileInfo/ModFile/LoadingModList/FMLLoader/FMLPaths/ModWorkManager/EffectiveSide 与 SPI 定位器）与 3 个确有事件/异常壳（GatherDataEvent/PermissionGatherEvent/UnregisteredPermissionException）；20 个属 1.21 引入的候选标待复核，不从 1.21 回填；MC 类型一律 Object/泛型占位，方法体标 BLOCKED-on-real-MC。
 
 ## 残余与边界（如实归类，不计功能生效）
-- 无头 1.20.1 复测（r6）：iris 的 ModMenuApi 实例被识别并登记、5 个嵌套 jar 已入类路径，getModConfigScreenFactory 被调用，工厂读取在 Screen（class_437→euq）链接处隔离降级为 null；sodium 5 个嵌套 jar 已入类路径、生命周期事件派发到达。sodium/iris 为渲染器模组，真实画面渲染依赖对 MC 渲染类的 Mixin 应用与渲染通道接线，无头环境无真实世界/帧渲染可验，归类为 LOAD/INIT 通过、渲染引擎集成待真机，不计功能生效。jei 仍 MISSING_CLASS class_3300，mezz_config LIFECYCLE 隔离于嵌套接口链接，create 维持 MISSING_DEP forge 隔离。
-- 目录形态模组本轮不挂载嵌套 jar；暂存嵌套 jar 落临时目录未做关闭清理；NeoForge/WE 原生元数据本轮不解析嵌套 jar。
-- 映射表查不到的成员、第三方库引用如实留痕；intermediary→named→obf 三向联接的 named↔obf 段本轮仍未实现。真实 MC 类字节改写、注入点定位与回调求值 BLOCKED-on-real-MC，离线 harness 仅用合成夹具验证签名与登记链路。
-- 离线门禁：973 项检查 0 失败；本 Release 为预发布（prerelease），不建议用于生产存档；wiki/source 包留在 dist/，不挂 Release。
+- 无头 1.20.1 复测（r7，证据 evidence-modtest-r7）：create 维持 MISSING_DEP forge（C4）；jei MISSING_CLASS class_3300；mezz_config LOAD/INSTANTIATE 通过、onInitialize 触发后 LIFECYCLE 隔离于嵌套接口 Sender（class_3222）；sodium onInitializeClient 客户端约定回调本轮已派发，随后在 FabricLoader.getInstance() 静态句柄解析处 OTHER 隔离（C5 真实 Fabric Loader 运行时），渲染集成仍待真机（C2）；iris ModMenuApi 识别路径到达、5 嵌套 jar 入类路径、FMLCommonSetup 派发到达，主工厂在 Screen（class_437→euq）链接处隔离为 null。
+- C 类硬边界：真实 Mixin 注入 MC 方法体/栈帧参数求值（C1）、Sodium/Iris 渲染通道与 GPU 帧渲染（C2）、世界/实体/物品/方块/网络/命令/配方/生物群系/维度机制（C3）、Create 外部 flywheel/ponder（C4）、真实 MC 注册表/总线对象绑定（C5）、Kotlin 协程调度恢复（C6），本环境只做接缝与阻塞条件说明，不冒充已通；无头世界/背包不可达，不强行截图冒充。
+- 成员名 obf→named 翻译链路、注解成员值、签名形参表/通配符边界仍待真实 MC 类字节 + 完整映射 blob 联调；目录形态模组仍不挂载嵌套 jar；TOML 内嵌表对象形态条目安全跳过。
+- 离线门禁：1082 项检查 0 失败；本 Release 为预发布（prerelease），不建议用于生产存档；wiki/source 包留在 dist/，不挂 Release。
 
 ## 安装方式
 解压 WE-Loader-${VERSION}-dist.zip，把其中的 versions/ 与 libraries/ 两个目录一并覆盖到启动器游戏根目录（.minecraft），前置 1.20.1 原版资产与 JDK 17；详见 wiki 包与 README。"

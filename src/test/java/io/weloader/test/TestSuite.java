@@ -87,6 +87,7 @@ import io.weloader.test.fixture.DemoPlain;
 import io.weloader.core.aw.AccessWidenerModel;
 import io.weloader.core.aw.AccessWidenerParser;
 import io.weloader.core.aw.AccessWidenerTransformer;
+import io.weloader.core.aw.AwRenameChecks;
 import io.weloader.resolve.DependencyGraph;
 import io.weloader.resolve.FabricApiRegistry;
 import io.weloader.resolve.VersionRange;
@@ -144,7 +145,7 @@ public final class TestSuite {
     private static int failures = 0;
     private static final List<String> FAILURE_MESSAGES = new ArrayList<>();
 
-    private static final String VERSION = System.getProperty("weloader.version", "2.5.1-beta.4");
+    private static final String VERSION = System.getProperty("weloader.version", "2.5.1-beta.5");
     private static final Path MODS_DIR = Paths.get(
             System.getProperty("weloader.mods.dir", "dist/versions/WE-Loader-" + VERSION + "/mods"));
     private static final Path MANIFEST_FILE = Paths.get(
@@ -210,7 +211,11 @@ public final class TestSuite {
             FacadeProbeChecks.run();
             ModMenuApiChecks.run();
             MappingRewriteChecks.run();
+            ThreeWayMappingChecks.run();
             ReflectionMappingChecks.run();
+            AwRenameChecks.run();
+            StdioTeeChecks.run();
+            NestedJarsMetadataChecks.run();
         } catch (Exception e) {
             check(false, "测试套件未预期异常: " + e.getMessage());
             Log.error(e.toString());

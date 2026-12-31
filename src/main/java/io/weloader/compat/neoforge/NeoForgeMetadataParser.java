@@ -90,6 +90,7 @@ public final class NeoForgeMetadataParser {
         bindModsScalar(primary, b);
         bindTopLevel(root, b);
         bindMixinsAndAt(root, b);
+        bindNestedJars(root, b);
         parseDependencies(b, root, modId);
 
         if (entrypoint != null && !entrypoint.isBlank()) {
@@ -145,6 +146,30 @@ public final class NeoForgeMetadataParser {
                 } else {
                     b.accessTransformer(asString(entry));
                 }
+            }
+        }
+    }
+
+    /**
+     * 绑定顶层 {@code jars} 数组（内嵌 jar 依赖）；条目为对象取 {@code file}，否则按纯字符串。
+     * 空段/非法条目留痕跳过，不抛错。
+     */
+    @SuppressWarnings("unchecked")
+    private static void bindNestedJars(Map<String, Object> root, ModMetadata.Builder b) {
+        Object jars = root.get("jars");
+        if (!(jars instanceof List)) {
+            return;
+        }
+        for (Object item : (List<Object>) jars) {
+            String path = null;
+            if (item instanceof Map) {
+                path = asString(((Map<String, Object>) item).get("file"));
+            } else if (item instanceof String) {
+                path = (String) item;
+            }
+            // 形如 "{ ... }" 的内嵌表在 TOML 解析器未建模时退化为原始串，按非法条目跳过，不挂脏路径。
+            if (path != null && !path.isBlank() && !path.trim().startsWith("{")) {
+                b.nestedJar(path.trim());
             }
         }
     }

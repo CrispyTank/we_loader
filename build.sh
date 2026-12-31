@@ -11,7 +11,7 @@ cd "$ROOT"
 # 调试开关（发布通道规则）：默认开启（DEBUG 全量输出）。开启状态下 release.sh 只能产出
 # prerelease；关闭调试（WELOADER_DEBUG=0，等价运行期 -Dweloader.debug=false）后才允许打 stable。
 WELOADER_DEBUG="${WELOADER_DEBUG:-1}"
-PRODUCT_VERSION=2.5.1-beta.4
+PRODUCT_VERSION=2.5.1-beta.5
 DIST=dist
 MAIN_JAR=we-loader-${PRODUCT_VERSION}.jar
 VERSION_DIR=versions/WE-Loader-${PRODUCT_VERSION}

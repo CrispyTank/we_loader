@@ -348,6 +348,11 @@ public final class Log {
         return sink == null ? null : sink.getFilePath();
     }
 
+    /** 包内接缝：把当前文件接收器暴露给旁路 tee（不经 emit 二次加前缀）。 */
+    static LogFileSink internalFileSink() {
+        return fileSink;
+    }
+
     /**
      * @return 文件落盘失败原因不可变列表（探针用）
      */

@@ -155,6 +155,11 @@ public interface IModInfo {
 
     /**
      * 依赖版本记录。
+     *
+     * <p>1.20.1 上游成员：{@code getModId}/{@code getVersionRange}/{@code isMandatory}/
+     * {@code getOrdering}/{@code getSide}/{@code setOwner}/{@code getOwner}/
+     * {@code getReferralURL}。下列 {@code getType}/{@code getReason} 在 1.20.1 上游
+     * 不存在，属 1.21 依赖模型概念，保留为兼容占位并标注待复核。</p>
      */
     interface ModVersion {
 
@@ -169,14 +174,9 @@ public interface IModInfo {
         Object getVersionRange();
 
         /**
-         * @return 依赖类型
+         * @return 是否必需（上游 1.20.1 {@code isMandatory}）
          */
-        DependencyType getType();
-
-        /**
-         * @return 依赖原因（仅 DISCOURAGED/INCOMPATIBLE 展示）
-         */
-        Optional<String> getReason();
+        boolean isMandatory();
 
         /**
          * @return 排序约束
@@ -202,5 +202,19 @@ public interface IModInfo {
          * @return 引荐 URL
          */
         Optional<URL> getReferralURL();
+
+        /**
+         * 待复核：1.20.1 上游无此成员（1.21 依赖类型概念），兼容占位保留。
+         *
+         * @return 依赖类型（占位）
+         */
+        DependencyType getType();
+
+        /**
+         * 待复核：1.20.1 上游无此成员（1.21 依赖原因概念），兼容占位保留。
+         *
+         * @return 依赖原因（占位）
+         */
+        Optional<String> getReason();
     }
 }

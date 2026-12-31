@@ -59,6 +59,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -74,8 +76,25 @@ import java.util.jar.JarFile;
 public final class ModLoader {
 
     private static final String ANNOTATION_DESCRIPTOR = "io/weloader/api/annotation/Mod";
+
+    /**
+     * 约定方法名扫描顺序：Fabric 主 / 通用约定 + 客户端 / 服务端 / preLaunch 约定。
+     * 侧别约束见 {@link #CONVENTION_METHOD_SIDE}；接口 instanceof 派发仍以
+     * {@code FabricEntrypointDispatcher} 为准，方法名约定绑定仅作补充。
+     */
     private static final List<String> CONVENTION_METHODS =
-            Arrays.asList("onInitialize", "init", "onInit", "main");
+            Arrays.asList("onInitialize", "init", "onInit", "main",
+                    "onInitializeClient", "onInitializeServer", "preLaunch");
+
+    /** 约定方法名 → 侧别约束：client 约定不在 SERVER 侧派发，server 约定不在 CLIENT 侧派发；缺省任意侧。 */
+    private static final Map<String, ModSide> CONVENTION_METHOD_SIDE;
+
+    static {
+        Map<String, ModSide> side = new HashMap<>();
+        side.put("onInitializeClient", ModSide.CLIENT);
+        side.put("onInitializeServer", ModSide.SERVER);
+        CONVENTION_METHOD_SIDE = Collections.unmodifiableMap(side);
+    }
 
     private static final class EntrypointBinding {
         private final Method method;
@@ -106,6 +125,8 @@ public final class ModLoader {
     private final List<Runtime> runtimes = new ArrayList<>();
     private final List<LoadStage> stageOrder = new ArrayList<>();
     private final List<JarFile> openJars = new ArrayList<>();
+    /** 嵌套 jar 临时暂存目录清单（关闭路径统一清理）。 */
+    private final List<Path> nestedStagingDirs = new ArrayList<>();
     private final LoadReport report;
     /** 跨模组 Access Widener 聚合注册表。 */
     private final AccessWidenerRegistry awRegistry = new AccessWidenerRegistry();
@@ -327,6 +348,7 @@ public final class ModLoader {
         Path staging;
         try {
             staging = Files.createTempDirectory("weloader-nested-");
+            nestedStagingDirs.add(staging);
         } catch (Throwable t) {
             Log.warn("嵌套 jar 暂存目录创建失败，已跳过该模组嵌套 jar: " + metadata.getId()
                     + " " + (t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage()));
@@ -671,7 +693,12 @@ public final class ModLoader {
         if (!runtime.entrypoints.isEmpty()) {
             return;
         }
+        ModSide modSide = runtime.container.getMetadata().getSide();
         for (String name : CONVENTION_METHODS) {
+            ModSide requiredSide = CONVENTION_METHOD_SIDE.get(name);
+            if (!sideAllowed(modSide, requiredSide)) {
+                continue;
+            }
             for (Method method : ReflectionMapping.safeMethods(mainClass)) {
                 if (!method.getName().equals(name)) {
                     continue;
@@ -683,6 +710,21 @@ public final class ModLoader {
                 }
             }
         }
+    }
+
+    /**
+     * 约定方法侧别允许判定：client 约定不在 SERVER 侧派发，server 约定不在 CLIENT 侧派发；
+     * 模组侧别 MAIN（通用）与约定缺省任意侧均放行。
+     */
+    private static boolean sideAllowed(ModSide modSide, ModSide requiredSide) {
+        if (requiredSide == null) {
+            return true;
+        }
+        ModSide effective = modSide == null ? ModSide.MAIN : modSide;
+        if (effective == ModSide.MAIN) {
+            return true;
+        }
+        return effective == requiredSide;
     }
 
     /**
@@ -819,9 +861,21 @@ public final class ModLoader {
         if (kind == FailureKind.MISSING_CLASS && FacadeClassRegistry.isProvidedFacadeClass(missingClass)) {
             kind = FailureKind.FACADE;
         }
+        // 链接缺失符号三向留痕：intermediary 原名 + 已尝试 obf 名 + 可拿到 named 名；映射不可查时为 null。
+        String attemptedObf = null;
+        String namedName = null;
+        if (missingClass != null) {
+            MappingRegistry mapping = MappingRegistry.getInstance();
+            if (mapping.isIntermediaryName(missingClass)) {
+                String internal = missingClass.replace('.', '/');
+                attemptedObf = mapping.intermediaryToObf(internal);
+                namedName = mapping.intermediaryToNamed(internal);
+            }
+        }
         String reason = describeReason(root, missingClass);
         report.addSkip(String.valueOf(container.getSource().getFileName()),
-                container.getMetadata().getId(), stage, reason, root, kind, missingClass, null);
+                container.getMetadata().getId(), stage, reason, root, kind, missingClass, null,
+                attemptedObf, namedName);
         Log.error("模组加载失败，已隔离: " + container.getMetadata().getId() + "，阶段 " + stage
                 + "，归类 " + kind + "，原因: " + reason);
         rethrowIfStrict(t);
@@ -977,6 +1031,34 @@ public final class ModLoader {
             } catch (IOException ignored) {
                 // 句柄释放失败忽略
             }
+        }
+        for (Path staging : nestedStagingDirs) {
+            deleteStagingDir(staging);
+        }
+        nestedStagingDirs.clear();
+    }
+
+    /**
+     * 递归删除嵌套 jar 暂存目录；清理失败仅 warn 留痕，不抛异常。
+     */
+    private void deleteStagingDir(Path dir) {
+        try {
+            if (!Files.exists(dir)) {
+                return;
+            }
+            List<Path> all = new ArrayList<>();
+            try (var walk = Files.walk(dir)) {
+                walk.forEach(all::add);
+            }
+            // 自底向上删除：文件先于目录。
+            List<Path> reversed = new ArrayList<>(all);
+            Collections.reverse(reversed);
+            for (Path p : reversed) {
+                Files.deleteIfExists(p);
+            }
+        } catch (Throwable t) {
+            Log.warn("嵌套 jar 暂存目录清理失败: " + dir
+                    + " " + (t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage()));
         }
     }
 

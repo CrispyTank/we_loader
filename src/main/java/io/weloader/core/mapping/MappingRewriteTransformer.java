@@ -3,6 +3,7 @@ package io.weloader.core.mapping;
 import io.weloader.classloader.ClassByteTransformer;
 import io.weloader.resolve.mapping.MappingRegistry;
 import io.weloader.util.Log;
+import org.objectweb.asm.AnnotationVisitor;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.ClassWriter;
@@ -40,7 +41,9 @@ import java.util.Objects;
  *   <li>模组自有包（{@code com/example/...} 等非 intermediary 名）与未命中成员保持原样；</li>
  *   <li>输入字节绝不原地修改：有改动返回新字节数组，无改动返回原数组；</li>
  *   <li>ASM 读取 / 访问抛错时 {@link Log#warn} 留痕并返回原字节，不向上抛裸异常；</li>
- *   <li>泛型签名（signature）、注解、内部类表本轮不做名字换算，保持原文。</li>
+ *   <li>泛型签名（Signature）内对象引用、内部类表（inner-class）名、注解描述符已做名字换算；
+ *       注解成员值（枚举 / 嵌套注解 / 数组内类名）、签名形参表边界与通配符上下界属 C 类缺口，
+ *       本轮不换算，保持原文。</li>
  * </ul>
  *
  * <p>兼容性说明：真实 MC 类 / 真实映射 blob 未在本仓库内联验证，本转换器的真实 MC 适配
@@ -168,29 +171,59 @@ public final class MappingRewriteTransformer implements ClassByteTransformer {
                     newInterfaces[i] = t;
                 }
             }
-            super.visit(version, access, name, signature, newSuper, newInterfaces);
+            super.visit(version, access, name, registry.translateSignature(signature),
+                    newSuper, newInterfaces);
+        }
+
+        @Override
+        public void visitInnerClass(String name, String outerName, String innerName, int access) {
+            String newName = translateInternal(name);
+            String newOuter = translateInternal(outerName);
+            if (!Objects.equals(newName, name) || !Objects.equals(newOuter, outerName)) {
+                markRewritten();
+            }
+            super.visitInnerClass(newName, newOuter, innerName, access);
+        }
+
+        @Override
+        public AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
+            String newDesc = registry.translateDescriptor(descriptor);
+            if (!Objects.equals(newDesc, descriptor)) {
+                markRewritten();
+            }
+            return super.visitAnnotation(newDesc, visible);
         }
 
         @Override
         public FieldVisitor visitField(int access, String name, String descriptor,
                                        String signature, Object value) {
             String newDesc = registry.translateDescriptor(descriptor);
+            String newSignature = registry.translateSignature(signature);
             String newName = resolveMember("FIELD", currentInternalName, newDesc, name, true);
             if (!Objects.equals(newDesc, descriptor) || !Objects.equals(newName, name)) {
                 markRewritten();
             }
-            return super.visitField(access, newName, newDesc, signature, value);
+            FieldVisitor fv = super.visitField(access, newName, newDesc, newSignature, value);
+            return new FieldVisitor(Opcodes.ASM9, fv) {
+                @Override
+                public AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
+                    String annDesc = registry.translateDescriptor(descriptor);
+                    AnnotationVisitor av = super.visitAnnotation(annDesc, visible);
+                    return av;
+                }
+            };
         }
 
         @Override
         public MethodVisitor visitMethod(int access, String name, String descriptor,
                                          String signature, String[] exceptions) {
             String newDesc = registry.translateDescriptor(descriptor);
+            String newSignature = registry.translateSignature(signature);
             String newName = resolveMember("METHOD", currentInternalName, newDesc, name, false);
             if (!Objects.equals(newDesc, descriptor) || !Objects.equals(newName, name)) {
                 markRewritten();
             }
-            MethodVisitor mv = super.visitMethod(access, newName, newDesc, signature, exceptions);
+            MethodVisitor mv = super.visitMethod(access, newName, newDesc, newSignature, exceptions);
             return new MethodBodyVisitor(mv);
         }
 
@@ -199,6 +232,12 @@ public final class MappingRewriteTransformer implements ClassByteTransformer {
 
             private MethodBodyVisitor(MethodVisitor delegate) {
                 super(Opcodes.ASM9, delegate);
+            }
+
+            @Override
+            public AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
+                String annDesc = registry.translateDescriptor(descriptor);
+                return super.visitAnnotation(annDesc, visible);
             }
 
             @Override

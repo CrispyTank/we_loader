@@ -17,9 +17,10 @@ import java.util.function.Function;
  *       后续模组补登的 AW 条目同样生效）。</li>
  * </ul>
  *
- * <p>rename（成员改名）本轮不落地字节：单类内同名同步与跨类引用更新均超出本轮范围，
- * 仅登记留痕并跳过；命名空间解析默认按模型原始名匹配，注入 {@link Function} 解析器后
- * 可做 intermediary/obf 换算，解析不到的目标安全跳过并留痕，不抛裸异常。</p>
+ * <p>rename（成员改名）落地范围：单类内声明改名 + 同类内 FIELD/METHOD 指令引用同步；跨类引用
+ * 本轮不改（保留原名），跨类重写需完整引用图与真实 MC 映射联调，标 {@code BLOCKED-on-real-MC}。
+ * 命名空间解析默认按模型原始名匹配，注入 {@link Function} 解析器后可做 intermediary/obf
+ * 换算，解析不到的目标安全跳过并留痕，不抛裸异常。</p>
  */
 public final class AccessWidenerTransformer implements ClassByteTransformer {
 
@@ -106,22 +107,11 @@ public final class AccessWidenerTransformer implements ClassByteTransformer {
         List<AwRewriteAction> byteActions = new ArrayList<>();
         touchedOwners.add(internalName);
         for (AwRewriteAction action : allActions) {
-            if (action.kind() == AwRewriteAction.Kind.RENAME_MEMBER) {
-                // rename 本轮不落地字节，仅留痕（单类内同步与跨类引用更新超出本轮范围）。
-                actionTraces.add(new ActionTrace(action.owner(), action.kind(), action.target(),
-                        action.memberName(), action.descriptor(),
-                        "rename 本轮不落地字节：" + action.detail()));
-                continue;
-            }
             byteActions.add(action);
             actionTraces.add(new ActionTrace(action.owner(), action.kind(), action.target(),
                     action.memberName(), action.descriptor(), action.detail()));
         }
 
-        if (byteActions.isEmpty()) {
-            // 仅 rename 意图：无字节改动，原样直通。
-            return original;
-        }
         return AwAccessRewriter.apply(original, byteActions);
     }
 

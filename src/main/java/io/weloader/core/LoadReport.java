@@ -42,9 +42,12 @@ public final class LoadReport {
         private final FailureKind kind;
         private final String missingClass;
         private final String missingDepId;
+        private final String attemptedObf;
+        private final String namedName;
 
         private SkipRecord(String sourceName, String modId, String stage, String reason,
-                           Throwable cause, FailureKind kind, String missingClass, String missingDepId) {
+                           Throwable cause, FailureKind kind, String missingClass, String missingDepId,
+                           String attemptedObf, String namedName) {
             this.sourceName = sourceName;
             this.modId = modId;
             this.stage = stage;
@@ -53,6 +56,8 @@ public final class LoadReport {
             this.kind = kind;
             this.missingClass = missingClass;
             this.missingDepId = missingDepId;
+            this.attemptedObf = attemptedObf;
+            this.namedName = namedName;
         }
 
         /** @return 来源 jar / 目录名 */
@@ -93,6 +98,16 @@ public final class LoadReport {
         /** @return 缺失的依赖模组 id（无则 null） */
         public String getMissingDepId() {
             return missingDepId;
+        }
+
+        /** @return 链接缺失时已尝试的 obf 内部名（映射可查时；无则 null） */
+        public String getAttemptedObf() {
+            return attemptedObf;
+        }
+
+        /** @return 链接缺失时可拿到的 named FQN（映射可查时；无则 null） */
+        public String getNamedName() {
+            return namedName;
         }
     }
 
@@ -143,8 +158,28 @@ public final class LoadReport {
      */
     public void addSkip(String sourceName, String modId, String stage, String reason, Throwable cause,
                         FailureKind kind, String missingClass, String missingDepId) {
+        addSkip(sourceName, modId, stage, reason, cause, kind, missingClass, missingDepId, null, null);
+    }
+
+    /**
+     * 记录一条结构化跳过/失败记录（含链接缺失符号三向信息）。
+     *
+     * @param sourceName  来源 jar / 目录名
+     * @param modId       模组 id（可空）
+     * @param stage       失败阶段
+     * @param reason      可读原因
+     * @param cause       原始异常（可空）
+     * @param kind        失败归类
+     * @param missingClass 解析不到的类名（可空）
+     * @param missingDepId 缺失依赖 id（可空）
+     * @param attemptedObf 已尝试的 obf 内部名（可空）
+     * @param namedName    可拿到的 named FQN（可空）
+     */
+    public void addSkip(String sourceName, String modId, String stage, String reason, Throwable cause,
+                        FailureKind kind, String missingClass, String missingDepId,
+                        String attemptedObf, String namedName) {
         skipped.add(new SkipRecord(sourceName, modId, stage, reason, cause,
-                kind, missingClass, missingDepId));
+                kind, missingClass, missingDepId, attemptedObf, namedName));
     }
 
     /** @return 成功加载的模组容器（不可变视图） */
