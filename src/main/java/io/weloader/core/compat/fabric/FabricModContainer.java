@@ -1,7 +1,7 @@
 package io.weloader.core.compat.fabric;
 
 import net.fabricmc.loader.api.ModContainer;
-import net.fabricmc.loader.api.ModMetadata;
+import net.fabricmc.loader.api.metadata.ModMetadata;
 import net.fabricmc.loader.api.ModOrigin;
 
 import java.nio.file.Path;

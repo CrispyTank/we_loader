@@ -67,7 +67,7 @@ public final class FabricEntrypointDispatcher {
             action.run();
         } catch (Throwable t) {
             Log.error("Fabric 入口回调失败，已隔离: " + container.getMetadata().getId()
-                    + "#" + method + "，原因: " + t.getMessage());
+                    + "#" + method + "，原因: " + t.getMessage(), t);
         }
     }
 }

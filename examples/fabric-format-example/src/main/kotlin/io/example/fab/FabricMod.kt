@@ -5,7 +5,7 @@ import net.fabricmc.api.ClientModInitializer
 import net.fabricmc.fabric.api.client.lifecycle.v1.ClientLifecycleEvents
 import net.fabricmc.loader.api.FabricLoader
 import net.fabricmc.loader.api.ModContainer
-import net.fabricmc.loader.api.ModMetadata
+import net.fabricmc.loader.api.metadata.ModMetadata
 
 /**
  * Fabric Language Kotlin 示例模组。

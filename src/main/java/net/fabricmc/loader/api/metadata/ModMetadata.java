@@ -1,10 +1,6 @@
-package net.fabricmc.loader.api;
+package net.fabricmc.loader.api.metadata;
 
-import net.fabricmc.loader.api.metadata.ContactInformation;
-import net.fabricmc.loader.api.metadata.CustomValue;
-import net.fabricmc.loader.api.metadata.ModDependency;
-import net.fabricmc.loader.api.metadata.ModEnvironment;
-import net.fabricmc.loader.api.metadata.Person;
+import net.fabricmc.loader.api.Version;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -14,7 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * 模组元数据兼容门面。对应 Fabric Loader API {@code net.fabricmc.loader.api.ModMetadata}。
+ * 模组元数据兼容门面。对应 Fabric Loader API {@code net.fabricmc.loader.api.metadata.ModMetadata}。
  *
  * <p>自研兼容实现，字段由加载器内部 {@link io.weloader.mod.ModMetadata} 支撑；
  * 未在门面暴露的字段（语言适配器声明等）见支持矩阵缺口清单。</p>
@@ -170,6 +166,16 @@ public interface ModMetadata {
      */
     default Map<String, CustomValue> getCustomValues() {
         return Collections.emptyMap();
+    }
+
+    /**
+     * @param key 自定义键
+     * @return 是否含自定义值
+     * @deprecated 上游已弃用（无法暴露 GSON 原始类型），保留兼容；新代码用 {@link #containsCustomValue(String)}
+     */
+    @Deprecated
+    default boolean containsCustomElement(String key) {
+        return containsCustomValue(key);
     }
 
     private List<String> filterIds(ModDependency.Kind kind) {

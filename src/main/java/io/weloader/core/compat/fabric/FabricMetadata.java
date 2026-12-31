@@ -1,6 +1,6 @@
 package io.weloader.core.compat.fabric;
 
-import net.fabricmc.loader.api.ModMetadata;
+import net.fabricmc.loader.api.metadata.ModMetadata;
 import net.fabricmc.loader.api.Version;
 import net.fabricmc.loader.api.metadata.ContactInformation;
 import net.fabricmc.loader.api.metadata.CustomValue;

@@ -38,11 +38,6 @@ public interface IModFileInfo {
     boolean showAsResourcePack();
 
     /**
-     * @return 是否作为数据包展示
-     */
-    boolean showAsDataPack();
-
-    /**
      * @return 文件级自定义属性表
      */
     Map<String, Object> getFileProperties();

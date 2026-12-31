@@ -5,6 +5,7 @@ import io.weloader.util.Log;
 import net.fabricmc.loader.api.ObjectShare;
 
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -118,17 +119,26 @@ public final class CompatRegistry {
     }
 
     /**
-     * @return 游戏目录，未设置返回 null
+     * @return 游戏目录；未显式登记时按 {@code gameDir}/{@code weloader.gameDir} 系统属性解析，
+     * 再回落 {@code user.dir} 的绝对路径（门面 {@code getGameDir()} 不得返回 null）
      */
     public static Path gameDir() {
-        return gameDir;
+        if (gameDir != null) {
+            return gameDir;
+        }
+        String prop = System.getProperty("gameDir",
+                System.getProperty("weloader.gameDir", System.getProperty("user.dir", ".")));
+        return Paths.get(prop).toAbsolutePath();
     }
 
     /**
-     * @return 配置目录，未设置返回 null
+     * @return 配置目录；未显式登记时回落游戏目录下 {@code config/}（门面 {@code getConfigDir()} 不得返回 null）
      */
     public static Path configDir() {
-        return configDir;
+        if (configDir != null) {
+            return configDir;
+        }
+        return gameDir().resolve("config");
     }
 
     /**

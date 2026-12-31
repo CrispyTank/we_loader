@@ -877,7 +877,7 @@ public final class ModLoader {
                 container.getMetadata().getId(), stage, reason, root, kind, missingClass, null,
                 attemptedObf, namedName);
         Log.error("模组加载失败，已隔离: " + container.getMetadata().getId() + "，阶段 " + stage
-                + "，归类 " + kind + "，原因: " + reason);
+                + "，归类 " + kind + "，原因: " + reason, root);
         rethrowIfStrict(t);
     }
 

@@ -7,7 +7,7 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
 REPO="CrispyTank/we_loader"
-VERSION="2.5.1-beta.5"
+VERSION="2.5.1-beta.6"
 TAG="v${VERSION}"
 # 发布通道规则：调试开关开启 → 只能打 prerelease；只有关闭调试才允许打 stable。
 # 调试开关与运行期 -Dweloader.debug 同一语义：WELOADER_DEBUG=0/false/off/disabled 视为关闭。
@@ -55,20 +55,20 @@ try:
 except Exception:
   print('')")
 
-BODY="WE Loader ${VERSION}（预发布 prerelease）：三向联接 + 类型链接全表面 + 入口侧别约定 + A 残留闭环 + B4/B5 门面壳取证补全。
+BODY="WE Loader ${VERSION}（预发布 prerelease）：Fabric Loader 门面对齐上游 0.16.14 interface 单例 + ModMetadata 归位 api.metadata 包 + 目录接缝非空回落 + C7 泛型签名/注解成员值/成员链路补全。
 
 ## 本批变更
-- 三向联接（类级别）：解析本地 Mojang client-mappings 为 obf↔named 表，与 intermediary tiny 表以 obf 内部名唯一键 join；resolver 暴露 intermediary→obf（类加载委派仍只走此路）、obf→named、named→obf、intermediary→named（经 obf 中转）；映射 blob 与 Mojang 映射均不入产物。
-- 类型链接全表面：字段类型、方法形参/返回、构造器描述符、数组元素、嵌套/内部类、泛型签名内对象引用、内部类表名、类/字段/方法注解描述符纳入翻译；链接失败逐条隔离并留痕 intermediary 原名 + 已尝试 obf/named 名。
-- 入口约定侧别感知：补 onInitializeClient/onInitializeServer/preLaunch；client 约定不在 SERVER 侧派发、server 约定不在 CLIENT 侧派发，MAIN/缺省任意侧放行。
-- A 残留闭环：AW 成员改名落地单类内（声明改名 + 同类内引用同步，跨类引用保留原名并标注限制）；System.out/err 受控非递归 tee 到文件接收器；嵌套 jar 暂存目录关闭时递归清理；NeoForge TOML / WE JSON 元数据 jars 段解析进嵌套 jar 列表（对象/字符串双形态，非法条目安全跳过）。
-- B4/B5 门面壳：按上游 1.20.1 真实源码对齐 FML SPI（ModFileInfo/ModFile/LoadingModList/FMLLoader/FMLPaths/ModWorkManager/EffectiveSide 与 SPI 定位器）与 3 个确有事件/异常壳（GatherDataEvent/PermissionGatherEvent/UnregisteredPermissionException）；20 个属 1.21 引入的候选标待复核，不从 1.21 回填；MC 类型一律 Object/泛型占位，方法体标 BLOCKED-on-real-MC。
+- FabricLoader 门面 interface 化：对齐上游 0.16.14，FabricLoader 由 concrete final class 改为 interface，静态 getInstance() 返回内部适配器 FabricLoaderAdapter 单例，容器/元数据/对象表/启动参数等全部委托 CompatRegistry 真实已登记实例，不造假数据；补齐 getMappingResolver()/getGameInstance()/File getGameDirectory()/File getConfigDirectory() 等上游成员。
+- ModMetadata 归位上游真实包名：ModMetadata 门面移入 net.fabricmc.loader.api.metadata，消除 sodium 等上游编译字节码 getMetadata() 描述符不匹配的 NoSuchMethodError。
+- 目录接缝非空回落：getGameDir()/getConfigDir() 未登记时回落游戏目录与 gameDir/config 子路径，不再返回 null，消除模组直接 resolve 子路径触发的 NPE。
+- C7 映射翻译补全：泛型感知描述符/签名递归下降解析（类型实参、内部类 $Inner、形参 bound、通配符 +/-/*）；成员查询三元组改用原始 intermediary 描述符；注解访客递归翻译枚举归属、嵌套注解、数组 Class 类型（适配 vendored ASM fork 实际回调）。
+- 探针日志：Log.error 新增带 Throwable 重载，ModLoader.recordFailure 与入口派发 safeInvoke 携带完整堆栈落盘，便于无头取证定位真实抛错层。
 
 ## 残余与边界（如实归类，不计功能生效）
-- 无头 1.20.1 复测（r7，证据 evidence-modtest-r7）：create 维持 MISSING_DEP forge（C4）；jei MISSING_CLASS class_3300；mezz_config LOAD/INSTANTIATE 通过、onInitialize 触发后 LIFECYCLE 隔离于嵌套接口 Sender（class_3222）；sodium onInitializeClient 客户端约定回调本轮已派发，随后在 FabricLoader.getInstance() 静态句柄解析处 OTHER 隔离（C5 真实 Fabric Loader 运行时），渲染集成仍待真机（C2）；iris ModMenuApi 识别路径到达、5 嵌套 jar 入类路径、FMLCommonSetup 派发到达，主工厂在 Screen（class_437→euq）链接处隔离为 null。
+- 无头 1.20.1 复测（r10，证据 evidence-modtest-r10）：create 维持 MISSING_DEP forge（C4）；jei MISSING_CLASS class_3300（真实 MC 类型链接边界 + C7）；mezz_config onInitialize 触发后隔离于嵌套接口 Sender（class_3222，服务端 ServerPlayer 深层级，C5/C7）；sodium onInitializeClient 回调派发，门面 getInstance/getMetadata/getConfigDir 接缝已通，继续加载 GUI 选项内部接口 TextProvider 时隔离（C2/C5 渲染器 GUI 与 MC 界面类型链接待真机）；iris ModMenuApi 识别路径到达、嵌套 jar 入类路径、FMLCommonSetup 派发到达，主工厂在 Screen（class_437→euq）链接处隔离为 null（C2/C5）。
 - C 类硬边界：真实 Mixin 注入 MC 方法体/栈帧参数求值（C1）、Sodium/Iris 渲染通道与 GPU 帧渲染（C2）、世界/实体/物品/方块/网络/命令/配方/生物群系/维度机制（C3）、Create 外部 flywheel/ponder（C4）、真实 MC 注册表/总线对象绑定（C5）、Kotlin 协程调度恢复（C6），本环境只做接缝与阻塞条件说明，不冒充已通；无头世界/背包不可达，不强行截图冒充。
-- 成员名 obf→named 翻译链路、注解成员值、签名形参表/通配符边界仍待真实 MC 类字节 + 完整映射 blob 联调；目录形态模组仍不挂载嵌套 jar；TOML 内嵌表对象形态条目安全跳过。
-- 离线门禁：1082 项检查 0 失败；本 Release 为预发布（prerelease），不建议用于生产存档；wiki/source 包留在 dist/，不挂 Release。
+- 成员名 obf→named 展示链路、真实 MC 类字节上的完整成员重写与注入点求值仍待真机 + 完整映射 blob 联调；目录形态模组仍不挂载嵌套 jar；TOML 内嵌表对象形态条目安全跳过。
+- 离线门禁：1132 项检查 0 失败；本 Release 为预发布（prerelease），不建议用于生产存档；wiki/source 包留在 dist/，不挂 Release。
 
 ## 安装方式
 解压 WE-Loader-${VERSION}-dist.zip，把其中的 versions/ 与 libraries/ 两个目录一并覆盖到启动器游戏根目录（.minecraft），前置 1.20.1 原版资产与 JDK 17；详见 wiki 包与 README。"

@@ -46,11 +46,6 @@ public class ModFileInfo implements IModFileInfo, IConfigurable {
     }
 
     @Override
-    public boolean showAsDataPack() {
-        return false;
-    }
-
-    @Override
     public Map<String, Object> getFileProperties() {
         return Map.of();
     }

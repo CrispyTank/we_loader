@@ -324,6 +324,28 @@ public final class Log {
         emit(ERROR, "ERROR", message);
     }
 
+    /**
+     * 记录 ERROR 级别日志并附加完整堆栈轨迹（取证探针）。
+     *
+     * <p>堆栈随每条帧逐行写入内存探针与文件接收器；调试关闭时仅首行进控制台，避免稳定包
+     * 日志被噪声淹没。堆栈中的 intermediary 类名保留原文，供离线归类断点层级。</p>
+     *
+     * @param message 首行说明
+     * @param t       原始异常；null 时按空消息处理
+     */
+    public static void error(String message, Throwable t) {
+        emit(ERROR, "ERROR", message);
+        if (t == null) {
+            return;
+        }
+        java.io.StringWriter writer = new java.io.StringWriter();
+        t.printStackTrace(new java.io.PrintWriter(writer));
+        String[] frames = writer.toString().split("\n");
+        for (String frame : frames) {
+            emit(ERROR, "ERROR", "    at " + frame);
+        }
+    }
+
     private static void emit(int severity, String levelName, String message) {
         String line = String.format("[%s] [%s] %s", stage, levelName, message);
         // 内存探针保留全部级别，不受阈值裁剪。

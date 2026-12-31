@@ -36,11 +36,28 @@ public final class TinyMappings {
         classIntermediaryToOfficial.put(intermediary, official);
     }
 
+    /**
+     * 登记字段条目。
+     *
+     * @param ownerOfficial 归属类 obf 内部名
+     * @param descriptor    字段描述符，按 tiny v2 惯例为 intermediary 命名空间
+     *                      （引用 {@code net/minecraft/class_<n>}）；查询键与此保持一致
+     * @param official      obf 字段名
+     * @param intermediary  intermediary 字段名
+     */
     void putField(String ownerOfficial, String descriptor, String official, String intermediary) {
         fieldOfficialToIntermediary.put(fieldKey(ownerOfficial, descriptor, official), intermediary);
         fieldIntermediaryToOfficial.put(fieldKey(ownerOfficial, descriptor, intermediary), official);
     }
 
+    /**
+     * 登记方法条目。
+     *
+     * @param ownerOfficial 归属类 obf 内部名
+     * @param descriptor    方法描述符，intermediary 命名空间（同 {@link #putField}）
+     * @param official      obf 方法名
+     * @param intermediary  intermediary 方法名
+     */
     void putMethod(String ownerOfficial, String descriptor, String official, String intermediary) {
         methodOfficialToIntermediary.put(fieldKey(ownerOfficial, descriptor, official), intermediary);
         methodIntermediaryToOfficial.put(fieldKey(ownerOfficial, descriptor, intermediary), official);

@@ -1,7 +1,7 @@
-[BOOT] [INFO] ===== WE Loader 2.5.1-beta.5 测试套件开始 =====
+[BOOT] [INFO] ===== WE Loader 2.5.1-beta.6 测试套件开始 =====
 [BOOT] [INFO] --- 测试组 1/2：发现与元数据解析 ---
 [BOOT] [INFO] 映射已加载: 7423 个类条目（tiny），7436 个类条目（named），32923 字段，35743 方法
-[DISCOVER] [INFO] 开始扫描模组目录: /home/user/Doubao/chats/38461925659041282/we-loader/dist/versions/WE-Loader-2.5.1-beta.5/mods（游戏版本 1.20.1）
+[DISCOVER] [INFO] 开始扫描模组目录: /home/user/Doubao/chats/38461925659041282/we-loader/dist/versions/WE-Loader-2.5.1-beta.6/mods（游戏版本 1.20.1）
 [DISCOVER] [INFO] 识别模组: fabric-format-example（FABRIC，1.0.0）
 [DISCOVER] [INFO] 识别模组: neoforge-format-example（NEOFORGE，1.0.0）
 [DISCOVER] [INFO] 识别模组: we-native-example（WE，1.0.0）
@@ -27,7 +27,7 @@
 [DISCOVER] [INFO] CHECK OK: 缺失依赖报错包含缺失 id: 模组 [mod-ghost] 依赖缺失: [missing-dependency]，该模组未出现在 mods 目录中
 [DISCOVER] [INFO] CHECK OK: 循环依赖报错包含环路径: 检测到循环依赖: cyc-x -> cyc-y -> cyc-x
 [DISCOVER] [INFO] --- 测试组 4/8：生命周期与兼容层冒烟 ---
-[DISCOVER] [INFO] 开始扫描模组目录: /home/user/Doubao/chats/38461925659041282/we-loader/dist/versions/WE-Loader-2.5.1-beta.5/mods（游戏版本 1.20.1）
+[DISCOVER] [INFO] 开始扫描模组目录: /home/user/Doubao/chats/38461925659041282/we-loader/dist/versions/WE-Loader-2.5.1-beta.6/mods（游戏版本 1.20.1）
 [DISCOVER] [INFO] 识别模组: fabric-format-example（FABRIC，1.0.0）
 [DISCOVER] [INFO] 识别模组: neoforge-format-example（NEOFORGE，1.0.0）
 [DISCOVER] [INFO] 识别模组: we-native-example（WE，1.0.0）
@@ -98,15 +98,15 @@
 [BOOT] [INFO] CHECK OK: 可取消事件取消标志在派发后保留
 [BOOT] [INFO] --- 测试组 6：类隔离 ---
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate17200420593970832965/one/src/probe/Shared.java
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate16542999940957257341/one/src/probe/Shared.java
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate17200420593970832965/two/src/probe/Shared.java
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate16542999940957257341/two/src/probe/Shared.java
 [BOOT] [INFO] CHECK OK: 同名类分属不同模组加载器，不串类
 [BOOT] [INFO] CHECK OK: 第一个模组探针类标记正确: ONE
 [BOOT] [INFO] CHECK OK: 核心 API 类通过父加载器委派对模组可见
 [BOOT] [INFO] --- 测试组 10：weave 适配器接入 ---
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-weave5525785739010725498/src/probe/weave/TargetPojo.java
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-weave7361675761778482872/src/probe/weave/TargetPojo.java
 [BOOT] [INFO] 注册注入器: weave-adapter
 [BOOT] [INFO] CHECK OK: 适配器注册一条 interceptor 绑定
 [BOOT] [INFO] weave 适配器已挂载模组加载器: weave-fixture
@@ -365,8 +365,8 @@
 [BOOT] [INFO] CHECK OK: 缺少头行 抛 ModParseException
 [BOOT] [INFO] --- 测试组 14：坏模组隔离与加载报告 ---
 [BOOT] [INFO] CHECK OK: 系统 JDK 提供 JavaCompiler
-[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate-mods10024389491955645187/good-src/src/probe/GoodMod.java
-[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods10024389491955645187（游戏版本 1.20.1）
+[BOOT] [INFO] CHECK OK: 探针类编译成功: /tmp/weloader-isolate-mods5545008731960319903/good-src/src/probe/GoodMod.java
+[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods5545008731960319903（游戏版本 1.20.1）
 [DISCOVER] [ERROR] 模组解析失败，已跳过: bad-json，原因: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] 识别模组: good（WE，1.0.0）
 [DISCOVER] [WARN] 未识别为 WE / Fabric / NeoForge 模组，已跳过: good-src
@@ -374,6 +374,21 @@
 [DISCOVER] [INFO] 发现完成，共 2 个模组，跳过 1 个
 [DISCOVER] [INFO] 依赖解析完成，加载顺序: [good, miss]
 [LOAD] [ERROR] 模组加载失败，已隔离: miss，阶段 LOAD，归类 MISSING_CLASS，原因: 入口类不存在: ghost.Missing
+[LOAD] [ERROR]     at java.lang.ClassNotFoundException: ghost/Missing.class
+[LOAD] [ERROR]     at 	at io.weloader.classloader.ModClassLoader.readOwnResource(ModClassLoader.java:177)
+[LOAD] [ERROR]     at 	at io.weloader.classloader.ModClassLoader.findClass(ModClassLoader.java:157)
+[LOAD] [ERROR]     at 	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:592)
+[LOAD] [ERROR]     at 	at io.weloader.classloader.ModClassLoader.loadClass(ModClassLoader.java:78)
+[LOAD] [ERROR]     at 	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:525)
+[LOAD] [ERROR]     at 	at java.base/java.lang.Class.forName0(Native Method)
+[LOAD] [ERROR]     at 	at java.base/java.lang.Class.forName(Class.java:469)
+[LOAD] [ERROR]     at 	at io.weloader.core.compat.KotlinEntrypointResolver.loadClass(KotlinEntrypointResolver.java:111)
+[LOAD] [ERROR]     at 	at io.weloader.core.compat.KotlinEntrypointResolver.resolve(KotlinEntrypointResolver.java:84)
+[LOAD] [ERROR]     at 	at io.weloader.core.compat.KotlinEntrypointResolver.resolve(KotlinEntrypointResolver.java:56)
+[LOAD] [ERROR]     at 	at io.weloader.core.ModLoader.loadEntrypoint(ModLoader.java:591)
+[LOAD] [ERROR]     at 	at io.weloader.core.ModLoader.load(ModLoader.java:560)
+[LOAD] [ERROR]     at 	at io.weloader.test.TestSuite.testBadModIsolation(TestSuite.java:1335)
+[LOAD] [ERROR]     at 	at io.weloader.test.TestSuite.main(TestSuite.java:192)
 [LOAD] [INFO] 类加载与实例化完成，成功 1 个模组，跳过 2 个
 [LOAD] [INFO] 进入生命周期阶段: CONSTRUCT
 [INIT] [INFO] 进入生命周期阶段: PRE_INIT
@@ -390,18 +405,33 @@
 [BOOT] [INFO] CHECK OK: 坏 JSON 记录在 DISCOVER 阶段
 [BOOT] [INFO] CHECK OK: 错误计数等于跳过记录数: 2
 [BOOT] [INFO] 执行关闭钩子，释放模组资源
-[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods10024389491955645187（游戏版本 1.20.1）
+[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-isolate-mods5545008731960319903（游戏版本 1.20.1）
 [DISCOVER] [ERROR] 模组解析失败，已跳过: bad-json，原因: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] CHECK OK: 严格模式首个失败即中断: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] --- 测试组 7：畸形拒绝 ---
 [DISCOVER] [INFO] CHECK OK: 坏 JSON 抛出 ModParseException: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] CHECK OK: 缺 id 报错指向 id 字段: Fabric 模组缺少必填字段: id
 [DISCOVER] [INFO] CHECK OK: 缺 modId 报错指向 modId 字段: NeoForge 模组缺少必填字段: modId
-[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-malformed4115593594923456119/missingclass（游戏版本 1.20.1）
+[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-malformed17605209485204473018/missingclass（游戏版本 1.20.1）
 [DISCOVER] [INFO] 识别模组: missing-class-mod（WE，1.0.0）
 [DISCOVER] [INFO] 发现完成，共 1 个模组，跳过 0 个
 [DISCOVER] [INFO] 依赖解析完成，加载顺序: [missing-class-mod]
 [LOAD] [ERROR] 模组加载失败，已隔离: missing-class-mod，阶段 LOAD，归类 MISSING_CLASS，原因: 入口类不存在: ghost.Missing
+[LOAD] [ERROR]     at java.lang.ClassNotFoundException: ghost/Missing.class
+[LOAD] [ERROR]     at 	at io.weloader.classloader.ModClassLoader.readOwnResource(ModClassLoader.java:177)
+[LOAD] [ERROR]     at 	at io.weloader.classloader.ModClassLoader.findClass(ModClassLoader.java:157)
+[LOAD] [ERROR]     at 	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:592)
+[LOAD] [ERROR]     at 	at io.weloader.classloader.ModClassLoader.loadClass(ModClassLoader.java:78)
+[LOAD] [ERROR]     at 	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:525)
+[LOAD] [ERROR]     at 	at java.base/java.lang.Class.forName0(Native Method)
+[LOAD] [ERROR]     at 	at java.base/java.lang.Class.forName(Class.java:469)
+[LOAD] [ERROR]     at 	at io.weloader.core.compat.KotlinEntrypointResolver.loadClass(KotlinEntrypointResolver.java:111)
+[LOAD] [ERROR]     at 	at io.weloader.core.compat.KotlinEntrypointResolver.resolve(KotlinEntrypointResolver.java:84)
+[LOAD] [ERROR]     at 	at io.weloader.core.compat.KotlinEntrypointResolver.resolve(KotlinEntrypointResolver.java:56)
+[LOAD] [ERROR]     at 	at io.weloader.core.ModLoader.loadEntrypoint(ModLoader.java:591)
+[LOAD] [ERROR]     at 	at io.weloader.core.ModLoader.load(ModLoader.java:560)
+[LOAD] [ERROR]     at 	at io.weloader.test.TestSuite.testMalformedRejection(TestSuite.java:1403)
+[LOAD] [ERROR]     at 	at io.weloader.test.TestSuite.main(TestSuite.java:193)
 [LOAD] [INFO] 类加载与实例化完成，成功 0 个模组，跳过 1 个
 [LOAD] [INFO] CHECK OK: 缺入口类模组被跳过并记录，实际 1
 [LOAD] [INFO] CHECK OK: 跳过原因包含缺失类名: ghost.Missing
@@ -438,7 +468,7 @@
 [LOAD] [INFO] CHECK OK: flywheel 侧别
 [LOAD] [INFO] CHECK OK: jei 可选依赖
 [LOAD] [INFO] --- 测试组 14c：失败结构化归类与隔离 ---
-[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-classify14029997773971933503（游戏版本 1.20.1）
+[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-classify9718185229090570928（游戏版本 1.20.1）
 [DISCOVER] [ERROR] 模组解析失败，已跳过: bad，原因: JSON 期望字符 '"'，位置 1
 [DISCOVER] [INFO] 识别模组: dep-miss（WE，1.0.0）
 [DISCOVER] [INFO] 识别模组: miss（WE，1.0.0）
@@ -446,6 +476,21 @@
 [DISCOVER] [ERROR] 模组依赖缺失，已隔离: dep-miss，缺: absent-lib
 [DISCOVER] [INFO] 依赖解析完成，加载顺序: [miss]
 [LOAD] [ERROR] 模组加载失败，已隔离: miss，阶段 LOAD，归类 MISSING_CLASS，原因: 入口类不存在: ghost.Missing
+[LOAD] [ERROR]     at java.lang.ClassNotFoundException: ghost/Missing.class
+[LOAD] [ERROR]     at 	at io.weloader.classloader.ModClassLoader.readOwnResource(ModClassLoader.java:177)
+[LOAD] [ERROR]     at 	at io.weloader.classloader.ModClassLoader.findClass(ModClassLoader.java:157)
+[LOAD] [ERROR]     at 	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:592)
+[LOAD] [ERROR]     at 	at io.weloader.classloader.ModClassLoader.loadClass(ModClassLoader.java:78)
+[LOAD] [ERROR]     at 	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:525)
+[LOAD] [ERROR]     at 	at java.base/java.lang.Class.forName0(Native Method)
+[LOAD] [ERROR]     at 	at java.base/java.lang.Class.forName(Class.java:469)
+[LOAD] [ERROR]     at 	at io.weloader.core.compat.KotlinEntrypointResolver.loadClass(KotlinEntrypointResolver.java:111)
+[LOAD] [ERROR]     at 	at io.weloader.core.compat.KotlinEntrypointResolver.resolve(KotlinEntrypointResolver.java:84)
+[LOAD] [ERROR]     at 	at io.weloader.core.compat.KotlinEntrypointResolver.resolve(KotlinEntrypointResolver.java:56)
+[LOAD] [ERROR]     at 	at io.weloader.core.ModLoader.loadEntrypoint(ModLoader.java:591)
+[LOAD] [ERROR]     at 	at io.weloader.core.ModLoader.load(ModLoader.java:560)
+[LOAD] [ERROR]     at 	at io.weloader.test.TestSuite.testFailureClassification(TestSuite.java:1539)
+[LOAD] [ERROR]     at 	at io.weloader.test.TestSuite.main(TestSuite.java:198)
 [LOAD] [INFO] 类加载与实例化完成，成功 0 个模组，跳过 3 个
 [LOAD] [INFO] CHECK OK: 坏 JSON 归类 PARSE 并记录阶段
 [LOAD] [INFO] CHECK OK: 缺类归类 MISSING_CLASS
@@ -455,42 +500,42 @@
 [LOAD] [INFO] CHECK OK: 依赖缺失隔离不影响其余模组继续加载
 [BOOT] [INFO] 执行关闭钩子，释放模组资源
 [BOOT] [INFO] --- 测试组 14d：Fabric API 提供面解析放行 ---
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-dimensions-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-mining-level-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-networking-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-rendering-data-attachment-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-block-view-api-v2
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-key-binding-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-entity-events-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-convention-tags-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-biome-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-item-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-lifecycle-events-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-transfer-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-renderer-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-command-api-v2
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-command-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-gametest-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-item-group-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-recipe-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-screen-handler-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-data-generation-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-rendering-fluids-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-resource-conditions-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-game-rule-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-particles-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-blockrenderlayer-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-sound-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-object-builder-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-block-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-rendering-v1
 [BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-loot-api-v2
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-screen-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-api-lookup-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-data-attachment-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-message-api-v1
-[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-model-loading-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-rendering-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-block-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-object-builder-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-sound-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-blockrenderlayer-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-particles-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-game-rule-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-resource-conditions-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-rendering-fluids-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-data-generation-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-screen-handler-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-recipe-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-item-group-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-gametest-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-command-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-command-api-v2
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-renderer-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-transfer-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-lifecycle-events-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-item-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-biome-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-convention-tags-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-entity-events-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-key-binding-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-block-view-api-v2
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-rendering-data-attachment-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-networking-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-mining-level-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-dimensions-v1
 [BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-client-tags-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-model-loading-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-message-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-data-attachment-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-api-lookup-api-v1
+[BOOT] [INFO] CHECK OK: 门面包路径可追溯: fabric-screen-api-v1
 [BOOT] [INFO] CHECK OK: 未登记模块无门面包映射
 [BOOT] [INFO] CHECK OK: fabric-api 元模块视为已提供
 [BOOT] [INFO] CHECK OK: 跨模组依赖 sodium 不属于提供面
@@ -498,7 +543,7 @@
 [BOOT] [INFO] CHECK OK: minecraft 运行环境视为已提供
 [BOOT] [INFO] CHECK OK: 已提供 Fabric API 依赖在解析阶段放行
 [BOOT] [INFO] CHECK OK: 缺失报错包含未登记模块 id: 模组 [ghost-mod] 依赖缺失: [fabric-unknown-module-v1]，该模组未出现在 mods 目录中
-[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-fapi-provided1696462839142363194（游戏版本 1.20.1）
+[DISCOVER] [INFO] 开始扫描模组目录: /tmp/weloader-fapi-provided16140876653758930646（游戏版本 1.20.1）
 [DISCOVER] [INFO] 识别模组: miss-mod（WE，1.0.0）
 [DISCOVER] [INFO] 识别模组: ok-mod（WE，1.0.0）
 [DISCOVER] [INFO] 发现完成，共 2 个模组，跳过 0 个
@@ -509,25 +554,25 @@
 [DISCOVER] [INFO] CHECK OK: 提供面依赖的 ok-mod 未在解析阶段被隔离
 [BOOT] [INFO] 执行关闭钩子，释放模组资源
 [BOOT] [INFO] --- 测试组 9：分发包清单（agent 形态 / 本地 libraries 镜像） ---
-[BOOT] [INFO] CHECK OK: 版本清单文件存在: /home/user/Doubao/chats/38461925659041282/we-loader/dist/versions/WE-Loader-2.5.1-beta.5/WE-Loader-2.5.1-beta.5.json
+[BOOT] [INFO] CHECK OK: 版本清单文件存在: /home/user/Doubao/chats/38461925659041282/we-loader/dist/versions/WE-Loader-2.5.1-beta.6/WE-Loader-2.5.1-beta.6.json
 [BOOT] [INFO] CHECK OK: 清单根节点为对象
 [BOOT] [INFO] CHECK OK: 清单 id 字段完整
 [BOOT] [INFO] CHECK OK: 清单 inheritsFrom 指向 1.20.1
 [BOOT] [INFO] CHECK OK: 清单 mainClass 沿用原版 Main（agent 形态）: net.minecraft.client.main.Main
 [BOOT] [INFO] CHECK OK: 清单 mainClass 不指向加载器自身主类
 [BOOT] [INFO] CHECK OK: 清单 libraries 非空
-[BOOT] [INFO] CHECK OK: library 根节点无远程下载 URL: io.weloader:we-loader:2.5.1-beta.5
+[BOOT] [INFO] CHECK OK: library 根节点无远程下载 URL: io.weloader:we-loader:2.5.1-beta.6
 [BOOT] [INFO] CHECK OK: artifact 无远程下载 URL
-[BOOT] [INFO] CHECK OK: artifact.path 不越界: io/weloader/we-loader/2.5.1-beta.5/we-loader-2.5.1-beta.5.jar
-[BOOT] [INFO] CHECK OK: library jar 存在于分发包 libraries 镜像: io/weloader/we-loader/2.5.1-beta.5/we-loader-2.5.1-beta.5.jar
+[BOOT] [INFO] CHECK OK: artifact.path 不越界: io/weloader/we-loader/2.5.1-beta.6/we-loader-2.5.1-beta.6.jar
+[BOOT] [INFO] CHECK OK: library jar 存在于分发包 libraries 镜像: io/weloader/we-loader/2.5.1-beta.6/we-loader-2.5.1-beta.6.jar
 [BOOT] [INFO] CHECK OK: 清单 jvm 参数非空
 [BOOT] [INFO] CHECK OK: agent 参数不使用未识别占位符 ${version_directory}
 [BOOT] [INFO] CHECK OK: agent jar 路径用 ${libraries_directory}
 [BOOT] [INFO] CHECK OK: mods 目录用 ${pure_directory}
-[BOOT] [INFO] CHECK OK: -javaagent 引用 jar 存在于 libraries 镜像: io/weloader/we-loader/2.5.1-beta.5/we-loader-2.5.1-beta.5.jar
+[BOOT] [INFO] CHECK OK: -javaagent 引用 jar 存在于 libraries 镜像: io/weloader/we-loader/2.5.1-beta.6/we-loader-2.5.1-beta.6.jar
 [BOOT] [INFO] CHECK OK: 清单 jvm 参数包含 -javaagent 挂载条目
 [BOOT] [INFO] CHECK OK: 清单 mods 引用三个示例模组: [we-native-example.jar, fabric-format-example.jar, neoforge-format-example.jar]
-[BOOT] [INFO] CHECK OK: 主 jar 存在: dist/we-loader-2.5.1-beta.5.jar
+[BOOT] [INFO] CHECK OK: 主 jar 存在: dist/we-loader-2.5.1-beta.6.jar
 [BOOT] [INFO] CHECK OK: 主 jar Main-Class 保留独立入口
 [BOOT] [INFO] CHECK OK: 主 jar Premain-Class 指向 AgentEntry
 [BOOT] [INFO] CHECK OK: 主 jar Agent-Class 指向 AgentEntry
@@ -547,7 +592,7 @@
 [BOOT] [INFO] CHECK OK: 主 jar 含 weave/core/WeaveFramework.class（weave 源码参与编译并入主 jar）
 [BOOT] [INFO] CHECK OK: 主 jar 含 W-2.1 新增 CallSite/CombinedHead 转换器（vendor 镜像已对齐 dfb2d06）
 [BOOT] [INFO] --- 测试组 16：MOD 菜单视图模型与字节码植入探针 ---
-[DISCOVER] [INFO] 开始扫描模组目录: /home/user/Doubao/chats/38461925659041282/we-loader/dist/versions/WE-Loader-2.5.1-beta.5/mods（游戏版本 1.20.1）
+[DISCOVER] [INFO] 开始扫描模组目录: /home/user/Doubao/chats/38461925659041282/we-loader/dist/versions/WE-Loader-2.5.1-beta.6/mods（游戏版本 1.20.1）
 [DISCOVER] [INFO] 识别模组: fabric-format-example（FABRIC，1.0.0）
 [DISCOVER] [INFO] 识别模组: neoforge-format-example（NEOFORGE，1.0.0）
 [DISCOVER] [INFO] 识别模组: we-native-example（WE，1.0.0）
@@ -900,7 +945,7 @@
 [DISCOVER] [INFO] CHECK OK: 未命中类字节直通不被改写
 [DISCOVER] [INFO] CHECK OK: 转换器命中 Foo 留痕
 [DISCOVER] [INFO] CHECK OK: fabric.mod.json 的 accessWidener 字段解析到元数据
-[DISCOVER] [INFO] 开始扫描模组目录: /tmp/aw-discovery-probe16952557028911301255（游戏版本 1.20.1）
+[DISCOVER] [INFO] 开始扫描模组目录: /tmp/aw-discovery-probe16366728645819884493（游戏版本 1.20.1）
 [DISCOVER] [INFO] AW 资源已聚合: aw-mod <- mods.aw（2 条目，命名空间 named）
 [DISCOVER] [INFO] 识别模组: aw-mod（FABRIC，1.0.0）
 [DISCOVER] [INFO] 发现完成，共 1 个模组，跳过 0 个
@@ -916,7 +961,7 @@
 [BOOT] [INFO] 信息探针消息
 [BOOT] [WARN] 警告探针消息
 [BOOT] [ERROR] 错误探针消息
-[BOOT] [INFO] CHECK OK: 启动日志文件已创建: /tmp/log-sink-levels7347520328001250857/logs/we-loader-test-ver.log
+[BOOT] [INFO] CHECK OK: 启动日志文件已创建: /tmp/log-sink-levels6146504862043294396/logs/we-loader-test-ver.log
 [BOOT] [INFO] CHECK OK: DEBUG 级落盘到启动日志文件
 [BOOT] [INFO] CHECK OK: INFO 级落盘到启动日志文件
 [BOOT] [INFO] CHECK OK: WARN 级落盘到启动日志文件
@@ -1245,4 +1290,54 @@ fine
 [BOOT] [INFO] CHECK OK: NeoForge jars 非数组时降级为空嵌套 jar 列表
 [BOOT] [INFO] CHECK OK: NeoForge TOML 内嵌表对象条目安全跳过，纯字符串保留，实际 [libs/b.jar]
 [BOOT] [INFO] CHECK OK: WE JSON jars 非法/空白条目全部跳过，嵌套 jar 列表为空，实际 []
-[BOOT] [INFO] ===== 测试结束: 1082 项检查, 0 项失败 =====
+[BOOT] [INFO] CHECK OK: FabricLoader.getInstance() 非空
+[BOOT] [INFO] CHECK OK: FabricLoader.getInstance() 两次返回同一适配器实例
+[BOOT] [INFO] CHECK OK: getAllMods() 非空且包含已登记夹具
+[BOOT] [INFO] CHECK OK: getAllMods() 条目委托回内部夹具容器
+[BOOT] [INFO] CHECK OK: getModContainer(已知 id) 命中
+[BOOT] [INFO] CHECK OK: isModLoaded(已知 id) 为 true
+[BOOT] [INFO] CHECK OK: 门面 metadata id 与内部一致: parity-fixture
+[BOOT] [INFO] CHECK OK: 门面 metadata name 与内部一致: Parity Fixture
+[BOOT] [INFO] CHECK OK: 门面 metadata version 与内部一致: 1.2.3
+[BOOT] [INFO] CHECK OK: 门面容器委托回内部容器实例
+[BOOT] [INFO] CHECK OK: getModContainer(未知 id) 为空
+[BOOT] [INFO] CHECK OK: isModLoaded(未知 id) 为 false
+[BOOT] [INFO] CHECK OK: getObjectShare() 非空
+[BOOT] [INFO] CHECK OK: getMappingResolver() 非空（安全占位）
+[BOOT] [INFO] CHECK OK: getEnvironmentType() 安全默认 CLIENT
+[BOOT] [INFO] CHECK OK: isDevelopmentEnvironment() 安全默认 false
+[BOOT] [INFO] CHECK OK: getLaunchArguments(false) 非 null 数组
+[BOOT] [INFO] CHECK OK: getGameDir() 非空（未登记时回落 user.dir 绝对路径）
+[BOOT] [INFO] CHECK OK: getConfigDir() 非空（未登记时回落 gameDir/config）
+[BOOT] [INFO] CHECK OK: getConfigDir() 位于游戏目录 config 子路径
+[BOOT] [INFO] CHECK OK: 夹具注入后注册表 isAvailable 为 true
+[BOOT] [INFO] CHECK OK: 简单描述符 (Lnet/minecraft/class_1;)V → (Laaa;)V
+[BOOT] [INFO] CHECK OK: 泛型签名内嵌引用翻译 Ljava/util/List<Lnet/minecraft/class_1;>; → Ljava/util/List<Laaa;>;
+[BOOT] [INFO] CHECK OK: 非 MC 宿主类型 java/util/List 保留
+[BOOT] [INFO] CHECK OK: 嵌套类型实参内嵌引用翻译 Ljava/util/List<Ljava/util/List<Lnet/minecraft/class_1;>;>; → Ljava/util/List<Ljava/util/List<Laaa;>;>;
+[BOOT] [INFO] CHECK OK: 形参表 bound 翻译 <T:Lnet/minecraft/class_1;> → <T:Laaa;>
+[BOOT] [INFO] CHECK OK: 双形参 bound 翻译 <K:Lnet/minecraft/class_1;V:Lnet/minecraft/class_2;> → <K:Laaa;V:Lbbb;>
+[BOOT] [INFO] CHECK OK: 通配符上界引用翻译 Ljava/util/List<+Lnet/minecraft/class_1;>; → Ljava/util/List<+Laaa;>;
+[BOOT] [INFO] CHECK OK: 通配符下界引用翻译 Ljava/util/List<-Lnet/minecraft/class_2;>; → Ljava/util/List<-Lbbb;>;
+[BOOT] [INFO] CHECK OK: 通配符星号原样保留 Ljava/util/List<*>;
+[BOOT] [INFO] CHECK OK: 内部类描述符翻译 Lnet/minecraft/class_1$class_9; → Lccc;
+[BOOT] [INFO] CHECK OK: 数组描述符元素类型翻译 [Lnet/minecraft/class_2; → [Lbbb;
+[BOOT] [INFO] CHECK OK: 模组自有包 com/example/Foo 恒等保留
+[BOOT] [INFO] CHECK OK: java/* 类恒等保留
+[BOOT] [INFO] CHECK OK: 未命中 intermediary 类恒等保留
+[BOOT] [INFO] CHECK OK: 字段三元组 net/minecraft/class_1/Lnet/minecraft/class_1;/fieldB → fieldA，实际 fieldA
+[BOOT] [INFO] CHECK OK: 方法三元组 net/minecraft/class_1/(Lnet/minecraft/class_1;)V/methodB → methodA，实际 methodA
+[BOOT] [INFO] CHECK OK: 未命中字段 intermediary 返回 null
+[BOOT] [INFO] CHECK OK: 未命中方法 intermediary 返回 null
+[BOOT] [INFO] CHECK OK: 转换器字段 fieldB/Lnet/minecraft/class_1; → fieldA/Laaa;，实际 {fieldA=Laaa;}
+[BOOT] [INFO] CHECK OK: 转换器方法 methodB/(Lnet/minecraft/class_1;)V → methodA/(Laaa;)V，实际 {methodA=(Laaa;)V}
+[BOOT] [INFO] CHECK OK: 注解描述符翻译为 Laaa;，实际 [Laaa;]
+[BOOT] [INFO] CHECK OK: 注解枚举归属描述符翻译为 Lbbb;，实际 [Lbbb;]
+[BOOT] [INFO] CHECK OK: 嵌套注解描述符翻译为 Laaa;，实际 [Laaa;]
+[BOOT] [INFO] CHECK OK: 类名数组元素 Class 描述符翻译为 Lbbb;，实际 [Lbbb;]
+[BOOT] [INFO] CHECK OK: 空注册表 isAvailable 为 false
+[BOOT] [INFO] CHECK OK: 空注册表描述符恒等保留
+[BOOT] [INFO] CHECK OK: 空注册表泛型签名恒等保留
+[BOOT] [INFO] CHECK OK: 空注册表直通返回原字节数组引用
+[BOOT] [INFO] CHECK OK: 空注册表不产生留痕
+[BOOT] [INFO] ===== 测试结束: 1132 项检查, 0 项失败 =====
