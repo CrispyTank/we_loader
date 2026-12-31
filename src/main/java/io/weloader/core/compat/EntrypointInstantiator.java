@@ -33,11 +33,14 @@ public final class EntrypointInstantiator {
      */
     public static Object instantiate(Class<?> mainClass, String className) {
         // 1. 无参构造（Java 普通类 / 带公开构造的类）
+        // 构造器 / 字段反射解析形参类型时，intermediary 类型链接失败（NCDFE/CNFE）不直接
+        // 抛出，回落单例字段路径继续解析（取证：r4 jei/sodium 卡在 getDeclaredConstructor
+        // 解析 intermediary 构造器形参类型）。
         try {
             java.lang.reflect.Constructor<?> ctor = mainClass.getDeclaredConstructor();
             ctor.setAccessible(true);
             return ctor.newInstance();
-        } catch (ReflectiveOperationException ctorFailure) {
+        } catch (ReflectiveOperationException | LinkageError ctorFailure) {
             // 2. Kotlin object：INSTANCE 静态字段
             Object singleton = readSingletonField(mainClass, "INSTANCE");
             if (singleton != null) {
@@ -69,7 +72,7 @@ public final class EntrypointInstantiator {
             f.setAccessible(true);
             Object value = f.get(null);
             return type.isInstance(value) ? value : null;
-        } catch (ReflectiveOperationException e) {
+        } catch (ReflectiveOperationException | LinkageError e) {
             return null;
         }
     }
@@ -81,7 +84,8 @@ public final class EntrypointInstantiator {
      * @return 静态单例；无则返回 null
      */
     public static Object readStaticInstance(Class<?> type) {
-        for (Field f : type.getDeclaredFields()) {
+        Field[] fields = ReflectionMapping.safeFields(type);
+        for (Field f : fields) {
             if (!Modifier.isStatic(f.getModifiers())) {
                 continue;
             }
@@ -91,8 +95,8 @@ public final class EntrypointInstantiator {
                 if (type.isInstance(value)) {
                     return value;
                 }
-            } catch (ReflectiveOperationException ignored) {
-                // 单个字段读取失败跳过
+            } catch (ReflectiveOperationException | LinkageError ignored) {
+                // 单个字段读取 / 类型解析失败跳过
             }
         }
         return null;

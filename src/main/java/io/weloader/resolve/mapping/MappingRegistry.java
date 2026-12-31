@@ -2,8 +2,6 @@ package io.weloader.resolve.mapping;
 
 import io.weloader.util.Log;
 
-import java.util.regex.Pattern;
-
 /**
  * intermediary ↔ obf 映射的进程内单例注册表：持有唯一 {@link IntermediaryResolver}，
  * 向类加载器 / 入口解析 / 反射触点提供统一翻译入口。
@@ -21,13 +19,6 @@ import java.util.regex.Pattern;
 public final class MappingRegistry {
 
     private static final MappingRegistry INSTANCE = new MappingRegistry();
-
-    /**
-     * intermediary 类名形态：{@code net/minecraft[/<包段>]/class_<数字>}（含内部类
-     * {@code $class_<数字>} 后缀）。兼容点分二进制名输入。
-     */
-    private static final Pattern INTERMEDIARY_INTERNAL = Pattern.compile(
-            "net/minecraft(/[a-z0-9_]+)*/class_\\d+(\\$[A-Za-z0-9_]+)*");
 
     private final Object lock = new Object();
     private volatile IntermediaryResolver resolver;
@@ -144,7 +135,27 @@ public final class MappingRegistry {
             return false;
         }
         String internal = name.replace('.', '/');
-        return INTERMEDIARY_INTERNAL.matcher(internal).matches();
+        return MappingNames.isIntermediary(internal);
+    }
+
+    /**
+     * intermediary 内部名 → obf 内部名；非 intermediary、未命中保留原名（字节码访客 / 反射边界共用）。
+     *
+     * @param internal 内部名（斜杠形式）
+     * @return obf 内部名或原名
+     */
+    public String translateInternalName(String internal) {
+        return MappingNames.translateInternal(resolver, internal);
+    }
+
+    /**
+     * 翻译 JVM 字段 / 方法描述符内引用的 intermediary 类名；未命中保留原名（字节码访客共用）。
+     *
+     * @param descriptor 字段或方法描述符
+     * @return 描述符文本或原文
+     */
+    public String translateDescriptor(String descriptor) {
+        return MappingNames.translateDescriptor(resolver, descriptor);
     }
 
     /**

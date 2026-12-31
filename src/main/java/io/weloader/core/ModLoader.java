@@ -20,8 +20,10 @@ import io.weloader.core.aw.AccessWidenerModel;
 import io.weloader.core.aw.AccessWidenerParser;
 import io.weloader.core.aw.AccessWidenerRegistry;
 import io.weloader.core.aw.AccessWidenerTransformer;
+import io.weloader.core.mapping.MappingRewriteTransformer;
 import io.weloader.core.compat.CompatRegistry;
 import io.weloader.core.compat.KotlinEntrypointResolver;
+import io.weloader.core.compat.ReflectionMapping;
 import io.weloader.core.compat.fabric.FabricEntrypointDispatcher;
 import io.weloader.core.compat.neoforge.NeoBusRegistry;
 import io.weloader.core.compat.neoforge.NeoModContainer;
@@ -77,10 +79,12 @@ public final class ModLoader {
     private static final class EntrypointBinding {
         private final Method method;
         private final LoadStage stage;
+        private final Object instance;
 
-        private EntrypointBinding(Method method, LoadStage stage) {
+        private EntrypointBinding(Method method, LoadStage stage, Object instance) {
             this.method = method;
             this.stage = stage;
+            this.instance = instance;
         }
     }
 
@@ -106,6 +110,8 @@ public final class ModLoader {
     private final AccessWidenerRegistry awRegistry = new AccessWidenerRegistry();
     /** 共享 AW 加宽转换器：挂载在每条模组加载器链的最前，先于 weave 管线。 */
     private final AccessWidenerTransformer awTransformer = new AccessWidenerTransformer(awRegistry);
+    /** 共享映射重写转换器：AW 之后、weave 管线之前，把模组字节码常量池 intermediary 引用改写为 obf。 */
+    private final MappingRewriteTransformer mappingRewriteTransformer = new MappingRewriteTransformer();
 
     /**
      * 构造加载器（默认非严格模式：坏模组跳过并继续加载其余模组）。
@@ -262,9 +268,10 @@ public final class ModLoader {
 
         ModClassLoader loader = new ModClassLoader(metadata.getId(), urls,
                 ModLoader.class.getClassLoader(), MappingRegistry.getInstance().resolver());
-        // AW 加宽器先挂到链首；weave 注入管线在 onModConstruct 阶段追加到其后（顺序见 ClassByteTransformerChain）。
+        // AW 加宽器先挂到链首；映射重写转换器在 AW 之后、weave 注入管线之前；weave 管线在 onModConstruct 阶段追加到其后（顺序见 ClassByteTransformerChain）。
         loader.addTransformer(awTransformer);
         awTransformer.markMounted(true);
+        loader.addTransformer(mappingRewriteTransformer);
         ModContainer container = new ModContainer(metadata, loader, candidate);
         containers.add(container);
         runtimes.add(new Runtime(container));
@@ -525,8 +532,8 @@ public final class ModLoader {
         container.setContext(context);
 
         bus.subscribe(instance);
-        bindEntrypoints(runtime, mainClass);
-        bindConventionInit(runtime, mainClass);
+        bindEntrypoints(runtime, mainClass, instance);
+        bindConventionInit(runtime, mainClass, instance);
     }
 
     @SuppressWarnings("unchecked")
@@ -576,15 +583,15 @@ public final class ModLoader {
         }
     }
 
-    private void bindEntrypoints(Runtime runtime, Class<?> mainClass) {
-        for (Method method : mainClass.getDeclaredMethods()) {
+    private void bindEntrypoints(Runtime runtime, Class<?> mainClass, Object instance) {
+        for (Method method : ReflectionMapping.safeMethods(mainClass)) {
             if (!method.isAnnotationPresent(Entrypoint.class)) {
                 continue;
             }
             validateEntrypointSignature(method);
             method.setAccessible(true);
             LoadStage stage = method.getAnnotation(Entrypoint.class).stage();
-            runtime.entrypoints.add(new EntrypointBinding(method, stage));
+            runtime.entrypoints.add(new EntrypointBinding(method, stage, instance));
         }
     }
 
@@ -600,18 +607,18 @@ public final class ModLoader {
                 + "#" + method.getName() + "，允许 () 或 (ModContext)");
     }
 
-    private void bindConventionInit(Runtime runtime, Class<?> mainClass) {
+    private void bindConventionInit(Runtime runtime, Class<?> mainClass, Object instance) {
         if (!runtime.entrypoints.isEmpty()) {
             return;
         }
         for (String name : CONVENTION_METHODS) {
-            for (Method method : mainClass.getDeclaredMethods()) {
+            for (Method method : ReflectionMapping.safeMethods(mainClass)) {
                 if (!method.getName().equals(name)) {
                     continue;
                 }
                 if (method.getParameterCount() <= 1) {
                     method.setAccessible(true);
-                    runtime.entrypoints.add(new EntrypointBinding(method, LoadStage.INIT));
+                    runtime.entrypoints.add(new EntrypointBinding(method, LoadStage.INIT, instance));
                     return;
                 }
             }
@@ -654,7 +661,7 @@ public final class ModLoader {
                 continue;
             }
             try {
-                invokeEntrypoint(binding.method, container);
+                invokeEntrypoint(binding.method, binding.instance, container);
             } catch (ModEntrypointException e) {
                 throw e;
             } catch (Throwable t) {
@@ -664,14 +671,14 @@ public final class ModLoader {
         }
     }
 
-    private void invokeEntrypoint(Method method, ModContainer container) throws ReflectiveOperationException {
+    private void invokeEntrypoint(Method method, Object instance, ModContainer container) throws ReflectiveOperationException {
         CompatRegistry.setActive(container.getMetadata().getId());
         try {
             Log.info("入口方法回调: " + container.getMetadata().getId() + "#" + method.getName());
             if (method.getParameterCount() == 0) {
-                method.invoke(container.getInstance());
+                method.invoke(instance);
             } else {
-                method.invoke(container.getInstance(), container.getContext());
+                method.invoke(instance, container.getContext());
             }
         } finally {
             CompatRegistry.setActive(null);

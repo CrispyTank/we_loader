@@ -1,5 +1,6 @@
 package io.weloader.core.compat.mixin;
 
+import io.weloader.core.compat.ReflectionMapping;
 import io.weloader.integrate.weave.WeaveAdapter;
 import weave.intercept.InterceptorCallback;
 import weave.registration.MixinPhase;
@@ -48,16 +49,21 @@ public final class MixinCompatAdapter {
      */
     public void register(MixinSpec spec) {
         Objects.requireNonNull(spec, "spec");
+        // target 内部名已由 MixinSpecParser 归一化并翻译为 obf；TargetMatcher 与快照统一使用该名。
         String target = spec.targetInternalName();
         TargetMatcher matcher = (TargetType t) -> target.equals(t.internalName());
         List<InjectSpec> injections = spec.injections();
         for (int i = 0; i < injections.size(); i++) {
             InjectSpec inject = injections.get(i);
+            // 方法名 / 描述符内 intermediary 名经 resolver 门面查 obf，未命中保留原名；
+            // 快照保留原始展示名（便于排障对照 Mixin 源码声明）。
+            String resolvedMethod = ReflectionMapping.methodName(target, inject.descriptor(), inject.methodName());
+            String resolvedDescriptor = ReflectionMapping.translateDescriptor(inject.descriptor());
             String id = spec.mixClassName() + "#" + inject.methodName() + "@" + inject.at();
             MixinPhase phase = inject.phase();
             InterceptorCallback callback = invocation -> weave.intercept.InterceptionOutcome.passThrough();
             delegate.registerInterceptor(id, matcher, phase, i,
-                    inject.methodName(), inject.descriptor(), inject.hookKind(), callback);
+                    resolvedMethod, resolvedDescriptor, inject.hookKind(), callback);
             snapshots.add(new BindingSnapshot(id, target, inject.methodName(), inject.descriptor(),
                     inject.at(), phase, inject.hookKind()));
         }

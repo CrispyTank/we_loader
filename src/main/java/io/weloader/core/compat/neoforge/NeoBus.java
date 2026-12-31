@@ -1,5 +1,6 @@
 package io.weloader.core.compat.neoforge;
 
+import io.weloader.core.compat.ReflectionMapping;
 import io.weloader.util.Log;
 import net.neoforged.bus.api.Event;
 import net.neoforged.bus.api.EventPriority;
@@ -118,22 +119,36 @@ public final class NeoBus implements IEventBus {
     }
 
     private void scanMethods(Class<?> type, Object instance, boolean requireStatic) {
-        for (Method method : type.getDeclaredMethods()) {
-            if (!method.isAnnotationPresent(SubscribeEvent.class)) {
-                continue;
+        // 枚举 / 逐条解析形参类型时的链接期失败按隔离语义跳过，不中断整个总线扫描。
+        Method[] methods = ReflectionMapping.safeMethods(type);
+        for (Method method : methods) {
+            try {
+                if (!method.isAnnotationPresent(SubscribeEvent.class)) {
+                    continue;
+                }
+                if (Modifier.isStatic(method.getModifiers()) != requireStatic) {
+                    continue;
+                }
+                registerMethod(method, instance);
+            } catch (LinkageError | RuntimeException t) {
+                Log.warn("NeoForge 监听方法反射类型解析失败，已跳过: " + type.getName() + "#" + method.getName()
+                        + "，原因: " + t.getMessage());
             }
-            if (Modifier.isStatic(method.getModifiers()) != requireStatic) {
-                continue;
-            }
-            registerMethod(method, instance);
         }
     }
 
     private void registerMethod(Method method, Object instance) {
-        if (method.getParameterCount() != 1) {
+        Class<?> eventType;
+        try {
+            if (method.getParameterCount() != 1) {
+                return;
+            }
+            eventType = method.getParameterTypes()[0];
+        } catch (LinkageError | RuntimeException t) {
+            Log.warn("NeoForge 监听方法事件类型解析失败，已跳过: " + method.getName()
+                    + "，原因: " + t.getMessage());
             return;
         }
-        Class<?> eventType = method.getParameterTypes()[0];
         if (!Event.class.isAssignableFrom(eventType)) {
             return;
         }

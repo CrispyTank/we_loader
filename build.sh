@@ -8,7 +8,10 @@ JH="$JAVA_HOME/bin"
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
-PRODUCT_VERSION=2.5.1-beta.2
+# 调试开关（发布通道规则）：默认开启（DEBUG 全量输出）。开启状态下 release.sh 只能产出
+# prerelease；关闭调试（WELOADER_DEBUG=0，等价运行期 -Dweloader.debug=false）后才允许打 stable。
+WELOADER_DEBUG="${WELOADER_DEBUG:-1}"
+PRODUCT_VERSION=2.5.1-beta.3
 DIST=dist
 MAIN_JAR=we-loader-${PRODUCT_VERSION}.jar
 VERSION_DIR=versions/WE-Loader-${PRODUCT_VERSION}
@@ -140,6 +143,7 @@ Main-Class: io.weloader.bootstrap.LoaderLauncher
 Premain-Class: io.weloader.bootstrap.AgentEntry
 Agent-Class: io.weloader.bootstrap.AgentEntry
 Implementation-Version: ${PRODUCT_VERSION}
+Weloader-Debug: ${WELOADER_DEBUG}
 EOF
 "$JH/jar" cfm "$DIST/$MAIN_JAR" build/manifest.mf -C build/classes .
 # 分发包按 .minecraft 根目录镜像：加载器 jar 预置到 libraries/<maven 路径>，
@@ -190,6 +194,7 @@ echo "[7/8] 运行测试套件，结果落盘 dist/test-results.txt"
 set +e
 "$JH/java" -cp build/classes:build/test-classes \
   -Dweloader.version="$PRODUCT_VERSION" \
+  -Dweloader.debug="$WELOADER_DEBUG" \
   -Dweloader.mods.dir="$ROOT/$MODS_DIR" \
   -Dweloader.manifest="$ROOT/$DIST/$VERSION_DIR/$MANIFEST_JSON" \
   io.weloader.test.TestSuite > "$DIST/test-results.txt" 2>&1

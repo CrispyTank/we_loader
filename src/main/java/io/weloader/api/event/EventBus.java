@@ -1,6 +1,7 @@
 package io.weloader.api.event;
 
 import io.weloader.api.annotation.EventHandler;
+import io.weloader.core.compat.ReflectionMapping;
 import io.weloader.util.Log;
 
 import java.lang.reflect.Method;
@@ -46,20 +47,30 @@ public class EventBus {
         if (instance == null) {
             return;
         }
-        Method[] methods = instance.getClass().getDeclaredMethods();
+        Class<?> owner = instance.getClass();
+        // 反射枚举方法时 JVM 会 eagerly 解析形参 / 返回类型；intermediary 类型链接失败
+        // 按既有隔离语义跳过，不中断整个模组总线扫描（取证：r4 mezz_config 卡在
+        // getDeclaredMethods 解析 intermediary 形参类型抛 NoClassDefFoundError）。
+        Method[] methods = ReflectionMapping.safeMethods(owner);
         for (Method method : methods) {
-            if (!method.isAnnotationPresent(EventHandler.class)) {
-                continue;
-            }
-            if (method.getParameterCount() != 1
-                    || !Event.class.isAssignableFrom(method.getParameterTypes()[0])) {
-                Log.warn("事件订阅方法签名非法，已跳过: " + instance.getClass().getName() + "#" + method.getName());
-                continue;
-            }
-            method.setAccessible(true);
-            int priority = method.getAnnotation(EventHandler.class).priority();
-            synchronized (subscribers) {
-                subscribers.add(new Subscriber(instance, method, priority, sequence++));
+            try {
+                if (!method.isAnnotationPresent(EventHandler.class)) {
+                    continue;
+                }
+                Class<?>[] paramTypes = method.getParameterTypes();
+                if (paramTypes.length != 1 || !Event.class.isAssignableFrom(paramTypes[0])) {
+                    Log.warn("事件订阅方法签名非法，已跳过: " + owner.getName() + "#" + method.getName());
+                    continue;
+                }
+                method.setAccessible(true);
+                int priority = method.getAnnotation(EventHandler.class).priority();
+                synchronized (subscribers) {
+                    subscribers.add(new Subscriber(instance, method, priority, sequence++));
+                }
+            } catch (LinkageError | RuntimeException t) {
+                // 单条方法反射类型解析失败：跳过该方法，继续扫描其余订阅方法。
+                Log.warn("事件方法反射类型解析失败，已跳过: " + owner.getName() + "#" + method.getName()
+                        + "，原因: " + t.getMessage());
             }
         }
     }

@@ -51,7 +51,13 @@ public final class Log {
 
     private static final List<String> ENTRIES = Collections.synchronizedList(new ArrayList<>());
     private static volatile String stage = "BOOT";
-    private static volatile int level = DEBUG;
+    /**
+     * 调试开关：读取 {@code weloader.debug} 系统属性；{@code false/0/off/disabled} 视为关闭，
+     * 缺省（DEBUG 全量输出）视为开启。发布通道规则：调试开关开启时产物只能打 prerelease，
+     * 关闭调试后才允许打 stable Release（由 {@code release.sh} 按同一开关派生 prerelease 标记）。
+     */
+    private static volatile boolean debugEnabled = parseDebugFlag(System.getProperty("weloader.debug"));
+    private static volatile int level = debugEnabled ? DEBUG : INFO;
     private static volatile String version = resolveVersion();
     private static volatile Path gameDirOverride;
     private static volatile LogFileSink fileSink;
@@ -93,6 +99,44 @@ public final class Log {
             case "ERROR" -> level = ERROR;
             default -> level = DEBUG;
         }
+    }
+
+    /**
+     * @return 调试开关是否开启（{@code weloader.debug} 缺省视为开启）
+     */
+    public static boolean isDebugEnabled() {
+        return debugEnabled;
+    }
+
+    /**
+     * 显式切换调试开关；关闭时把输出阈值抬高到 INFO（不主动降级既有更粗阈值），
+     * 开启时回到 DEBUG 全量。发布通道：关闭调试后才允许打 stable Release。
+     *
+     * @param on 调试是否开启
+     */
+    public static void setDebugEnabled(boolean on) {
+        debugEnabled = on;
+        if (on) {
+            level = DEBUG;
+        } else if (level < INFO) {
+            level = INFO;
+        }
+    }
+
+    /**
+     * 解析调试开关属性：{@code false/0/off/disabled}（大小写不敏感）视为关闭；其余含空值视为开启。
+     *
+     * @param raw 系统属性原始值，可为 null
+     * @return 是否开启
+     */
+    private static boolean parseDebugFlag(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return true;
+        }
+        return switch (raw.trim().toLowerCase(Locale.ROOT)) {
+            case "false", "0", "off", "disabled", "no" -> false;
+            default -> true;
+        };
     }
 
     /**

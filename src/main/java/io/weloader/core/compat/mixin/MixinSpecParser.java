@@ -1,5 +1,6 @@
 package io.weloader.core.compat.mixin;
 
+import io.weloader.core.compat.ReflectionMapping;
 import io.weloader.exception.ModParseException;
 import weave.registration.MixinPhase;
 
@@ -83,17 +84,19 @@ public final class MixinSpecParser {
     }
 
     /**
-     * 归一化目标内部名：去空白，点分隔转为斜杠分隔。
+     * 归一化目标内部名：去空白，点分隔转为斜杠分隔；intermediary 目标内部名先经注册表
+     * 翻译为 obf 内部名，非 intermediary / 未命中恒等保留。
      *
      * @param targets 原始目标名
-     * @return 斜杠形式的内部名
+     * @return 翻译后的斜杠形式内部名
      * @throws ModParseException 目标名为空
      */
     public static String normalizeTarget(String targets) {
         if (targets == null || targets.trim().isEmpty()) {
             throw new ModParseException("Mixin 目标类型(targets)为空");
         }
-        return targets.trim().replace('.', '/');
+        String internal = targets.trim().replace('.', '/');
+        return ReflectionMapping.translateInternal(internal);
     }
 
     private static MixinPhase resolvePhase(InjectPoint point, String explicitPhase) {

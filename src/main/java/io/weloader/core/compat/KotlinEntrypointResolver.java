@@ -102,8 +102,8 @@ public final class KotlinEntrypointResolver {
      * 加载入口类：入口类自身一般是模组类，保持原有行为；仅当类名确为 intermediary MC 形态时
      * 经注册表翻译成 obf 名再加载。翻译未命中保留原名，交由 {@link ClassNotFoundException} 原路径归类。
      *
-     * <p>C 类缺口：入口引用的字段 / 方法 intermediary 名反射翻译尚未接线；字节码内联的 MC 类
-     * 引用由 JVM 懒解析，不在本触点覆盖。</p>
+     * <p>反射枚举 / 字段方法类型解析的链接期失败由 {@link ReflectionMapping} 统一隔离；
+     * 字节码内联的 MC 类引用由 JVM 懒解析，不在本触点覆盖。</p>
      */
     private static Class<?> loadClass(ClassLoader loader, String name, String modId) {
         String resolved = MappingRegistry.getInstance().resolveBinaryClassName(name);
@@ -133,8 +133,8 @@ public final class KotlinEntrypointResolver {
             java.lang.reflect.Constructor<?> ctor = type.getDeclaredConstructor();
             ctor.setAccessible(true);
             return ctor.newInstance();
-        } catch (ReflectiveOperationException ignored) {
-            // 继续向下找单例
+        } catch (ReflectiveOperationException | LinkageError ignored) {
+            // 构造器反射解析失败，继续向下找单例
         }
         singleton = EntrypointInstantiator.readStaticInstance(type);
         if (singleton != null) {
@@ -353,9 +353,13 @@ public final class KotlinEntrypointResolver {
 
     private static List<Method> findMethods(Class<?> type, String member) {
         List<Method> out = new ArrayList<>();
-        for (Method m : type.getDeclaredMethods()) {
-            if (m.getName().equals(member)) {
-                out.add(m);
+        for (Method m : ReflectionMapping.safeMethods(type)) {
+            try {
+                if (m.getName().equals(member)) {
+                    out.add(m);
+                }
+            } catch (LinkageError | RuntimeException ignored) {
+                // 单条方法类型解析失败跳过
             }
         }
         return out;
@@ -363,9 +367,13 @@ public final class KotlinEntrypointResolver {
 
     private static List<Field> findFields(Class<?> type, String member) {
         List<Field> out = new ArrayList<>();
-        for (Field f : type.getDeclaredFields()) {
-            if (f.getName().equals(member)) {
-                out.add(f);
+        for (Field f : ReflectionMapping.safeFields(type)) {
+            try {
+                if (f.getName().equals(member)) {
+                    out.add(f);
+                }
+            } catch (LinkageError | RuntimeException ignored) {
+                // 单条字段类型解析失败跳过
             }
         }
         return out;
@@ -393,7 +401,7 @@ public final class KotlinEntrypointResolver {
                 return null;
             }
             return looseType || type.isInstance(value) ? value : null;
-        } catch (ReflectiveOperationException e) {
+        } catch (ReflectiveOperationException | LinkageError e) {
             return null;
         }
     }
