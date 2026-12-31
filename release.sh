@@ -61,7 +61,7 @@ BODY="WE Loader ${VERSION}（预发布 prerelease）：Fabric Loader 门面对�
 - FabricLoader 门面 interface 化：对齐上游 0.16.14，FabricLoader 由 concrete final class 改为 interface，静态 getInstance() 返回内部适配器 FabricLoaderAdapter 单例，容器/元数据/对象表/启动参数等全部委托 CompatRegistry 真实已登记实例，不造假数据；补齐 getMappingResolver()/getGameInstance()/File getGameDirectory()/File getConfigDirectory() 等上游成员。
 - ModMetadata 归位上游真实包名：ModMetadata 门面移入 net.fabricmc.loader.api.metadata，消除 sodium 等上游编译字节码 getMetadata() 描述符不匹配的 NoSuchMethodError。
 - 目录接缝非空回落：getGameDir()/getConfigDir() 未登记时回落游戏目录与 gameDir/config 子路径，不再返回 null，消除模组直接 resolve 子路径触发的 NPE。
-- C7 映射翻译补全：泛型感知描述符/签名递归下降解析（类型实参、内部类 $Inner、形参 bound、通配符 +/-/*）；成员查询三元组改用原始 intermediary 描述符；注解访客递归翻译枚举归属、嵌套注解、数组 Class 类型（适配 vendored ASM fork 实际回调）。
+- C7 映射翻译补全：泛型感知描述符/签名递归下降解析（类型实参、内部类 \$Inner、形参 bound、通配符 +/-/*）；成员查询三元组改用原始 intermediary 描述符；注解访客递归翻译枚举归属、嵌套注解、数组 Class 类型（适配 vendored ASM fork 实际回调）。
 - 探针日志：Log.error 新增带 Throwable 重载，ModLoader.recordFailure 与入口派发 safeInvoke 携带完整堆栈落盘，便于无头取证定位真实抛错层。
 
 ## 残余与边界（如实归类，不计功能生效）
