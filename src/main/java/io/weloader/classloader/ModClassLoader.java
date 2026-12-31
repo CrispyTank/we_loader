@@ -60,6 +60,18 @@ public class ModClassLoader extends URLClassLoader {
         return modId;
     }
 
+    /**
+     * 把一个嵌套 jar 加入自有 URL 搜索路径。委托父类 {@link URLClassLoader#addURL(URL)}
+     * （父类方法 protected，子类暴露公共接缝）。
+     *
+     * @param url 嵌套 jar 的 URL；null 忽略
+     */
+    public void addNestedJar(URL url) {
+        if (url != null) {
+            addURL(url);
+        }
+    }
+
     @Override
     protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
         try {

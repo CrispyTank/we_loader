@@ -79,6 +79,7 @@ public final class FabricMetadataParser {
         bindLicense(m.get("license"), b);
         bindIcon(m.get("icon"), b);
         bindLanguageAdapters(m.get("languageAdapters"), b);
+        bindNestedJars(m.get("jars"), b);
 
         b.accessWidener(asString(m.get("accessWidener")));
 
@@ -223,6 +224,28 @@ public final class FabricMetadataParser {
         if (adapters instanceof Map) {
             for (Map.Entry<String, Object> e : ((Map<String, Object>) adapters).entrySet()) {
                 b.languageAdapter(e.getKey(), asString(e.getValue()));
+            }
+        }
+    }
+
+    /**
+     * 解析 {@code jars} 段：嵌套 jar 数组，条目可为对象 {@code {"file": "..."}} 或纯字符串。
+     * 段缺失给空表；条目格式非法只留痕跳过，不抛错。
+     */
+    @SuppressWarnings("unchecked")
+    private static void bindNestedJars(Object jars, ModMetadata.Builder b) {
+        if (!(jars instanceof List)) {
+            return;
+        }
+        for (Object item : (List<Object>) jars) {
+            String path = null;
+            if (item instanceof Map) {
+                path = asString(((Map<String, Object>) item).get("file"));
+            } else {
+                path = asString(item);
+            }
+            if (path != null && !path.isBlank()) {
+                b.nestedJar(path.trim());
             }
         }
     }

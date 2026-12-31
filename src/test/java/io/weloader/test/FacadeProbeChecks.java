@@ -1,7 +1,6 @@
 package io.weloader.test;
 
 import com.terraformersmc.modmenu.api.ConfigScreenFactory;
-import com.terraformersmc.modmenu.api.ModConfigScreenFactory;
 import com.terraformersmc.modmenu.api.ModMenuApi;
 import io.weloader.resolve.FacadeClassRegistry;
 
@@ -10,8 +9,8 @@ import java.lang.reflect.Modifier;
 
 /**
  * 提供面门面离线探针：ModMenu API 门面对象模型可加载、可反射解析；FacadeClassRegistry
- * 把门面前缀归类为提供面，非门面类不被误判。MC Screen 类型缺席，参数/返回以 Object 占位，
- * 真实界面求值仍为 BLOCKED-on-real-MC。
+ * 把门面前缀归类为提供面，非门面类不被误判。MC Screen/Text 类型缺席，参数/返回以 Object 占位，
+ * 真实界面求值仍为 BLOCKED-on-real-MC。签名按上游分支 1.20.1 实际定义核对。
  */
 public final class FacadeProbeChecks {
 
@@ -45,40 +44,30 @@ public final class FacadeProbeChecks {
     private static void checkModMenuFacadeModel() {
         TestSuite.recordCheck(Modifier.isInterface(ModMenuApi.class.getModifiers()), "ModMenuApi 为接口");
         TestSuite.recordCheck(Modifier.isInterface(ConfigScreenFactory.class.getModifiers()), "ConfigScreenFactory 为接口");
-        TestSuite.recordCheck(Modifier.isInterface(ModConfigScreenFactory.class.getModifiers()),
-                "ModConfigScreenFactory 为接口");
-
-        TestSuite.recordCheck(ConfigScreenFactory.class.isAssignableFrom(ModConfigScreenFactory.class),
-                "ModConfigScreenFactory 继承 ConfigScreenFactory");
-
-        ModConfigScreenFactory<?> empty = ModConfigScreenFactory.empty();
-        TestSuite.recordCheck(empty != null, "ModConfigScreenFactory.empty() 返回非空工厂");
-        TestSuite.recordCheck(empty instanceof ModConfigScreenFactory, "empty() 工厂类型正确");
-        TestSuite.recordCheck(empty.create(null) == null, "空工厂 create 占位返回 null（MC 界面边界）");
-
-        Method createScreen;
-        try {
-            createScreen = ConfigScreenFactory.class.getMethod("createScreen", Object.class);
-            TestSuite.recordCheck(true, "ConfigScreenFactory.createScreen(Object) 签名存在");
-        } catch (NoSuchMethodException e) {
-            TestSuite.recordCheck(false, "ConfigScreenFactory.createScreen(Object) 签名存在: " + e.getMessage());
-        }
 
         Method create;
         try {
-            create = ModConfigScreenFactory.class.getMethod("create", Object.class);
-            TestSuite.recordCheck(true, "ModConfigScreenFactory.create(Object) 签名存在");
+            create = ConfigScreenFactory.class.getMethod("create", Object.class);
+            TestSuite.recordCheck(true, "ConfigScreenFactory.create(Object) 签名存在");
         } catch (NoSuchMethodException e) {
-            TestSuite.recordCheck(false, "ModConfigScreenFactory.create(Object) 签名存在: " + e.getMessage());
+            TestSuite.recordCheck(false, "ConfigScreenFactory.create(Object) 签名存在: " + e.getMessage());
         }
-
-        // 自研默认实现：空工厂委托到 create，不抛异常。
-        TestSuite.recordCheck(empty.createScreen(null) == null, "空工厂 createScreen 委托 create 返回 null");
 
         ModMenuApi api = new ModMenuApi() {
         };
         TestSuite.recordCheck(api.getModConfigScreenFactory() != null,
-                "ModMenuApi 默认配置工厂为空工厂");
-        TestSuite.recordCheck("".equals(api.getConfigId()), "ModMenuApi 默认 configId 为空串");
+                "ModMenuApi 默认配置工厂为空工厂（非 null）");
+        TestSuite.recordCheck(api.getProvidedConfigScreenFactories() != null
+                && api.getProvidedConfigScreenFactories().isEmpty(),
+                "ModMenuApi 默认提供表为空表");
+
+        // 上游 1.20.1 无 getConfigId()：负向探针确认该臆造方法已移除。
+        boolean hasConfigId = false;
+        for (Method m : ModMenuApi.class.getMethods()) {
+            if ("getConfigId".equals(m.getName())) {
+                hasConfigId = true;
+            }
+        }
+        TestSuite.recordCheck(!hasConfigId, "ModMenuApi 不含上游不存在的 getConfigId()");
     }
 }

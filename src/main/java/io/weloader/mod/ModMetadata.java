@@ -52,6 +52,7 @@ public final class ModMetadata {
     private final String accessWidener;
     private final List<String> featureFlags;
     private final List<String> enumExtensions;
+    private final List<String> nestedJars;
 
     private ModMetadata(Builder b) {
         this.source = b.source;
@@ -91,6 +92,7 @@ public final class ModMetadata {
         this.accessWidener = b.accessWidener == null ? "" : b.accessWidener;
         this.featureFlags = Collections.unmodifiableList(new ArrayList<>(b.featureFlags));
         this.enumExtensions = Collections.unmodifiableList(new ArrayList<>(b.enumExtensions));
+        this.nestedJars = Collections.unmodifiableList(new ArrayList<>(b.nestedJars));
     }
 
     /**
@@ -352,6 +354,13 @@ public final class ModMetadata {
         return enumExtensions;
     }
 
+    /**
+     * @return 嵌套 jar 在模组 jar 内的相对路径列表（如 {@code META-INF/jars/xxx.jar}）；不可变视图，缺省空表
+     */
+    public List<String> getNestedJars() {
+        return nestedJars;
+    }
+
     @Override
     public String toString() {
         return "ModMetadata{id=" + id + ", source=" + source + ", version=" + version + ", side=" + side + "}";
@@ -399,6 +408,7 @@ public final class ModMetadata {
         private String accessWidener = "";
         private final List<String> featureFlags = new ArrayList<>();
         private final List<String> enumExtensions = new ArrayList<>();
+        private final List<String> nestedJars = new ArrayList<>();
 
         /**
          * @param source 来源格式
@@ -805,6 +815,19 @@ public final class ModMetadata {
         public Builder enumExtension(String extension) {
             if (extension != null && !extension.isBlank()) {
                 this.enumExtensions.add(extension);
+            }
+            return this;
+        }
+
+        /**
+         * 添加一个嵌套 jar 在模组 jar 内的相对路径（如 {@code META-INF/jars/xxx.jar}）。
+         *
+         * @param nestedJar 嵌套 jar 相对路径；空白忽略
+         * @return 构建器自身
+         */
+        public Builder nestedJar(String nestedJar) {
+            if (nestedJar != null && !nestedJar.isBlank()) {
+                this.nestedJars.add(nestedJar.trim());
             }
             return this;
         }

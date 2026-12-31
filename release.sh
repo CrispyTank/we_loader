@@ -7,7 +7,7 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
 REPO="CrispyTank/we_loader"
-VERSION="2.5.1-beta.3"
+VERSION="2.5.1-beta.4"
 TAG="v${VERSION}"
 # 发布通道规则：调试开关开启 → 只能打 prerelease；只有关闭调试才允许打 stable。
 # 调试开关与运行期 -Dweloader.debug 同一语义：WELOADER_DEBUG=0/false/off/disabled 视为关闭。
@@ -55,18 +55,19 @@ try:
 except Exception:
   print('')")
 
-BODY="WE Loader ${VERSION}（预发布 prerelease）：反射边界 intermediary 翻译闭环 + 模组字节码常量池 ASM 重写 + Mixin 目标翻译。
+BODY="WE Loader ${VERSION}（预发布 prerelease）：ModMenu 上游 1.20.1 API 全量镜像 + modmenu 入口生命周期接线 + Fabric 嵌套 jar 入类路径。
 
 ## 本批变更
-- 反射边界翻译收口：事件总线（EventBus/NeoBus）扫描、入口实例化（EntrypointInstantiator/KotlinEntrypointResolver/ModLoader 约定方法）在反射枚举方法/构造器/字段时统一走安全枚举；枚举期某条 intermediary 类型链接失败（NCDFE/CNFE/链接错误）按既有隔离语义跳过该条，不炸掉整个模组扫描；方法/构造器形参与返回类型经映射门面翻译后再做签名校验。
-- 模组字节码常量池重写：新增 MappingRewriteTransformer（ASM 访客），挂载在 AW 之后、weave 管线之前；重写 superName/interfaces、字段/方法声明与方法体 TYPE/FIELD/METHOD/LDC 指令的 owner 类名、字段名+描述符、方法名+描述符，intermediary→obf；归属类先翻译再按映射查成员；映射未命中的成员、第三方库引用保留原名并留痕，不抛裸异常；空注册表/离线降级直通。
-- Mixin 目标与总线类型：@Mixin(targets) 目标 intermediary 内部名翻译为 obf 后构造 TargetMatcher 与快照；事件/回调形参类型走同一翻译入口；快照保留原始展示名。
-- 发布通道规则（本轮新增）：调试开关（weloader.debug / WELOADER_DEBUG）开启时所有产出包只能打 prerelease；只有关闭调试日志/调试模式后才允许打 stable Release。本批默认 DEBUG 全量输出（调试开启），继续 prerelease。切换正式发布：关闭调试后再构建并以 WELOADER_DEBUG=0 发版。
+- ModMenu 门面镜像：按上游 terraformersmc/modmenu 分支 1.20.1 实际源码逐字核对，镜像 com.terraformersmc.modmenu.api 两个公开类型——ConfigScreenFactory 函数式接口（create(Screen)）与 ModMenuApi（静态 createModsScreen/createModsButtonText、默认 getModConfigScreenFactory/getProvidedConfigScreenFactories/attachModpackBadges）；早先臆造的 ModConfigScreenFactory 类型与 getConfigId 已按上游实际签名移除；MC Screen/Text 类型以 Object 占位。
+- modmenu 入口生命周期：新增 ModMenuApiRegistry 单例注册表，入口实例化后识别 ModMenuApi 实现，调用工厂/提供表/badge 回调登记进表，三阶段独立容错留痕，供未来 Mods 面板读取。
+- 嵌套 jar 入类路径：解析 fabric.mod.json 的 jars 段（对象 file 形态与纯字符串形态），内嵌 jar 落临时暂存目录后加入对应模组类加载器搜索路径，与既有 AW/映射重写/weave 转换链共存；缺失或损坏逐条隔离留痕，不阻断其余模组。
+- 延续前轮：反射边界 intermediary 翻译闭环、模组字节码常量池 ASM 重写、Mixin 目标与总线类型翻译；调试开关（weloader.debug / WELOADER_DEBUG）开启时只能打 prerelease，关闭调试后才允许 stable，本批默认 DEBUG 全量输出，继续 prerelease。
 
 ## 残余与边界（如实归类，不计功能生效）
-- 无头 1.20.1 环境复测：mezz_config/jei/sodium/iris 入口与初始化钩子的可达性按阶段取证（RESOLVE→LOAD→INSTANTIATE→INIT→钩子/通道注册）；sodium/iris 为渲染器模组，真实画面渲染依赖对 MC 渲染类的 Mixin 应用与渲染通道接线，无头环境无真实世界/帧渲染可验，入口/初始化能过但渲染集成仍缺的部分归类为 LOAD/INIT 通过、渲染引擎集成待真机，不计功能生效。Create 维持 MISSING_DEP 隔离，本轮不处理。
-- 映射表查不到的成员、第三方库引用如实留痕；intermediary→named→obf 三向联接的 named↔obf 段本轮仍未实现。真实 MC 类字节改写与注入点求值 BLOCKED-on-real-MC，离线 harness 仅用合成夹具验证换算链路。
-- 离线门禁：953 项检查 0 失败；本 Release 为预发布（prerelease），不建议用于生产存档；wiki/source 包留在 dist/，不挂 Release。
+- 无头 1.20.1 复测（r6）：iris 的 ModMenuApi 实例被识别并登记、5 个嵌套 jar 已入类路径，getModConfigScreenFactory 被调用，工厂读取在 Screen（class_437→euq）链接处隔离降级为 null；sodium 5 个嵌套 jar 已入类路径、生命周期事件派发到达。sodium/iris 为渲染器模组，真实画面渲染依赖对 MC 渲染类的 Mixin 应用与渲染通道接线，无头环境无真实世界/帧渲染可验，归类为 LOAD/INIT 通过、渲染引擎集成待真机，不计功能生效。jei 仍 MISSING_CLASS class_3300，mezz_config LIFECYCLE 隔离于嵌套接口链接，create 维持 MISSING_DEP forge 隔离。
+- 目录形态模组本轮不挂载嵌套 jar；暂存嵌套 jar 落临时目录未做关闭清理；NeoForge/WE 原生元数据本轮不解析嵌套 jar。
+- 映射表查不到的成员、第三方库引用如实留痕；intermediary→named→obf 三向联接的 named↔obf 段本轮仍未实现。真实 MC 类字节改写、注入点定位与回调求值 BLOCKED-on-real-MC，离线 harness 仅用合成夹具验证签名与登记链路。
+- 离线门禁：973 项检查 0 失败；本 Release 为预发布（prerelease），不建议用于生产存档；wiki/source 包留在 dist/，不挂 Release。
 
 ## 安装方式
 解压 WE-Loader-${VERSION}-dist.zip，把其中的 versions/ 与 libraries/ 两个目录一并覆盖到启动器游戏根目录（.minecraft），前置 1.20.1 原版资产与 JDK 17；详见 wiki 包与 README。"

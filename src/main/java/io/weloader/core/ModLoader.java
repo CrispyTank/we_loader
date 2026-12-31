@@ -24,6 +24,7 @@ import io.weloader.core.mapping.MappingRewriteTransformer;
 import io.weloader.core.compat.CompatRegistry;
 import io.weloader.core.compat.KotlinEntrypointResolver;
 import io.weloader.core.compat.ReflectionMapping;
+import io.weloader.core.compat.modmenu.ModMenuApiRegistry;
 import io.weloader.core.compat.fabric.FabricEntrypointDispatcher;
 import io.weloader.core.compat.neoforge.NeoBusRegistry;
 import io.weloader.core.compat.neoforge.NeoModContainer;
@@ -272,6 +273,7 @@ public final class ModLoader {
         loader.addTransformer(awTransformer);
         awTransformer.markMounted(true);
         loader.addTransformer(mappingRewriteTransformer);
+        mountNestedJars(accessor, metadata, loader);
         ModContainer container = new ModContainer(metadata, loader, candidate);
         containers.add(container);
         runtimes.add(new Runtime(container));
@@ -304,6 +306,61 @@ public final class ModLoader {
             Log.warn("AW 资源解析失败，已跳过该模组 AW 条目: " + metadata.getId()
                     + " " + (t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage()));
         }
+    }
+
+    /**
+     * 读取元数据声明的嵌套 jar，落到临时暂存目录后加入模组类加载器搜索路径。
+     *
+     * <p>单个嵌套 jar 缺失/损坏/解压失败：try/catch Throwable，{@link Log#warn} 留痕并继续
+     * 其余条目，不阻断该模组其余流程，也不阻断其他模组。目录形态（{@link DirResourceAccessor}）
+     * 暂不提供嵌套 jar 能力，跳过并留痕。</p>
+     */
+    private void mountNestedJars(ResourceAccessor accessor, ModMetadata metadata, ModClassLoader loader) {
+        List<String> nested = metadata.getNestedJars();
+        if (nested.isEmpty()) {
+            return;
+        }
+        if (accessor instanceof DirResourceAccessor) {
+            Log.warn("目录形态模组暂不挂载嵌套 jar，已跳过: " + metadata.getId() + "（" + nested.size() + " 条）");
+            return;
+        }
+        Path staging;
+        try {
+            staging = Files.createTempDirectory("weloader-nested-");
+        } catch (Throwable t) {
+            Log.warn("嵌套 jar 暂存目录创建失败，已跳过该模组嵌套 jar: " + metadata.getId()
+                    + " " + (t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage()));
+            return;
+        }
+        Path modDir = staging.resolve(safeStagingName(metadata.getId()));
+        try {
+            Files.createDirectories(modDir);
+        } catch (Throwable t) {
+            Log.warn("嵌套 jar 暂存子目录创建失败，已跳过: " + metadata.getId()
+                    + " " + (t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage()));
+            return;
+        }
+        for (String path : nested) {
+            try {
+                if (!accessor.exists(path)) {
+                    Log.warn("嵌套 jar 不存在，已跳过: " + metadata.getId() + " -> " + path);
+                    continue;
+                }
+                byte[] bytes = accessor.read(path);
+                String fileName = path.contains("/") ? path.substring(path.lastIndexOf('/') + 1) : path;
+                Path staged = modDir.resolve(fileName);
+                Files.write(staged, bytes);
+                loader.addNestedJar(staged.toUri().toURL());
+                Log.info("嵌套 jar 已入类路径: " + metadata.getId() + " -> " + path);
+            } catch (Throwable t) {
+                Log.warn("嵌套 jar 挂载失败，已跳过: " + metadata.getId() + " -> " + path
+                        + " " + (t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage()));
+            }
+        }
+    }
+
+    private static String safeStagingName(String id) {
+        return id == null || id.isBlank() ? "mod" : id.replaceAll("[^A-Za-z0-9._-]", "_");
     }
 
     private ModMetadata detectAndParse(ResourceAccessor accessor, Path candidate) {        if (accessor.exists("fabric.mod.json")) {
@@ -532,6 +589,9 @@ public final class ModLoader {
         container.setContext(context);
 
         bus.subscribe(instance);
+        if (instance instanceof com.terraformersmc.modmenu.api.ModMenuApi menu) {
+            ModMenuApiRegistry.getInstance().register(metadata.getId(), menu);
+        }
         bindEntrypoints(runtime, mainClass, instance);
         bindConventionInit(runtime, mainClass, instance);
     }
