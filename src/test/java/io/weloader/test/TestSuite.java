@@ -145,7 +145,7 @@ public final class TestSuite {
     private static int failures = 0;
     private static final List<String> FAILURE_MESSAGES = new ArrayList<>();
 
-    private static final String VERSION = System.getProperty("weloader.version", "2.5.1-beta.6");
+    private static final String VERSION = System.getProperty("weloader.version", "2.5.1-beta.7");
     private static final Path MODS_DIR = Paths.get(
             System.getProperty("weloader.mods.dir", "dist/versions/WE-Loader-" + VERSION + "/mods"));
     private static final Path MANIFEST_FILE = Paths.get(
@@ -218,6 +218,8 @@ public final class TestSuite {
             NestedJarsMetadataChecks.run();
             FabricFacadeParityChecks.run();
             MappingGenericSignatureChecks.run();
+            RewriteTouchpointChecks.run();
+            RegistryStateFacadeChecks.run();
         } catch (Exception e) {
             check(false, "测试套件未预期异常: " + e.getMessage());
             Log.error(e.toString());

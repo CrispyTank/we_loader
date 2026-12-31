@@ -8,6 +8,7 @@ import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.FieldVisitor;
+import org.objectweb.asm.Handle;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
@@ -280,6 +281,19 @@ public final class MappingRewriteTransformer implements ClassByteTransformer {
 
             @Override
             public void visitLdcInsn(Object value) {
+                // 类字面量：Type(OBJECT sort) 内部名翻译；其余 Type（数组 / 原始类型）与标量透传。
+                if (value instanceof Type type && type.getSort() == Type.OBJECT) {
+                    String newInternal = translateInternal(type.getInternalName());
+                    Object remapped = type.getInternalName().equals(newInternal)
+                            ? value : Type.getObjectType(newInternal);
+                    if (remapped != value) {
+                        markRewritten();
+                        traces.add(new MemberTrace("LDC_TYPE", type.getInternalName(), null, null, true,
+                                "ldc class → " + newInternal));
+                    }
+                    super.visitLdcInsn(remapped);
+                    return;
+                }
                 // 保守换算：仅当字符串为 intermediary 内部名（斜杠形式）时翻译；
                 // 点分二进制名、普通字符串常量一律保留。
                 if (value instanceof String s && s.indexOf('/') >= 0
@@ -294,6 +308,125 @@ public final class MappingRewriteTransformer implements ClassByteTransformer {
                 }
                 super.visitLdcInsn(value);
             }
+
+            @Override
+            public void visitInvokeDynamicInsn(String name, String descriptor,
+                                              Handle bsmHandle, Object[] bsmArgs) {
+                String newDesc = registry.translateDescriptor(descriptor);
+                Handle newBsm = remapHandle(bsmHandle);
+                Object[] newArgs = remapBsmArgs(bsmArgs);
+                if (!Objects.equals(newDesc, descriptor) || !Objects.equals(newBsm, bsmHandle)
+                        || !Objects.deepEquals(newArgs, bsmArgs)) {
+                    markRewritten();
+                }
+                super.visitInvokeDynamicInsn(name, newDesc, newBsm, newArgs);
+            }
+
+            @Override
+            public void visitLocalVariable(String name, String descriptor, String signature,
+                                          org.objectweb.asm.Label start, org.objectweb.asm.Label end,
+                                          int index) {
+                String newDesc = registry.translateDescriptor(descriptor);
+                String newSignature = registry.translateSignature(signature);
+                if (!Objects.equals(newDesc, descriptor) || !Objects.equals(newSignature, signature)) {
+                    markRewritten();
+                }
+                super.visitLocalVariable(name, newDesc, newSignature, start, end, index);
+            }
+
+            @Override
+            public void visitMultiANewArrayInsn(String descriptor, int dims) {
+                String newDesc = registry.translateDescriptor(descriptor);
+                if (!Objects.equals(newDesc, descriptor)) {
+                    markRewritten();
+                    traces.add(new MemberTrace("MULTIANEWARRAY", null, null, descriptor, true,
+                            "array desc → " + newDesc));
+                }
+                super.visitMultiANewArrayInsn(newDesc, dims);
+            }
+
+            @Override
+            public void visitFrame(int type, int nLocal, Object[] local, int nStack, Object[] stack) {
+                Object[] newLocal = translateFrameEntries(local);
+                Object[] newStack = translateFrameEntries(stack);
+                if (!Objects.deepEquals(newLocal, local) || !Objects.deepEquals(newStack, stack)) {
+                    markRewritten();
+                }
+                super.visitFrame(type, nLocal, newLocal, nStack, newStack);
+            }
+        }
+
+        /**
+         * 重映射 bootstrap 方法句柄：owner 内部名翻译；字段句柄（tag 1–8）走字段三元组，
+         * 方法句柄（tag 9–13）走方法三元组；描述符翻译；isInterface 保留。未命中保留原名。
+         */
+        private Handle remapHandle(Handle handle) {
+            if (handle == null) {
+                return null;
+            }
+            int tag = handle.getTag();
+            boolean fieldHandle = tag >= Opcodes.H_GETFIELD && tag <= Opcodes.H_PUTSTATIC;
+            String newOwner = translateInternal(handle.getOwner());
+            String origDesc = handle.getDesc();
+            String newDesc = registry.translateDescriptor(origDesc);
+            String newName = resolveMember(fieldHandle ? "BSM_FIELD" : "BSM_METHOD",
+                    handle.getOwner(), origDesc, newDesc, handle.getName(), fieldHandle);
+            return new Handle(tag, newOwner, newName, newDesc, handle.isInterface());
+        }
+
+        /**
+         * 遍历 invokedynamic 引导参数：{@link Handle} 同 {@link #remapHandle} 重映射；
+         * {@link Type} 且 OBJECT sort 内部名翻译；String / 原始值 / 数组 Type 等其余形态恒等透传。
+         */
+        private Object[] remapBsmArgs(Object[] bsmArgs) {
+            if (bsmArgs == null) {
+                return null;
+            }
+            Object[] out = new Object[bsmArgs.length];
+            for (int i = 0; i < bsmArgs.length; i++) {
+                Object arg = bsmArgs[i];
+                if (arg instanceof Handle handle) {
+                    out[i] = remapHandle(handle);
+                } else if (arg instanceof Type type) {
+                    if (type.getSort() == Type.OBJECT) {
+                        String newInternal = translateInternal(type.getInternalName());
+                        out[i] = type.getInternalName().equals(newInternal)
+                                ? arg : Type.getObjectType(newInternal);
+                    } else if (type.getSort() == Type.METHOD) {
+                        // 引导参数内的方法类型（MethodType）描述符同样含 intermediary 类引用，
+                        // 翻译描述符后按方法类型重建；数组 / 原始类型等其余形态恒等透传。
+                        String newDesc = registry.translateDescriptor(type.getDescriptor());
+                        out[i] = type.getDescriptor().equals(newDesc)
+                                ? arg : Type.getMethodType(newDesc);
+                    } else {
+                        out[i] = arg;
+                    }
+                } else {
+                    out[i] = arg;
+                }
+            }
+            return out;
+        }
+
+        /**
+         * 帧条目翻译：对象类型以 {@link String} 内部名出现；跳过数组前缀（{@code [}）、
+         * {@code Object} / {@code java/lang/Object}；{@link Integer} 哨兵（TOP/INTEGER/...）
+         * 与 Label 等其余形态原样保留。
+         */
+        private Object[] translateFrameEntries(Object[] entries) {
+            if (entries == null) {
+                return null;
+            }
+            Object[] out = entries.clone();
+            for (int i = 0; i < entries.length; i++) {
+                Object entry = entries[i];
+                if (entry instanceof String s) {
+                    if (!s.startsWith("[") && !"java/lang/Object".equals(s) && !"Object".equals(s)) {
+                        out[i] = translateInternal(s);
+                    }
+                }
+            }
+            return out;
         }
     }
 

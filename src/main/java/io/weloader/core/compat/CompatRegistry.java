@@ -1,6 +1,7 @@
 package io.weloader.core.compat;
 
 import io.weloader.mod.ModContainer;
+import io.weloader.mod.ModState;
 import io.weloader.util.Log;
 import net.fabricmc.loader.api.ObjectShare;
 
@@ -36,6 +37,9 @@ public final class CompatRegistry {
     /**
      * 登记一个已加载模组容器。
      *
+     * <p>登记只记录发现 / 解析结果；门面是否把该容器视为「已成功加载」由状态位判定
+     * （{@link #isSuccessfullyLoaded(ModState)}），发现、解析、失败、关闭状态不算已加载。</p>
+     *
      * @param container 模组容器
      */
     public static void register(ModContainer container) {
@@ -46,7 +50,20 @@ public final class CompatRegistry {
     }
 
     /**
-     * 按 id 查询容器。
+     * 状态判定：仅 {@link ModState#LOADED}（类已加载、实例已创建）与
+     * {@link ModState#INITIALIZED}（生命周期初始化完成）视为成功加载；
+     * {@link ModState#DISCOVERED}/{@link ModState#RESOLVED}/{@link ModState#FAILED}/
+     * {@link ModState#CLOSED} 不算。
+     *
+     * @param state 容器状态；null 视为未成功
+     * @return 是否处于成功加载状态
+     */
+    public static boolean isSuccessfullyLoaded(ModState state) {
+        return state == ModState.LOADED || state == ModState.INITIALIZED;
+    }
+
+    /**
+     * 按 id 查询容器（原始登记视图，不按状态过滤）。
      *
      * @param modId 模组 id
      * @return 容器，不存在返回空
@@ -59,18 +76,41 @@ public final class CompatRegistry {
     }
 
     /**
-     * @return 全部已登记容器（加载顺序）
+     * 按 id 查询「成功加载」状态的容器；未成功（发现 / 解析 / 失败 / 关闭）返回空。
+     *
+     * @param modId 模组 id
+     * @return 成功状态容器，不存在或未成功返回空
+     */
+    public static Optional<ModContainer> successfulById(String modId) {
+        return byId(modId).filter(c -> isSuccessfullyLoaded(c.getState()));
+    }
+
+    /**
+     * @return 全部已登记容器（原始登记视图，加载顺序）
      */
     public static List<ModContainer> all() {
         return new ArrayList<>(BY_ID.values());
     }
 
     /**
+     * @return 仅处于「成功加载」状态的容器（加载顺序）；门面枚举 / 入口派发使用本视图。
+     */
+    public static List<ModContainer> successfulAll() {
+        List<ModContainer> result = new ArrayList<>();
+        for (ModContainer c : BY_ID.values()) {
+            if (isSuccessfullyLoaded(c.getState())) {
+                result.add(c);
+            }
+        }
+        return result;
+    }
+
+    /**
      * @param modId 模组 id
-     * @return 是否已加载
+     * @return 是否成功加载（仅 LOADED / INITIALIZED 算 true）
      */
     public static boolean isLoaded(String modId) {
-        return modId != null && BY_ID.containsKey(modId);
+        return modId != null && successfulById(modId).isPresent();
     }
 
     /**

@@ -7,6 +7,7 @@ import io.weloader.inject.InjectorRegistry;
 import io.weloader.inject.WeaveInjector;
 import io.weloader.mod.LoadStage;
 import io.weloader.mod.ModMetadata;
+import io.weloader.resolve.mapping.MappingRegistry;
 import io.weloader.util.Log;
 import weave.accessor.AccessorDescriptor;
 import weave.core.WeaveFramework;
@@ -17,6 +18,7 @@ import weave.loading.ClassBytesSource;
 import weave.loading.TransformingClassLoader;
 import weave.registration.MixinPhase;
 import weave.registration.TargetMatcher;
+import weave.validity.AsmValidityGate;
 import weave.validity.ValidityGate;
 import weave.validity.ValidityResult;
 
@@ -171,12 +173,20 @@ public final class WeaveAdapter implements WeaveInjector {
         ClassBytesSource source = urlSource(loader);
         mountedSources.put(modId, source);
 
+        // 门禁 throwaway loader 父加载器接缝：把可委派到 MC 父链的模组加载器绑到门禁，
+        // 避免隔离 loader 因父委派看不到 MC 类型而把定义期失败误判成字节码非法。
+        ValidityGate gate = framework.validityGate();
+        if (gate instanceof AsmValidityGate asmGate) {
+            asmGate.setParentClassLoader(loader);
+        }
+
         ClassByteTransformer transformer = (internalName, original, l) -> {
             byte[] transformed = framework.pipeline().apply(internalName, original, l);
             applyCount.incrementAndGet();
             ValidityResult result = framework.validityGate().validate(transformed);
             gateResults.add(result);
             if (!result.passed()) {
+                logGateFailure(modId, internalName, result);
                 throw new ClassFormatError("weave 有效性门禁未通过: " + result.reasons());
             }
             return transformed;
@@ -250,6 +260,27 @@ public final class WeaveAdapter implements WeaveInjector {
         synchronized (gateResults) {
             return new ArrayList<>(gateResults);
         }
+    }
+
+    /**
+     * 门禁失败留痕：分开标注「被阻断模组类」与根因分类（MC/外部缺失类型 vs 模组自有类）。
+     * 只做探针留痕，不放宽结构合法性检查；分类依据根因消息中是否出现 intermediary MC 名形态。
+     */
+    private static void logGateFailure(String modId, String blockedClass, ValidityResult result) {
+        String joined = String.join(" | ", result.reasons());
+        boolean mc = looksIntermediary(joined);
+        Log.warn("[GATE-PROBE] 被阻断模组类: " + blockedClass + "（mod=" + modId + "）根因分类="
+                + (mc ? "MC/外部缺失类型" : "模组自有类") + " 原因: " + joined);
+    }
+
+    private static boolean looksIntermediary(String text) {
+        if (text == null) {
+            return false;
+        }
+        String flat = text.replace('.', '/');
+        MappingRegistry registry = MappingRegistry.getInstance();
+        // 抽取消息中出现的类名片段逐一判定；整体含 net/minecraft 形态即归 MC/外部。
+        return flat.contains("net/minecraft/class_") || registry.isIntermediaryName(flat);
     }
 
     private static ClassBytesSource urlSource(ModClassLoader loader) {

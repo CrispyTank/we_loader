@@ -44,7 +44,7 @@ public final class FabricLoaderAdapter implements FabricLoader {
     @SuppressWarnings("unchecked")
     public <T> List<EntrypointContainer<T>> getEntrypointContainers(String key, Class<T> type) {
         List<EntrypointContainer<T>> result = new ArrayList<>();
-        for (io.weloader.mod.ModContainer c : CompatRegistry.all()) {
+        for (io.weloader.mod.ModContainer c : CompatRegistry.successfulAll()) {
             Object instance = c.getInstance();
             if (instance != null && type.isInstance(instance)) {
                 ModContainer facade = new FabricModContainer(c);
@@ -83,13 +83,13 @@ public final class FabricLoaderAdapter implements FabricLoader {
 
     @Override
     public Optional<ModContainer> getModContainer(String modId) {
-        return CompatRegistry.byId(modId).map(FabricModContainer::new);
+        return CompatRegistry.successfulById(modId).map(FabricModContainer::new);
     }
 
     @Override
     public Collection<ModContainer> getAllMods() {
         List<ModContainer> result = new ArrayList<>();
-        for (io.weloader.mod.ModContainer c : CompatRegistry.all()) {
+        for (io.weloader.mod.ModContainer c : CompatRegistry.successfulAll()) {
             result.add(new FabricModContainer(c));
         }
         return result;

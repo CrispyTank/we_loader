@@ -5,6 +5,7 @@ import io.weloader.core.compat.fabric.FabricModContainer;
 import io.weloader.mod.ModContainer;
 import io.weloader.mod.ModMetadata;
 import io.weloader.mod.ModSource;
+import io.weloader.mod.ModState;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -44,6 +45,8 @@ public final class FabricFacadeParityChecks {
                 .description("合成夹具模组")
                 .build();
         ModContainer internalContainer = new ModContainer(internalMeta, null, tempDir);
+        // 门面只命中成功状态（LOADED/INITIALIZED）容器；夹具置 LOADED 以对齐既有命中断言。
+        internalContainer.setState(ModState.LOADED);
 
         try {
             CompatRegistry.register(internalContainer);

@@ -2,6 +2,7 @@ package io.weloader.classloader;
 
 import io.weloader.resolve.mapping.IntermediaryResolver;
 import io.weloader.resolve.mapping.MappingRegistry;
+import io.weloader.util.Log;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -74,30 +75,47 @@ public class ModClassLoader extends URLClassLoader {
 
     @Override
     protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+        MappingRegistry registry = MappingRegistry.getInstance();
+        boolean intermediary = resolver != null && registry.isIntermediaryName(name);
+        if (intermediary) {
+            Log.debug("[LOAD-PROBE] loadClass 输入 " + name + " intermediary=true resolve=" + resolve);
+        }
         try {
             return super.loadClass(name, resolve);
         } catch (ClassNotFoundException original) {
             // 父委派 + 自有资源均未命中：仅 intermediary MC 类名翻译为 obf 后重试父加载器。
-            MappingRegistry registry = MappingRegistry.getInstance();
             if (resolver != null && registry.isIntermediaryName(name)) {
                 String internal = name.replace('.', '/');
                 String obfInternal = resolver.intermediaryToObf(internal);
                 if (obfInternal != null) {
                     String obfBinary = obfInternal.replace('/', '.');
+                    Log.debug("[LOAD-PROBE] 父委派未命中 intermediary，翻译重试 obf=" + obfBinary);
                     try {
                         Class<?> obfClass = Class.forName(obfBinary, false, getParent());
                         if (obfClass != null) {
                             if (resolve) {
                                 resolveClass(obfClass);
                             }
+                            Log.debug("[LOAD-PROBE] obf 父加载器命中: " + obfBinary);
                             return obfClass;
                         }
                     } catch (ClassNotFoundException ignored) {
-                        // obf 类在父加载器上也未命中，落到原始异常
+                        Log.debug("[LOAD-PROBE] obf 父加载器仍未命中: " + obfBinary);
                     }
                 }
             }
+            if (intermediary) {
+                Log.debug("[LOAD-PROBE] loadClass 最终未命中: " + name + " ("
+                        + original.getClass().getSimpleName() + ": " + original.getMessage() + ")");
+            }
             throw original;
+        } catch (Throwable t) {
+            // 非 ClassNotFound（LinkageError / NoClassDefFound 等）：仅 MC/intermediary 相关名留痕。
+            if (intermediary) {
+                Log.debug("[LOAD-PROBE] loadClass 异常: " + name + " -> "
+                        + t.getClass().getSimpleName() + ": " + t.getMessage());
+            }
+            throw t;
         }
     }
 
@@ -154,13 +172,76 @@ public class ModClassLoader extends URLClassLoader {
     @Override
     protected Class<?> findClass(String name) throws ClassNotFoundException {
         String internalName = name.replace('.', '/');
-        byte[] original = readOwnResource(internalName);
-        ClassByteTransformerChain chain = getTransformerChain();
-        byte[] definition = chain.transform(internalName, original, this);
-        if (definition == null) {
-            throw new ClassFormatError("字节转换器返回 null: " + name);
+        Log.debug("[FIND-PROBE] findClass " + name);
+
+        byte[] original;
+        try {
+            original = readOwnResource(internalName);
+            Log.debug("[FIND-PROBE] 自有资源读取成功: " + internalName + ".class (" + original.length + "B)");
+        } catch (ClassNotFoundException missing) {
+            Log.debug("[FIND-PROBE] 自有资源缺失: " + internalName + ".class ("
+                    + missing.getClass().getSimpleName() + ": " + missing.getMessage() + ")");
+            throw missing;
         }
-        return defineClass(name, definition, 0, definition.length);
+
+        ClassByteTransformerChain chain = getTransformerChain();
+        byte[] definition;
+        try {
+            definition = chain.transform(internalName, original, this);
+        } catch (Throwable t) {
+            logClassFailure("转换器链", name, t);
+            throw t;
+        }
+        if (definition == null) {
+            ClassFormatError empty = new ClassFormatError("字节转换器返回 null: " + name);
+            logClassFailure("转换器链", name, empty);
+            throw empty;
+        }
+
+        try {
+            Class<?> defined = defineClass(name, definition, 0, definition.length);
+            Log.debug("[FIND-PROBE] defineClass 成功: " + name);
+            return defined;
+        } catch (Throwable t) {
+            logClassFailure("defineClass", name, t);
+            throw t;
+        }
+    }
+
+    /**
+     * 类定义失败留痕：分开记录「被阻断模组类」与因果链最深层根因，并按根因名形态标注
+     * MC/外部缺失类型或模组自有类。不改变异常类型与向上抛投路径。
+     *
+     * @param stage      失败阶段（转换器链 / defineClass）
+     * @param blockedClass 被阻断的模组二进制类名
+     * @param t          原始异常
+     */
+    private void logClassFailure(String stage, String blockedClass, Throwable t) {
+        Throwable root = unwrapRoot(t);
+        String rootText = root == null ? "" : root.getClass().getName() + ": " + root.getMessage();
+        boolean mc = looksIntermediary(rootText);
+        Log.warn("[FIND-PROBE] 被阻断模组类: " + blockedClass + "（阶段 " + stage + "）根因="
+                + (mc ? "MC/外部缺失类型" : "模组自有类") + " 原始: "
+                + t.getClass().getSimpleName() + ": " + t.getMessage()
+                + " | 根因: " + rootText);
+    }
+
+    /** 根因文本中出现 intermediary MC 名形态（斜杠 / 点分）即归 MC/外部缺失类型。 */
+    private static boolean looksIntermediary(String text) {
+        if (text == null) {
+            return false;
+        }
+        String flat = text.replace('.', '/');
+        return flat.contains("net/minecraft/class_");
+    }
+
+    /** 沿因果链展开到最深层异常；无因果链时返回原始异常。 */
+    private static Throwable unwrapRoot(Throwable t) {
+        Throwable current = t;
+        while (current != null && current.getCause() != null && current.getCause() != current) {
+            current = current.getCause();
+        }
+        return current;
     }
 
     /**

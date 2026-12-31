@@ -7,7 +7,7 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
 REPO="CrispyTank/we_loader"
-VERSION="2.5.1-beta.6"
+VERSION="2.5.1-beta.7"
 TAG="v${VERSION}"
 # 发布通道规则：调试开关开启 → 只能打 prerelease；只有关闭调试才允许打 stable。
 # 调试开关与运行期 -Dweloader.debug 同一语义：WELOADER_DEBUG=0/false/off/disabled 视为关闭。
@@ -55,20 +55,19 @@ try:
 except Exception:
   print('')")
 
-BODY="WE Loader ${VERSION}（预发布 prerelease）：Fabric Loader 门面对齐上游 0.16.14 interface 单例 + ModMetadata 归位 api.metadata 包 + 目录接缝非空回落 + C7 泛型签名/注解成员值/成员链路补全。
+BODY="WE Loader ${VERSION}（预发布 prerelease）：类链接链翻译形态全覆盖 + 加载/查找/门禁三层探针留痕 + 注册表成功状态位门面对齐。
 
 ## 本批变更
-- FabricLoader 门面 interface 化：对齐上游 0.16.14，FabricLoader 由 concrete final class 改为 interface，静态 getInstance() 返回内部适配器 FabricLoaderAdapter 单例，容器/元数据/对象表/启动参数等全部委托 CompatRegistry 真实已登记实例，不造假数据；补齐 getMappingResolver()/getGameInstance()/File getGameDirectory()/File getConfigDirectory() 等上游成员。
-- ModMetadata 归位上游真实包名：ModMetadata 门面移入 net.fabricmc.loader.api.metadata，消除 sodium 等上游编译字节码 getMetadata() 描述符不匹配的 NoSuchMethodError。
-- 目录接缝非空回落：getGameDir()/getConfigDir() 未登记时回落游戏目录与 gameDir/config 子路径，不再返回 null，消除模组直接 resolve 子路径触发的 NPE。
-- C7 映射翻译补全：泛型感知描述符/签名递归下降解析（类型实参、内部类 \$Inner、形参 bound、通配符 +/-/*）；成员查询三元组改用原始 intermediary 描述符；注解访客递归翻译枚举归属、嵌套注解、数组 Class 类型（适配 vendored ASM fork 实际回调）。
-- 探针日志：Log.error 新增带 Throwable 重载，ModLoader.recordFailure 与入口派发 safeInvoke 携带完整堆栈落盘，便于无头取证定位真实抛错层。
+- 翻译形态全覆盖（MappingRewriteTransformer）：补齐 invokedynamic 引导参数——MethodType 描述符、BSM 句柄 owner/name/desc、bsmArgs 句柄/对象类型/方法类型；LDC Class 字面量 Type；局部变量描述符与签名；多维数组描述符；栈帧对象类型内部名。合成夹具离线断言：入口类转换后字节无 intermediary 残留。
+- 三层探针留痕：ModClassLoader.loadClass/findClass 与 weave 门禁各层记录输入名（二进制/内部名/描述符形态）→ intermediary 判定 → 翻译后 obf → 父加载器命中/未命中/异常；门禁失败把被阻断模组类与根因 MC/外部缺失类型分开归类，不再只报模组类名。
+- 注册表门面状态位：仅 LOADED/INITIALIZED 状态容器视为成功加载，FAILED/DISCOVERED/RESOLVED 不命中 isModLoaded/getModContainer/getAllMods/入口容器枚举；门面委托 CompatRegistry 真实状态，不造假数据。
+- 门禁 throwaway loader 父加载器接缝：绑定可委派到 MC 父链的模组加载器，定义期失败与 ASM 结构解析失败分开留痕；结构合法性检查不放宽。
 
 ## 残余与边界（如实归类，不计功能生效）
-- 无头 1.20.1 复测（r10，证据 evidence-modtest-r10）：create 维持 MISSING_DEP forge（C4）；jei MISSING_CLASS class_3300（真实 MC 类型链接边界 + C7）；mezz_config onInitialize 触发后隔离于嵌套接口 Sender（class_3222，服务端 ServerPlayer 深层级，C5/C7）；sodium onInitializeClient 回调派发，门面 getInstance/getMetadata/getConfigDir 接缝已通，继续加载 GUI 选项内部接口 TextProvider 时隔离（C2/C5 渲染器 GUI 与 MC 界面类型链接待真机）；iris ModMenuApi 识别路径到达、嵌套 jar 入类路径、FMLCommonSetup 派发到达，主工厂在 Screen（class_437→euq）链接处隔离为 null（C2/C5）。
-- C 类硬边界：真实 Mixin 注入 MC 方法体/栈帧参数求值（C1）、Sodium/Iris 渲染通道与 GPU 帧渲染（C2）、世界/实体/物品/方块/网络/命令/配方/生物群系/维度机制（C3）、Create 外部 flywheel/ponder（C4）、真实 MC 注册表/总线对象绑定（C5）、Kotlin 协程调度恢复（C6），本环境只做接缝与阻塞条件说明，不冒充已通；无头世界/背包不可达，不强行截图冒充。
+- 无头 1.20.1 复测（r11，证据 evidence-modtest-r11）：create 维持 MISSING_DEP forge（C4）；jei 入口类转换后无 intermediary 残留，原 class_3300 链接失败不再复现，残留阻断转为跨模组类 net.mezzdev.config.api.Configs（mezz_config 自有）在隔离类加载器不可见（跨模组类共享/可见性，C5 边界）；mezz_config onInitialize 回调触发后，门禁隔离 loader 定义 ConfigFabricNetwork\$1 时链接自有接口 MinecraftConfigRuntime\$Sender（class_3222→aig）失败；sodium onInitializeClient 回调派发，门禁隔离 loader 定义 GraphicsQuality 时链接自有接口 TextProvider（class_2561→sw）失败；iris ModMenuIntegration 成功定义，FMLCommonSetup 派发到达、生命周期推进 READY，本轮无门禁阻断。
+- C 类硬边界：真实 Mixin 注入 MC 方法体/栈帧参数求值（C1）、Sodium/Iris 渲染通道与 GPU 帧渲染（C2）、世界/实体/物品/方块/网络/命令/配方/生物群系/维度机制（C3）、Create 外部 flywheel/ponder（C4）、真实 MC 注册表/总线对象绑定与跨模组类共享（C5）、Kotlin 协程调度恢复（C6），本环境只做接缝与阻塞条件说明，不冒充已通；无头世界/背包不可达，不强行截图冒充。
 - 成员名 obf→named 展示链路、真实 MC 类字节上的完整成员重写与注入点求值仍待真机 + 完整映射 blob 联调；目录形态模组仍不挂载嵌套 jar；TOML 内嵌表对象形态条目安全跳过。
-- 离线门禁：1132 项检查 0 失败；本 Release 为预发布（prerelease），不建议用于生产存档；wiki/source 包留在 dist/，不挂 Release。
+- 离线门禁：1168 项检查 0 失败；本 Release 为预发布（prerelease），不建议用于生产存档；wiki/source 包留在 dist/，不挂 Release。
 
 ## 安装方式
 解压 WE-Loader-${VERSION}-dist.zip，把其中的 versions/ 与 libraries/ 两个目录一并覆盖到启动器游戏根目录（.minecraft），前置 1.20.1 原版资产与 JDK 17；详见 wiki 包与 README。"

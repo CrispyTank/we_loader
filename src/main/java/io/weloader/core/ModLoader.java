@@ -752,6 +752,13 @@ public final class ModLoader {
             }
             dispatchCompatStage(stage);
         }
+        // 生命周期全部阶段完成：未失败的容器标记 INITIALIZED（成功加载状态位，门面据此命中）。
+        for (Runtime runtime : runtimes) {
+            ModContainer container = runtime.container;
+            if (container.getState() != ModState.FAILED) {
+                container.setState(ModState.INITIALIZED);
+            }
+        }
         Log.setStage("BOOT");
         Log.info("全部生命周期阶段完成，加载器就绪");
     }
