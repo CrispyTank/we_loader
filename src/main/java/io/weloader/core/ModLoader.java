@@ -13,6 +13,7 @@ import io.weloader.api.event.ResourceReloadEvent;
 import io.weloader.api.registry.ContentRegistry;
 import io.weloader.api.registry.Registry;
 import io.weloader.classloader.ModClassLoader;
+import io.weloader.classloader.SharedModClasspath;
 import io.weloader.compat.fabric.FabricMetadataParser;
 import io.weloader.compat.neoforge.NeoForgeMetadataParser;
 import io.weloader.compat.we.WeNativeMetadataParser;
@@ -46,6 +47,7 @@ import io.weloader.mod.ModContainer;
 import io.weloader.mod.ModMetadata;
 import io.weloader.mod.ModSide;
 import io.weloader.mod.ModState;
+import io.weloader.mod.ModSource;
 import io.weloader.resolve.DependencyGraph;
 import io.weloader.resolve.FacadeClassRegistry;
 import io.weloader.resolve.mapping.MappingRegistry;
@@ -134,6 +136,8 @@ public final class ModLoader {
     private final AccessWidenerTransformer awTransformer = new AccessWidenerTransformer(awRegistry);
     /** 共享映射重写转换器：AW 之后、weave 管线之前，把模组字节码常量池 intermediary 引用改写为 obf。 */
     private final MappingRewriteTransformer mappingRewriteTransformer = new MappingRewriteTransformer();
+    /** Fabric 模组聚合共享类路径：仅 Fabric 主 jar / 嵌套 jar 注册，跨模组类兜底委派。 */
+    private final SharedModClasspath sharedModClasspath;
 
     /**
      * 构造加载器（默认非严格模式：坏模组跳过并继续加载其余模组）。
@@ -158,6 +162,10 @@ public final class ModLoader {
         this.report = new LoadReport(strictMode);
         // 预热 intermediary ↔ obf 映射注册表；本地缺失 / 离线不可达时安全降级空模型，不阻断加载。
         MappingRegistry.getInstance().ensureLoaded();
+        // Fabric 聚合共享类路径：复用既有 AW 加宽器 + 映射重写转换器，不另造第二套；
+        // 仅 Fabric 模组 URL 注册，NEOFORGE / WE 保持隔离。
+        this.sharedModClasspath = new SharedModClasspath(ModLoader.class.getClassLoader(),
+                List.of(awTransformer, mappingRewriteTransformer));
     }
 
     /**
@@ -290,11 +298,21 @@ public final class ModLoader {
 
         ModClassLoader loader = new ModClassLoader(metadata.getId(), urls,
                 ModLoader.class.getClassLoader(), MappingRegistry.getInstance().resolver());
+        // 每条 per-mod 加载器绑定 Fabric 聚合共享类路径兜底委派（NEOFORGE/WE 共享集合不收录其 URL，
+        // 但引用同一组件为空兜底不影响隔离行为）。
+        loader.setSharedClasspath(sharedModClasspath);
         // AW 加宽器先挂到链首；映射重写转换器在 AW 之后、weave 注入管线之前；weave 管线在 onModConstruct 阶段追加到其后（顺序见 ClassByteTransformerChain）。
         loader.addTransformer(awTransformer);
         awTransformer.markMounted(true);
         loader.addTransformer(mappingRewriteTransformer);
         mountNestedJars(accessor, metadata, loader);
+
+        // 仅 Fabric 模组主 jar 进入聚合共享类路径；NEOFORGE / WE 保持按模组隔离。
+        if (metadata.getSource() == ModSource.FABRIC) {
+            for (URL url : urls) {
+                sharedModClasspath.addUrl(url);
+            }
+        }
         ModContainer container = new ModContainer(metadata, loader, candidate);
         containers.add(container);
         runtimes.add(new Runtime(container));
@@ -372,7 +390,12 @@ public final class ModLoader {
                 String fileName = path.contains("/") ? path.substring(path.lastIndexOf('/') + 1) : path;
                 Path staged = modDir.resolve(fileName);
                 Files.write(staged, bytes);
-                loader.addNestedJar(staged.toUri().toURL());
+                URL nestedUrl = staged.toUri().toURL();
+                loader.addNestedJar(nestedUrl);
+                // Fabric 嵌套 jar 一并进入聚合共享类路径；其余来源不注册。
+                if (metadata.getSource() == ModSource.FABRIC) {
+                    sharedModClasspath.addUrl(nestedUrl);
+                }
                 Log.info("嵌套 jar 已入类路径: " + metadata.getId() + " -> " + path);
             } catch (Throwable t) {
                 Log.warn("嵌套 jar 挂载失败，已跳过: " + metadata.getId() + " -> " + path
@@ -1043,6 +1066,8 @@ public final class ModLoader {
             deleteStagingDir(staging);
         }
         nestedStagingDirs.clear();
+        // 释放 Fabric 聚合共享类路径加载器句柄；失败仅留痕，不抛。
+        sharedModClasspath.close();
     }
 
     /**

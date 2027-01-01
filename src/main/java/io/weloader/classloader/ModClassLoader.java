@@ -32,6 +32,8 @@ public class ModClassLoader extends URLClassLoader {
     private final String modId;
     private final List<ClassByteTransformer> transformerChain = new ArrayList<>();
     private final IntermediaryResolver resolver;
+    /** 可选 Fabric 聚合共享类路径；null 时保持隔离旧行为（不破坏既有 harness）。 */
+    private SharedModClasspath sharedClasspath;
 
     /**
      * @param modId   模组 id（加载器命名空间）
@@ -62,7 +64,7 @@ public class ModClassLoader extends URLClassLoader {
     }
 
     /**
-     * 把一个嵌套 jar 加入自有 URL 搜索路径。委托父类 {@link URLClassLoader#addURL(URL)}
+     * 把嵌套 jar 加入自有 URL 搜索路径。委托父类 {@link URLClassLoader#addURL(URL)}
      * （父类方法 protected，子类暴露公共接缝）。
      *
      * @param url 嵌套 jar 的 URL；null 忽略
@@ -73,6 +75,15 @@ public class ModClassLoader extends URLClassLoader {
         }
     }
 
+    /**
+     * 绑定 Fabric 聚合共享类路径兜底委派；可空，null 表示保持按模组隔离。
+     *
+     * @param shared 共享类路径；null 清除
+     */
+    public void setSharedClasspath(SharedModClasspath shared) {
+        this.sharedClasspath = shared;
+    }
+
     @Override
     protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
         MappingRegistry registry = MappingRegistry.getInstance();
@@ -80,10 +91,42 @@ public class ModClassLoader extends URLClassLoader {
         if (intermediary) {
             Log.debug("[LOAD-PROBE] loadClass 输入 " + name + " intermediary=true resolve=" + resolve);
         }
+
+        // 1. 已加载类直接返回。
+        Class<?> loaded = findLoadedClass(name);
+        if (loaded != null) {
+            return loaded;
+        }
+
+        // 2. 自有优先：自有资源存在则走自有 findClass（既有 AW/rewrite/weave/门禁链不变）。
+        String internal = name.replace('.', '/');
+        if (findResource(internal + ".class") != null) {
+            return findClass(name);
+        }
+
+        // 3. 自有未命中：委派 Fabric 聚合共享类路径（跨模组类由共享加载器定义）。
+        if (sharedClasspath != null) {
+            try {
+                return sharedClasspath.loadClass(name);
+            } catch (ClassNotFoundException sharedMiss) {
+                // 共享集合也未命中，落到父链 + intermediary 翻译重试。
+                Log.debug("[LOAD-PROBE] 共享类路径未命中，回落父链: " + name);
+            }
+        }
+
+        // 4. 父委派 + intermediary→obf 翻译重试（既有探针逻辑与异常归类保留）。
+        return delegateParent(name, resolve, registry, intermediary);
+    }
+
+    /**
+     * 既有父委派路径：父加载器未命中且类名为 intermediary MC 形态时，翻译成 obf 内部名再用
+     * 父加载器加载；翻译未命中按原 {@link ClassNotFoundException} 抛出。
+     */
+    private Class<?> delegateParent(String name, boolean resolve, MappingRegistry registry,
+                                    boolean intermediary) throws ClassNotFoundException {
         try {
             return super.loadClass(name, resolve);
         } catch (ClassNotFoundException original) {
-            // 父委派 + 自有资源均未命中：仅 intermediary MC 类名翻译为 obf 后重试父加载器。
             if (resolver != null && registry.isIntermediaryName(name)) {
                 String internal = name.replace('.', '/');
                 String obfInternal = resolver.intermediaryToObf(internal);

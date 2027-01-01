@@ -173,17 +173,16 @@ public final class WeaveAdapter implements WeaveInjector {
         ClassBytesSource source = urlSource(loader);
         mountedSources.put(modId, source);
 
-        // 门禁 throwaway loader 父加载器接缝：把可委派到 MC 父链的模组加载器绑到门禁，
-        // 避免隔离 loader 因父委派看不到 MC 类型而把定义期失败误判成字节码非法。
-        ValidityGate gate = framework.validityGate();
-        if (gate instanceof AsmValidityGate asmGate) {
-            asmGate.setParentClassLoader(loader);
-        }
-
         ClassByteTransformer transformer = (internalName, original, l) -> {
             byte[] transformed = framework.pipeline().apply(internalName, original, l);
             applyCount.incrementAndGet();
-            ValidityResult result = framework.validityGate().validate(transformed);
+            // 门禁共享单例：每次校验前把 throwaway loader 的 parent 绑到本次被校验类所属的加载器，
+            // 避免后挂载模组覆盖前一个加载器导致自有接口/嵌套类在隔离 loader 内不可见。
+            ValidityGate gate = framework.validityGate();
+            if (gate instanceof AsmValidityGate asmGate) {
+                asmGate.setParentClassLoader(l);
+            }
+            ValidityResult result = gate.validate(transformed);
             gateResults.add(result);
             if (!result.passed()) {
                 logGateFailure(modId, internalName, result);
