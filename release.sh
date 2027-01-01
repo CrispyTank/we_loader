@@ -7,7 +7,7 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
 REPO="CrispyTank/we_loader"
-VERSION="2.5.1-beta.8"
+VERSION="2.5.1-beta.9"
 TAG="v${VERSION}"
 # 发布通道规则：调试开关开启 → 只能打 prerelease；只有关闭调试才允许打 stable。
 # 调试开关与运行期 -Dweloader.debug 同一语义：WELOADER_DEBUG=0/false/off/disabled 视为关闭。
@@ -55,18 +55,20 @@ try:
 except Exception:
   print('')")
 
-BODY="WE Loader ${VERSION}（预发布 prerelease）：类加载可见性收口——Fabric 聚合共享类路径 + 门禁 throwaway 按所属加载器绑 parent。
+BODY="WE Loader ${VERSION}（预发布 prerelease）：TCCL/ServiceLoader 可见性收口 + Fabric 事件句柄回填 + Mixin 配置解析起步。
 
 ## 本批变更
-- Fabric 聚合共享类路径（仅 FABRIC；NEOFORGE/WE 保持按模组隔离）：per-mod 委派顺序为「自有优先 → 聚合共享 → MC 父链」，跨模组类由共享加载器定义、per-mod 不重复 define；共享链路复用既有 AW 加宽器与映射重写转换器，不另造第二套。
-- 门禁 throwaway loader 可见性：共享门禁单例的 parent 由挂载时一次性绑定改为每次校验前绑到被校验类所属的 ModClassLoader，自有接口/内部类可经所属加载器回链取到字节；结构合法性检查不放宽，定义期失败与 ASM 结构解析失败分开留痕。
-- 离线 harness 新增：共享类路径正反例（自有优先、跨模组可见、不存在的 intermediary 名回落父链）、门禁自有接口/超类可见性合成夹具。
+- TCCL/ServiceLoader：模组入口解析、实例化（含静态 clinit 与 ServiceLoader）与入口方法反射调用期间，线程上下文类加载器切换到模组自有/聚合共享加载器（finally 恢复）；ServiceLoader 经 TCCL 可枚举模组 jar 内 META-INF/services provider；SPI provider 缺失按 [SPI-PROBE] 分类留痕，不抛裸 NPE。
+- Fabric 事件句柄回填：中央事件注册表为 38 个门面共 118 个静态 Event 句柄回填真实可注册实例，register 委托中央表；单监听 invoker 透传，多监听聚合 invoker 仍待真实 MC 派发语义。
+- Mixin 配置解析（C1 起步）：解析 mixin JSON 的 package、required、compatibilityLevel、plugin、mixins/common/client 列表，条目拼全限定内部名并走 intermediary 到 obf 翻译，复用既有 MixinSpec/BindingSnapshot 产出绑定快照。
+- 离线 harness 新增：TCCL 切换/恢复、服务文件可见、事件句柄回填取回、mixin 配置解析与绑定快照断言；基线 1175 不回归，共 1202 项检查 0 失败。
 
 ## 残余与边界（如实归类，不计功能生效）
-- 无头 1.20.1 复测（r12，证据 evidence-modtest-r12）：create 维持 MISSING_DEP forge（C4）；r11 的 mezz_config Sender、sodium TextProvider 门禁 CNFE 本轮不再复现（接口均可 defineClass）；jei 退出点前移到 ServiceLoader 查 IPlatformHelper 找不到 provider（C5，Fabric 平台 SPI 服务发现/上下文类加载器），mezz_config 退出在 Fabric 事件静态句柄 ServerLifecycleEvents.SERVER_STARTED 为 null（C5），sodium 继续到 MC 内部指纹对象为 null（C3），iris ModMenuIntegration 定义成功、FMLCommonSetup 派发到达、推进 READY，无门禁阻断。
-- C 类硬边界：真实 Mixin 注入 MC 方法体/栈帧参数求值（C1）、Sodium/Iris 渲染通道与 GPU 帧渲染（C2）、世界/实体/物品/方块/网络/命令/配方/生物群系/维度机制（C3）、Create 外部 flywheel/ponder（C4）、真实 MC 注册表/总线对象绑定与跨模组类共享（C5）、Kotlin 协程调度恢复（C6），本环境只做接缝与阻塞条件说明，不冒充已通；无头世界/背包不可达，不强行截图冒充。
-- 成员名 obf→named 展示链路、真实 MC 类字节上的完整成员重写与注入点求值仍待真机 + 完整映射 blob 联调；目录形态模组仍不挂载嵌套 jar；TOML 内嵌表对象形态条目安全跳过。
-- 离线门禁：1175 项检查 0 失败；本 Release 为预发布（prerelease），不建议用于生产存档；wiki/source 包留在 dist/，不挂 Release。
+- 无头 1.20.1 复测（r13，证据 evidence-modtest-r13）：create 维持 MISSING_DEP forge（C4）；jei 越过 ServiceLoader 阶段后卡在 PlatformHelper 引用 class_1011（obf ehk，父委派命中但 intermediary 符号链接残留，C7/C3）；mezz_config common 侧 SERVER_STARTED 注册通过，client 侧 ClientPlayNetworking.registerGlobalReceiver 签名匹配缺口（C5/C7）；sodium 指纹测量取 MC client 单例/User/UUID 为 null（C3，非致命未隔离）；iris ModMenuIntegration 定义成功、FMLCommonSetup 派发、推进 READY。
+- 世界/物品栏链路：标题屏 → Singleplayer → 创建新世界 → 世界生成 → 进入世界 → 物品栏可达，世界落盘 saves/New World；仅 vanilla 世界，模组界面与渲染集成未在世界内加载生效。
+- C 类硬边界：真实 Mixin 注入 MC 方法体/栈帧参数求值（C1）、Sodium/Iris 渲染通道与 GPU 帧渲染（C2）、世界/实体/物品/方块/网络/命令/配方机制（C3）、Create 外部 flywheel/ponder（C4）、真实 MC 注册表/总线对象绑定（C5）、Kotlin 协程调度恢复（C6），本环境只做接缝与阻塞条件说明，不冒充已通。
+- 未覆盖 Mixin 种类：@Overwrite、@Shadow、@Redirect、@ModifyArg/@ModifyVariable、@Accessor/@Invoker、@Inject 的 at=INVOKE/FIELD、Mixin plugin 动态目标、accessors/injectedConstructors 列表。
+- 离线门禁：1202 项检查 0 失败；本 Release 为预发布（prerelease），不建议用于生产存档；wiki/source 包留在 dist/，不挂 Release。
 
 ## 安装方式
 解压 WE-Loader-${VERSION}-dist.zip，把其中的 versions/ 与 libraries/ 两个目录一并覆盖到启动器游戏根目录（.minecraft），前置 1.20.1 原版资产与 JDK 17；详见 wiki 包与 README。"

@@ -1,5 +1,7 @@
 package net.fabricmc.fabric.api.client.screen.v1;
 
+import io.weloader.core.compat.event.FabricEventRegistry;
+
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.util.Identifier;
 import net.fabricmc.fabric.api.util.TriState;
@@ -14,8 +16,8 @@ import java.util.function.BiFunction;
 
 /** B2 兼容门面，对应上游 net.fabricmc.fabric.api.client.screen.v1.ScreenEvents。BLOCKED-on-real-MC：绑定 MC 运行时的回调/求值在无头环境未验证；方法签名骨架自研，MC 对象以 Object/泛型占位。 */
 public class ScreenEvents {
-    public static final Event<Object> BEFORE_INIT = null;
-    public static final Event<Object> AFTER_INIT = null;
+    public static final Event<Object> BEFORE_INIT = FabricEventRegistry.create("ScreenEvents.BEFORE_INIT");
+    public static final Event<Object> AFTER_INIT = FabricEventRegistry.create("ScreenEvents.AFTER_INIT");
     /** B2 嵌套事件/回调门面（BLOCKED-on-real-MC，无头环境未验证） */
     public interface BeforeInit {
         void beforeInit(Object client, Object screen, int scaledWidth, int scaledHeight);

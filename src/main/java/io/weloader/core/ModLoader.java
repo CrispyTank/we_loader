@@ -25,6 +25,7 @@ import io.weloader.core.mapping.MappingRewriteTransformer;
 import io.weloader.core.compat.CompatRegistry;
 import io.weloader.core.compat.KotlinEntrypointResolver;
 import io.weloader.core.compat.ReflectionMapping;
+import io.weloader.core.compat.spi.TcclSupport;
 import io.weloader.core.compat.modmenu.ModMenuApiRegistry;
 import io.weloader.core.compat.fabric.FabricEntrypointDispatcher;
 import io.weloader.core.compat.neoforge.NeoBusRegistry;
@@ -606,39 +607,59 @@ public final class ModLoader {
 
     private void loadEntrypoint(ModContainer container, Runtime runtime, EntrypointRef ref) {
         ModMetadata metadata = container.getMetadata();
-        // weave 注入层挂载时机：类加载器就绪后、入口类加载前
-        injectorRegistry.dispatchConstruct(container.getClassLoader(), metadata);
-        KotlinEntrypointResolver.Resolved resolved;
+        // TCCL 覆盖整条实例化路径：KotlinEntrypointResolver.resolve → EntrypointInstantiator.instantiate
+        // 构造入口对象，静态 <clinit> 与 ServiceLoader.load 在这一阶段即触发，早于 invokeEntrypoint 的
+        // 无参 method.invoke。TCCL 切到该模组加载器（为空退共享聚合加载器），finally 恢复，使 ServiceLoader
+        // 经 TCCL 能枚举到模组 jar 内 META-INF/services provider。
+        ClassLoader tccl = resolveTccl(container);
+        ClassLoader previousTccl = Thread.currentThread().getContextClassLoader();
+        Thread.currentThread().setContextClassLoader(tccl);
         try {
-            CompatRegistry.setActive(metadata.getId());
-            resolved = KotlinEntrypointResolver.resolve(
-                    container.getClassLoader(), ref, metadata.getId());
-        } catch (ModEntrypointException e) {
-            throw new ModEntrypointException("模组 [" + metadata.getId() + "] 入口解析失败: "
-                    + ref.getValue(), e);
+            // weave 注入层挂载时机：类加载器就绪后、入口类加载前
+            injectorRegistry.dispatchConstruct(container.getClassLoader(), metadata);
+            KotlinEntrypointResolver.Resolved resolved;
+            try {
+                CompatRegistry.setActive(metadata.getId());
+                resolved = KotlinEntrypointResolver.resolve(
+                        container.getClassLoader(), ref, metadata.getId());
+            } catch (ModEntrypointException e) {
+                throw new ModEntrypointException("模组 [" + metadata.getId() + "] 入口解析失败: "
+                        + ref.getValue(), e);
+            } finally {
+                CompatRegistry.setActive(null);
+            }
+            Class<?> mainClass = resolved.type();
+            Object instance = resolved.instance();
+            container.setMainClass(mainClass);
+            container.setInstance(instance);
+
+            ModMetadata supplemented = supplementFromAnnotation(metadata, mainClass);
+            replaceMetadata(container, supplemented);
+
+            ModLogger logger = new ModLoggerImpl(supplemented.getId());
+            ModContext context = new ModContext(supplemented.getId(), supplemented.getName(),
+                    supplemented.getVersion(), logger, bus, new Registry<>(),
+                    new ContentRegistry(), new ModConfig(supplemented.getId()));
+            container.setContext(context);
+
+            bus.subscribe(instance);
+            if (instance instanceof com.terraformersmc.modmenu.api.ModMenuApi menu) {
+                ModMenuApiRegistry.getInstance().register(metadata.getId(), menu);
+            }
+            bindEntrypoints(runtime, mainClass, instance);
+            bindConventionInit(runtime, mainClass, instance);
         } finally {
-            CompatRegistry.setActive(null);
+            Thread.currentThread().setContextClassLoader(previousTccl);
         }
-        Class<?> mainClass = resolved.type();
-        Object instance = resolved.instance();
-        container.setMainClass(mainClass);
-        container.setInstance(instance);
+    }
 
-        ModMetadata supplemented = supplementFromAnnotation(metadata, mainClass);
-        replaceMetadata(container, supplemented);
-
-        ModLogger logger = new ModLoggerImpl(supplemented.getId());
-        ModContext context = new ModContext(supplemented.getId(), supplemented.getName(),
-                supplemented.getVersion(), logger, bus, new Registry<>(),
-                new ContentRegistry(), new ModConfig(supplemented.getId()));
-        container.setContext(context);
-
-        bus.subscribe(instance);
-        if (instance instanceof com.terraformersmc.modmenu.api.ModMenuApi menu) {
-            ModMenuApiRegistry.getInstance().register(metadata.getId(), menu);
-        }
-        bindEntrypoints(runtime, mainClass, instance);
-        bindConventionInit(runtime, mainClass, instance);
+    /**
+     * 解析入口路径应使用的线程上下文类加载器：优先该模组自有加载器，为空退 Fabric 聚合共享加载器，
+     * 再为空保持当前 TCCL。
+     */
+    private ClassLoader resolveTccl(ModContainer container) {
+        return TcclSupport.resolve(container.getClassLoader(),
+                sharedModClasspath == null ? null : sharedModClasspath.asClassLoader());
     }
 
     @SuppressWarnings("unchecked")
@@ -805,6 +826,10 @@ public final class ModLoader {
 
     private void invokeEntrypoint(Method method, Object instance, ModContainer container) throws ReflectiveOperationException {
         CompatRegistry.setActive(container.getMetadata().getId());
+        // 兜一层 TCCL：入口方法反射调用期 TCCL 仍为模组/共享加载器，finally 恢复。
+        ClassLoader tccl = resolveTccl(container);
+        ClassLoader previousTccl = Thread.currentThread().getContextClassLoader();
+        Thread.currentThread().setContextClassLoader(tccl);
         try {
             Log.info("入口方法回调: " + container.getMetadata().getId() + "#" + method.getName());
             if (method.getParameterCount() == 0) {
@@ -813,6 +838,7 @@ public final class ModLoader {
                 method.invoke(instance, container.getContext());
             }
         } finally {
+            Thread.currentThread().setContextClassLoader(previousTccl);
             CompatRegistry.setActive(null);
         }
     }
